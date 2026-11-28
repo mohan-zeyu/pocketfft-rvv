@@ -14,21 +14,11 @@
 
 #ifdef POCKETFFT_RVV
 
-// GCC's inline-size estimate for functions taking/returning RVV tuple types is far too large, so at
-// -O2 the small helpers hit --param max-inline-insns-single and are emitted out of line (one call
-// per vector add). Force inlining. (Also defined by newer versions of pocketfft_rvv.h.)
-#ifndef POCKETFFT_RVV_INLINE
-#if defined(__GNUC__) || defined(__clang__)
-#define POCKETFFT_RVV_INLINE inline __attribute__((always_inline))
-#else
-#define POCKETFFT_RVV_INLINE inline
-#endif
-#endif
-
+// POCKETFFT_RVV_INLINE / POCKETFFT_RVV_ENTRY / POCKETFFT_RVV_TARGET come from pocketfft_rvv.h.
 #ifdef POCKETFFT_RVV_INSIDE_DETAIL
 namespace rvv {
 #else
-namespace pocketfft {
+namespace POCKETFFT_NAMESPACE {
 namespace detail {
 namespace rvv {
 #endif
@@ -179,7 +169,7 @@ struct rf2
     }
   // k loops: element 0 of each column, and element ido-1 for even ido
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     const ptrdiff_t bi = ptrdiff_t(ido*sizeof(T0)), bo = ptrdiff_t(ip*ido*sizeof(T0));
@@ -218,7 +208,7 @@ struct rb2
     c.st_i(q+ido*l1,  O::twmul(false, O::subc(a, b, vl), c.tw(0), vl));
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     const ptrdiff_t bi = ptrdiff_t(ip*ido*sizeof(T0)), bo = ptrdiff_t(ido*sizeof(T0));
@@ -267,7 +257,7 @@ struct rf3
     c.st_ic(q + (ic-1) + ido,  O::csub(t2, t3, vl));    // CH(ic,1)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 taur = T0(-0.5), taui = T0(0.8660254037844386467637231707529362L);
@@ -310,7 +300,7 @@ struct rb3
     c.st_i(q+2*ido*l1, O::twmul(false, O::sub(c2, r3, vl), c.tw(1), vl));   // CH(i,k,2) = w1*(c2-i*c3)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 taur = T0(-0.5), taui = T0(0.8660254037844386467637231707529362L);
@@ -358,7 +348,7 @@ struct rf4
     c.st_ic(q + (ic-1) + ido,   O::csub(t3, u, vl));    // CH(ic,1)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 hsqt2 = T0(0.707106781186547524400844362104849L);
@@ -415,7 +405,7 @@ struct rb4
     c.st_i(q+3*ido*l1, O::twmul(false, O::sub(t1, r4, vl), c.tw(2), vl));       // CH(i,k,3) = w2*(t1-i*t4)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 sqrt2 = T0(1.414213562373095048801688724209698L);
@@ -484,7 +474,7 @@ struct rf5
     c.st_ic(q + (ic-1) + 3*ido, O::csub(t3, t4, vl));               // CH(ic,3)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 tr11 = T0(0.3090169943749474241022934171828191L),
@@ -544,7 +534,7 @@ struct rb5
     c.st_i(q+4*ido*l1, O::twmul(false, O::sub(c2, r5, vl), c.tw(3), vl));   // CH(i,k,4) = w3*(c2-i*c5)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 tr11 = T0(0.3090169943749474241022934171828191L),
@@ -595,13 +585,6 @@ struct rb5
 // (radf4 at LMUL=2: ~2x the instruction count). Disable it for the pass entry points; the
 // always_inline helpers are inlined into them and inherit the setting. Override with
 // -DPOCKETFFT_RVV_NOSCHED= (empty) to keep the compiler's defaults.
-#ifndef POCKETFFT_RVV_NOSCHED
-#if defined(__GNUC__) && !defined(__clang__)
-#define POCKETFFT_RVV_NOSCHED __attribute__((optimize("no-schedule-insns")))
-#else
-#define POCKETFFT_RVV_NOSCHED
-#endif
-#endif
 
 // ---- entry points (same signatures as the scalar rfftp members, T = T0) ----------------
 // The edge loops have little register pressure and no twiddles; they run at LMUL=4 (halves their
@@ -617,25 +600,25 @@ static POCKETFFT_RVV_INLINE void rpass(size_t ido, size_t l1, const T0 *cc, T0 *
   rdrive<T0,LM,FWD,BF>(ido, l1, cc, ch, wa);
   }
 
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL2, true,  rf2>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL2, false, rb2>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL3, true,  rf3>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL3, false, rb3>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL4, true,  rf4>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL4, false, rb4>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL5, true,  rf5>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL5, false, rb5>(ido, l1, cc, ch, wa); }
 
 // copy_and_norm replacement for plain real arrays: c[i] = fct*p1[i] (p1 != c) or c[i] *= fct
-template<typename T0> inline void real_scale_copy(T0 *c, const T0 *src, size_t n, T0 fct)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void real_scale_copy(T0 *c, const T0 *src, size_t n, T0 fct)
   {
   using R = traits<T0, 4>;
   for (size_t i=0; i<n; )

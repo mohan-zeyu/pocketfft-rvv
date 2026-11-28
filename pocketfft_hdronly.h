@@ -158,12 +158,10 @@ constexpr bool FORWARD  = true,
 
 template<typename T> struct VLEN { static constexpr size_t val=1; };
 
-#if defined(__riscv_vector) && defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000) && !defined(POCKETFFT_NO_RVV)
-#include <riscv_vector.h>
-#if defined(__linux__)
-#include <sys/auxv.h>
-#endif
-#endif
+// RVV backend: evaluate its compile-time gate here, at global scope (also pulls in the system headers it needs).
+#define POCKETFFT_RVV_GATE_ONLY
+#include "pocketfft_rvv.h"
+#undef POCKETFFT_RVV_GATE_ONLY
 
 #ifndef POCKETFFT_NO_VECTORS
 #if (defined(__AVX512F__))
