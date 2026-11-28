@@ -1,0 +1,348 @@
+ND_SITUATION stock-rebuild:vlen256
+ND_QEMU qemu-riscv64 version 11.1.3 -cpu rv64,v=true,vlen=256,elen=64,zba=true,zbb=true,zbs=true
+ND_PYTHONPATH /home/user/pocketfft-rvv/build/numpy_distro/overlay/stock-rebuild:/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages
+ND_BUILD variant: stock-rebuild
+ND_BUILD date: 2026-11-28T07:09:44Z
+ND_BUILD compiler: riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0
+ND_BUILD command: riscv64-linux-gnu-g++-14 -std=c++17 -fPIC -fvisibility=hidden -DNDEBUG -march=rv64gc -mabi=lp64d -O2 -fno-omit-frame-pointer -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -D_FORTIFY_SOURCE=3 -DPOCKETFFT_NO_RVV  -I/home/user/pocketfft-rvv/build/numpy_distro/shim -I/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/numpy/_core/include -I/home/user/env/distro/plucky-riscv64/usr/include/python3.13 -idirafter /home/user/env/distro/plucky-riscv64/usr/include -shared -Wl,--as-needed -Wl,-z,relro -Wl,-O1 /home/user/pocketfft-rvv/build/numpy_distro/obj/stock-rebuild/_pocketfft_umath.cpp -o /home/user/pocketfft-rvv/build/numpy_distro/obj/stock-rebuild/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
+ND_BUILD source: numpy/fft/_pocketfft_umath.cpp sha256 650f8b21072b84d092e41b5e9a931d6aabaa5a27aa1fa8c82c41774cf3e5f9f2
+ND_BUILD headers: NumPy 2.2.3 vendored numpy/fft/pocketfft/pocketfft_hdronly.h
+ND_BUILD   pocketfft_hdronly.h sha256 50f4ddbe60432325f560c706b6f1c49f9e0949fc7f20ae6499f2299e37d9790c
+ND_BUILD module: _pocketfft_umath.cpython-313-riscv64-linux-gnu.so sha256 eaa5ac03a3fac6e9574067eb7fdbf5e792e357d32181143ba5a5a2f615aa92f0 size 310536
+ND_BUILD riscv arch attribute: "rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zmmul1p0"
+ND_BUILD vector instructions in .text (objdump, mnemonics starting with v): 0
+ND_PYTHON 3.13.3 (main, Apr  8 2025, 19:55:40) [GCC 14.2.0]
+ND_NUMPY 2.2.3 /home/user/pocketfft-rvv/build/numpy_distro/overlay/stock-rebuild/numpy/__init__.py
+ND_CPU_ISA rv64imafdcvh_zic64b_zicbom_zicbop_zicboz_ziccamoa_ziccif_zicclsm_ziccrse_zicntr_zicsr_zifencei_zihintntl_zihintpause_zihpm_zmmul_za64rs_zaamo_zalrsc_zawrs_zfa_zca_zcd_zba_zbb_zbc_zbs_zve32f_zve32x_zve64f_zve64d_zve64x_sdtrig_shcounterenw_shgatpa_shtvala_shvsatpa_shvstvala_shvstvecd_ssccptr_sscounterenw_ssstrict_sstc_sstvala_sstvecd_ssu64xl_svadu_svvptc
+ND_MODULE_FILE /home/user/pocketfft-rvv/build/numpy_distro/overlay/stock-rebuild/numpy/fft/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
+ND_MODULE_SHA256 eaa5ac03a3fac6e9574067eb7fdbf5e792e357d32181143ba5a5a2f615aa92f0
+ND_MODULE_MAPPED /home/user/pocketfft-rvv/build/numpy_distro/overlay/stock-rebuild/numpy/fft/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
+ND_TESTS_DIR /home/user/pocketfft-rvv/build/numpy_distro/overlay/stock-rebuild/numpy/fft/tests
+ND_PYTEST_ARGS -p no:cacheprovider -v -rA --pyargs numpy.fft.tests
+============================= test session starts ==============================
+platform linux -- Python 3.13.3, pytest-8.3.5, pluggy-1.5.0 -- /home/user/env/distro/plucky-riscv64/usr/bin/python3.13
+hypothesis profile 'default' -> database=DirectoryBasedExampleDatabase(PosixPath('/home/user/pocketfft-rvv/build/numpy_distro/tests/stock-rebuild_vlen256/.hypothesis/examples'))
+rootdir: /home/user/pocketfft-rvv/build/numpy_distro/tests/stock-rebuild_vlen256
+plugins: hypothesis-6.127.4
+collecting ... collected 156 items
+
+test_helper.py::TestFFTShift::test_definition PASSED                     [  0%]
+test_helper.py::TestFFTShift::test_inverse PASSED                        [  1%]
+test_helper.py::TestFFTShift::test_axes_keyword PASSED                   [  1%]
+test_helper.py::TestFFTShift::test_uneven_dims PASSED                    [  2%]
+test_helper.py::TestFFTShift::test_equal_to_original PASSED              [  3%]
+test_helper.py::TestFFTFreq::test_definition PASSED                      [  3%]
+test_helper.py::TestRFFTFreq::test_definition PASSED                     [  4%]
+test_helper.py::TestIRFFTN::test_not_last_axis_success PASSED            [  5%]
+test_pocketfft.py::TestFFTShift::test_fft_n PASSED                       [  5%]
+test_pocketfft.py::TestFFT1D::test_identity PASSED                       [  6%]
+test_pocketfft.py::TestFFT1D::test_identity_long_short[float32] PASSED   [  7%]
+test_pocketfft.py::TestFFT1D::test_identity_long_short[float64] PASSED   [  7%]
+test_pocketfft.py::TestFFT1D::test_identity_long_short[longdouble] PASSED [  8%]
+test_pocketfft.py::TestFFT1D::test_identity_long_short_reversed[float32] PASSED [  8%]
+test_pocketfft.py::TestFFT1D::test_identity_long_short_reversed[float64] PASSED [  9%]
+test_pocketfft.py::TestFFT1D::test_identity_long_short_reversed[longdouble] PASSED [ 10%]
+test_pocketfft.py::TestFFT1D::test_fft PASSED                            [ 10%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-complex-0] PASSED [ 11%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-complex-1] PASSED [ 12%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-float-0] PASSED [ 12%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-float-1] PASSED [ 13%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-complex-0] PASSED [ 14%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-complex-1] PASSED [ 14%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-float-0] PASSED [ 15%]
+test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-float-1] PASSED [ 16%]
+test_pocketfft.py::TestFFT1D::test_fft_inplace_out[0] PASSED             [ 16%]
+test_pocketfft.py::TestFFT1D::test_fft_inplace_out[1] PASSED             [ 17%]
+test_pocketfft.py::TestFFT1D::test_fft_bad_out PASSED                    [ 17%]
+test_pocketfft.py::TestFFT1D::test_ifft[None] PASSED                     [ 18%]
+test_pocketfft.py::TestFFT1D::test_ifft[backward] PASSED                 [ 19%]
+test_pocketfft.py::TestFFT1D::test_ifft[ortho] PASSED                    [ 19%]
+test_pocketfft.py::TestFFT1D::test_ifft[forward] PASSED                  [ 20%]
+test_pocketfft.py::TestFFT1D::test_fft2 PASSED                           [ 21%]
+test_pocketfft.py::TestFFT1D::test_ifft2 PASSED                          [ 21%]
+test_pocketfft.py::TestFFT1D::test_fftn PASSED                           [ 22%]
+test_pocketfft.py::TestFFT1D::test_ifftn PASSED                          [ 23%]
+test_pocketfft.py::TestFFT1D::test_rfft PASSED                           [ 23%]
+test_pocketfft.py::TestFFT1D::test_rfft_even PASSED                      [ 24%]
+test_pocketfft.py::TestFFT1D::test_rfft_odd PASSED                       [ 25%]
+test_pocketfft.py::TestFFT1D::test_irfft PASSED                          [ 25%]
+test_pocketfft.py::TestFFT1D::test_rfft2 PASSED                          [ 26%]
+test_pocketfft.py::TestFFT1D::test_irfft2 PASSED                         [ 26%]
+test_pocketfft.py::TestFFT1D::test_rfftn PASSED                          [ 27%]
+test_pocketfft.py::TestFFT1D::test_irfftn PASSED                         [ 28%]
+test_pocketfft.py::TestFFT1D::test_hfft PASSED                           [ 28%]
+test_pocketfft.py::TestFFT1D::test_ihfft PASSED                          [ 29%]
+test_pocketfft.py::TestFFT1D::test_axes[fftn] PASSED                     [ 30%]
+test_pocketfft.py::TestFFT1D::test_axes[ifftn] PASSED                    [ 30%]
+test_pocketfft.py::TestFFT1D::test_axes[rfftn] PASSED                    [ 31%]
+test_pocketfft.py::TestFFT1D::test_axes[irfftn] PASSED                   [ 32%]
+test_pocketfft.py::TestFFT1D::test_s_negative_1[fftn] PASSED             [ 32%]
+test_pocketfft.py::TestFFT1D::test_s_negative_1[ifftn] PASSED            [ 33%]
+test_pocketfft.py::TestFFT1D::test_s_negative_1[fft2] PASSED             [ 33%]
+test_pocketfft.py::TestFFT1D::test_s_negative_1[ifft2] PASSED            [ 34%]
+test_pocketfft.py::TestFFT1D::test_s_axes_none[fftn] PASSED              [ 35%]
+test_pocketfft.py::TestFFT1D::test_s_axes_none[ifftn] PASSED             [ 35%]
+test_pocketfft.py::TestFFT1D::test_s_axes_none[rfftn] PASSED             [ 36%]
+test_pocketfft.py::TestFFT1D::test_s_axes_none[irfftn] PASSED            [ 37%]
+test_pocketfft.py::TestFFT1D::test_s_axes_none_2D[fft2] PASSED           [ 37%]
+test_pocketfft.py::TestFFT1D::test_s_axes_none_2D[ifft2] PASSED          [ 38%]
+test_pocketfft.py::TestFFT1D::test_s_contains_none[fftn] PASSED          [ 39%]
+test_pocketfft.py::TestFFT1D::test_s_contains_none[ifftn] PASSED         [ 39%]
+test_pocketfft.py::TestFFT1D::test_s_contains_none[rfftn] PASSED         [ 40%]
+test_pocketfft.py::TestFFT1D::test_s_contains_none[irfftn] PASSED        [ 41%]
+test_pocketfft.py::TestFFT1D::test_s_contains_none[fft2] PASSED          [ 41%]
+test_pocketfft.py::TestFFT1D::test_s_contains_none[ifft2] PASSED         [ 42%]
+test_pocketfft.py::TestFFT1D::test_all_1d_norm_preserving PASSED         [ 42%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-complex-axes0] PASSED [ 43%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-complex-axes1] PASSED [ 44%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-complex-None] PASSED [ 44%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-float-axes0] PASSED [ 45%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-float-axes1] PASSED [ 46%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-float-None] PASSED [ 46%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-complex-axes0] PASSED [ 47%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-complex-axes1] PASSED [ 48%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-complex-None] PASSED [ 48%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-float-axes0] PASSED [ 49%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-float-axes1] PASSED [ 50%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-float-None] PASSED [ 50%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_and_s_interaction[fftn] PASSED [ 51%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_and_s_interaction[ifftn] PASSED [ 51%]
+test_pocketfft.py::TestFFT1D::test_fftn_out_and_s_interaction[rfftn] PASSED [ 52%]
+test_pocketfft.py::TestFFT1D::test_irfftn_out_and_s_interaction[s0] PASSED [ 53%]
+test_pocketfft.py::TestFFT1D::test_irfftn_out_and_s_interaction[s1] PASSED [ 53%]
+test_pocketfft.py::test_fft_with_order[fft-F-float32] PASSED             [ 54%]
+test_pocketfft.py::test_fft_with_order[fft-F-float64] PASSED             [ 55%]
+test_pocketfft.py::test_fft_with_order[fft-F-complex64] PASSED           [ 55%]
+test_pocketfft.py::test_fft_with_order[fft-F-complex128] PASSED          [ 56%]
+test_pocketfft.py::test_fft_with_order[fft-non-contiguous-float32] PASSED [ 57%]
+test_pocketfft.py::test_fft_with_order[fft-non-contiguous-float64] PASSED [ 57%]
+test_pocketfft.py::test_fft_with_order[fft-non-contiguous-complex64] PASSED [ 58%]
+test_pocketfft.py::test_fft_with_order[fft-non-contiguous-complex128] PASSED [ 58%]
+test_pocketfft.py::test_fft_with_order[fft2-F-float32] PASSED            [ 59%]
+test_pocketfft.py::test_fft_with_order[fft2-F-float64] PASSED            [ 60%]
+test_pocketfft.py::test_fft_with_order[fft2-F-complex64] PASSED          [ 60%]
+test_pocketfft.py::test_fft_with_order[fft2-F-complex128] PASSED         [ 61%]
+test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-float32] PASSED [ 62%]
+test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-float64] PASSED [ 62%]
+test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-complex64] PASSED [ 63%]
+test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-complex128] PASSED [ 64%]
+test_pocketfft.py::test_fft_with_order[fftn-F-float32] PASSED            [ 64%]
+test_pocketfft.py::test_fft_with_order[fftn-F-float64] PASSED            [ 65%]
+test_pocketfft.py::test_fft_with_order[fftn-F-complex64] PASSED          [ 66%]
+test_pocketfft.py::test_fft_with_order[fftn-F-complex128] PASSED         [ 66%]
+test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-float32] PASSED [ 67%]
+test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-float64] PASSED [ 67%]
+test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-complex64] PASSED [ 68%]
+test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-complex128] PASSED [ 69%]
+test_pocketfft.py::test_fft_with_order[ifft-F-float32] PASSED            [ 69%]
+test_pocketfft.py::test_fft_with_order[ifft-F-float64] PASSED            [ 70%]
+test_pocketfft.py::test_fft_with_order[ifft-F-complex64] PASSED          [ 71%]
+test_pocketfft.py::test_fft_with_order[ifft-F-complex128] PASSED         [ 71%]
+test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-float32] PASSED [ 72%]
+test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-float64] PASSED [ 73%]
+test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-complex64] PASSED [ 73%]
+test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-complex128] PASSED [ 74%]
+test_pocketfft.py::test_fft_with_order[ifft2-F-float32] PASSED           [ 75%]
+test_pocketfft.py::test_fft_with_order[ifft2-F-float64] PASSED           [ 75%]
+test_pocketfft.py::test_fft_with_order[ifft2-F-complex64] PASSED         [ 76%]
+test_pocketfft.py::test_fft_with_order[ifft2-F-complex128] PASSED        [ 76%]
+test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-float32] PASSED [ 77%]
+test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-float64] PASSED [ 78%]
+test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-complex64] PASSED [ 78%]
+test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-complex128] PASSED [ 79%]
+test_pocketfft.py::test_fft_with_order[ifftn-F-float32] PASSED           [ 80%]
+test_pocketfft.py::test_fft_with_order[ifftn-F-float64] PASSED           [ 80%]
+test_pocketfft.py::test_fft_with_order[ifftn-F-complex64] PASSED         [ 81%]
+test_pocketfft.py::test_fft_with_order[ifftn-F-complex128] PASSED        [ 82%]
+test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-float32] PASSED [ 82%]
+test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-float64] PASSED [ 83%]
+test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-complex64] PASSED [ 83%]
+test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-complex128] PASSED [ 84%]
+test_pocketfft.py::test_fft_output_order[None-F] PASSED                  [ 85%]
+test_pocketfft.py::test_fft_output_order[None-C] PASSED                  [ 85%]
+test_pocketfft.py::test_fft_output_order[7-F] PASSED                     [ 86%]
+test_pocketfft.py::test_fft_output_order[7-C] PASSED                     [ 87%]
+test_pocketfft.py::test_fft_output_order[12-F] PASSED                    [ 87%]
+test_pocketfft.py::test_fft_output_order[12-C] PASSED                    [ 88%]
+test_pocketfft.py::TestFFTThreadSafe::test_fft PASSED                    [ 89%]
+test_pocketfft.py::TestFFTThreadSafe::test_ifft PASSED                   [ 89%]
+test_pocketfft.py::TestFFTThreadSafe::test_rfft PASSED                   [ 90%]
+test_pocketfft.py::TestFFTThreadSafe::test_irfft PASSED                  [ 91%]
+test_pocketfft.py::test_irfft_with_n_1_regression PASSED                 [ 91%]
+test_pocketfft.py::test_irfft_with_n_large_regression PASSED             [ 92%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-fft] PASSED [ 92%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-ifft] PASSED [ 93%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-rfft] PASSED [ 94%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-irfft] PASSED [ 94%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-fft] PASSED [ 95%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-ifft] PASSED [ 96%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-rfft] PASSED [ 96%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-irfft] PASSED [ 97%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-fft] PASSED [ 98%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-ifft] PASSED [ 98%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-rfft] PASSED [ 99%]
+test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-irfft] PASSED [100%]
+
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED test_helper.py::TestFFTShift::test_definition
+PASSED test_helper.py::TestFFTShift::test_inverse
+PASSED test_helper.py::TestFFTShift::test_axes_keyword
+PASSED test_helper.py::TestFFTShift::test_uneven_dims
+PASSED test_helper.py::TestFFTShift::test_equal_to_original
+PASSED test_helper.py::TestFFTFreq::test_definition
+PASSED test_helper.py::TestRFFTFreq::test_definition
+PASSED test_helper.py::TestIRFFTN::test_not_last_axis_success
+PASSED test_pocketfft.py::TestFFTShift::test_fft_n
+PASSED test_pocketfft.py::TestFFT1D::test_identity
+PASSED test_pocketfft.py::TestFFT1D::test_identity_long_short[float32]
+PASSED test_pocketfft.py::TestFFT1D::test_identity_long_short[float64]
+PASSED test_pocketfft.py::TestFFT1D::test_identity_long_short[longdouble]
+PASSED test_pocketfft.py::TestFFT1D::test_identity_long_short_reversed[float32]
+PASSED test_pocketfft.py::TestFFT1D::test_identity_long_short_reversed[float64]
+PASSED test_pocketfft.py::TestFFT1D::test_identity_long_short_reversed[longdouble]
+PASSED test_pocketfft.py::TestFFT1D::test_fft
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-complex-0]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-complex-1]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-float-0]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[True-float-1]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-complex-0]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-complex-1]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-float-0]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_out_argument[False-float-1]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_inplace_out[0]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_inplace_out[1]
+PASSED test_pocketfft.py::TestFFT1D::test_fft_bad_out
+PASSED test_pocketfft.py::TestFFT1D::test_ifft[None]
+PASSED test_pocketfft.py::TestFFT1D::test_ifft[backward]
+PASSED test_pocketfft.py::TestFFT1D::test_ifft[ortho]
+PASSED test_pocketfft.py::TestFFT1D::test_ifft[forward]
+PASSED test_pocketfft.py::TestFFT1D::test_fft2
+PASSED test_pocketfft.py::TestFFT1D::test_ifft2
+PASSED test_pocketfft.py::TestFFT1D::test_fftn
+PASSED test_pocketfft.py::TestFFT1D::test_ifftn
+PASSED test_pocketfft.py::TestFFT1D::test_rfft
+PASSED test_pocketfft.py::TestFFT1D::test_rfft_even
+PASSED test_pocketfft.py::TestFFT1D::test_rfft_odd
+PASSED test_pocketfft.py::TestFFT1D::test_irfft
+PASSED test_pocketfft.py::TestFFT1D::test_rfft2
+PASSED test_pocketfft.py::TestFFT1D::test_irfft2
+PASSED test_pocketfft.py::TestFFT1D::test_rfftn
+PASSED test_pocketfft.py::TestFFT1D::test_irfftn
+PASSED test_pocketfft.py::TestFFT1D::test_hfft
+PASSED test_pocketfft.py::TestFFT1D::test_ihfft
+PASSED test_pocketfft.py::TestFFT1D::test_axes[fftn]
+PASSED test_pocketfft.py::TestFFT1D::test_axes[ifftn]
+PASSED test_pocketfft.py::TestFFT1D::test_axes[rfftn]
+PASSED test_pocketfft.py::TestFFT1D::test_axes[irfftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_negative_1[fftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_negative_1[ifftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_negative_1[fft2]
+PASSED test_pocketfft.py::TestFFT1D::test_s_negative_1[ifft2]
+PASSED test_pocketfft.py::TestFFT1D::test_s_axes_none[fftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_axes_none[ifftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_axes_none[rfftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_axes_none[irfftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_axes_none_2D[fft2]
+PASSED test_pocketfft.py::TestFFT1D::test_s_axes_none_2D[ifft2]
+PASSED test_pocketfft.py::TestFFT1D::test_s_contains_none[fftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_contains_none[ifftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_contains_none[rfftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_contains_none[irfftn]
+PASSED test_pocketfft.py::TestFFT1D::test_s_contains_none[fft2]
+PASSED test_pocketfft.py::TestFFT1D::test_s_contains_none[ifft2]
+PASSED test_pocketfft.py::TestFFT1D::test_all_1d_norm_preserving
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-complex-axes0]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-complex-axes1]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-complex-None]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-float-axes0]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-float-axes1]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[True-float-None]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-complex-axes0]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-complex-axes1]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-complex-None]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-float-axes0]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-float-axes1]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_argument[False-float-None]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_and_s_interaction[fftn]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_and_s_interaction[ifftn]
+PASSED test_pocketfft.py::TestFFT1D::test_fftn_out_and_s_interaction[rfftn]
+PASSED test_pocketfft.py::TestFFT1D::test_irfftn_out_and_s_interaction[s0]
+PASSED test_pocketfft.py::TestFFT1D::test_irfftn_out_and_s_interaction[s1]
+PASSED test_pocketfft.py::test_fft_with_order[fft-F-float32]
+PASSED test_pocketfft.py::test_fft_with_order[fft-F-float64]
+PASSED test_pocketfft.py::test_fft_with_order[fft-F-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[fft-F-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[fft-non-contiguous-float32]
+PASSED test_pocketfft.py::test_fft_with_order[fft-non-contiguous-float64]
+PASSED test_pocketfft.py::test_fft_with_order[fft-non-contiguous-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[fft-non-contiguous-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-F-float32]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-F-float64]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-F-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-F-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-float32]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-float64]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[fft2-non-contiguous-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-F-float32]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-F-float64]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-F-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-F-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-float32]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-float64]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[fftn-non-contiguous-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-F-float32]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-F-float64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-F-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-F-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-float32]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-float64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft-non-contiguous-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-F-float32]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-F-float64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-F-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-F-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-float32]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-float64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[ifft2-non-contiguous-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-F-float32]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-F-float64]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-F-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-F-complex128]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-float32]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-float64]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-complex64]
+PASSED test_pocketfft.py::test_fft_with_order[ifftn-non-contiguous-complex128]
+PASSED test_pocketfft.py::test_fft_output_order[None-F]
+PASSED test_pocketfft.py::test_fft_output_order[None-C]
+PASSED test_pocketfft.py::test_fft_output_order[7-F]
+PASSED test_pocketfft.py::test_fft_output_order[7-C]
+PASSED test_pocketfft.py::test_fft_output_order[12-F]
+PASSED test_pocketfft.py::test_fft_output_order[12-C]
+PASSED test_pocketfft.py::TestFFTThreadSafe::test_fft
+PASSED test_pocketfft.py::TestFFTThreadSafe::test_ifft
+PASSED test_pocketfft.py::TestFFTThreadSafe::test_rfft
+PASSED test_pocketfft.py::TestFFTThreadSafe::test_irfft
+PASSED test_pocketfft.py::test_irfft_with_n_1_regression
+PASSED test_pocketfft.py::test_irfft_with_n_large_regression
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-fft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-ifft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-rfft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data0-irfft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-fft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-ifft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-rfft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data1-irfft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-fft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-ifft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-rfft]
+PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-irfft]
+======================== 156 passed in 63.91s (0:01:03) ========================
+ND_RESULT passed=156 failed=0 skipped=0 error=0 xfailed=0 xpassed=0 pytest_exit=0
+ND_EXIT_STATUS 0
+ND_INSNS total=11878956221 vset=0
+ND_WALL_SECONDS 102

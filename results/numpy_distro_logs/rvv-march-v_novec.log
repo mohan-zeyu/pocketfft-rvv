@@ -1,0 +1,80 @@
+ND_SITUATION rvv-march-v:novec
+ND_QEMU qemu-riscv64 version 11.1.3 -cpu rv64,v=false,zba=true,zbb=true,zbs=true
+ND_PYTHONPATH /home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v:/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages
+ND_BUILD variant: rvv-march-v
+ND_BUILD date: 2026-11-28T07:10:47Z
+ND_BUILD compiler: riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0
+ND_BUILD command: riscv64-linux-gnu-g++-14 -std=c++17 -fPIC -fvisibility=hidden -DNDEBUG -march=rv64gcv_zba_zbb_zbs -mabi=lp64d -O2 -fno-omit-frame-pointer -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -D_FORTIFY_SOURCE=3   -I/home/user/pocketfft-rvv/build/numpy_distro/shim -I/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/numpy/_core/include -I/home/user/env/distro/plucky-riscv64/usr/include/python3.13 -idirafter /home/user/env/distro/plucky-riscv64/usr/include -shared -Wl,--as-needed -Wl,-z,relro -Wl,-O1 /home/user/pocketfft-rvv/build/numpy_distro/obj/rvv-march-v/_pocketfft_umath.cpp -o /home/user/pocketfft-rvv/build/numpy_distro/obj/rvv-march-v/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
+ND_BUILD source: numpy/fft/_pocketfft_umath.cpp sha256 650f8b21072b84d092e41b5e9a931d6aabaa5a27aa1fa8c82c41774cf3e5f9f2
+ND_BUILD headers: directory /home/user/pocketfft-rvv/build/numpy_distro/headers-d39a2c1
+ND_BUILD   pocketfft_hdronly.h sha256 4e6cf8ca0d062078bbfe8eb10dec326d704d426506666aa9eac9d0a57c05263c
+ND_BUILD   pocketfft_rvv.h sha256 ed0ca7925852f517b4d7048f67082dec6ad4b65dfc4bc4bdfc64b7fa013cee2e
+ND_BUILD   pocketfft_rvv_real.h sha256 dc904cfa55a221d4bb0fc4da3ca3a2c9f720c37387b06936ec00273788a5cd34
+ND_BUILD module: _pocketfft_umath.cpython-313-riscv64-linux-gnu.so sha256 37b97f60afdbf243dfae040b9d55098b82a5a70aab3931c87dcd0b5ef96531c6 size 824232
+ND_BUILD riscv arch attribute: "rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_v1p0_zicsr2p0_zifencei2p0_zmmul1p0_zba1p0_zbb1p0_zbs1p0_zve32f1p0_zve32x1p0_zve64d1p0_zve64f1p0_zve64x1p0_zvl128b1p0_zvl32b1p0_zvl64b1p0"
+ND_BUILD vector instructions in .text (objdump, mnemonics starting with v): 39997
+ND_PYTHON 3.13.3 (main, Apr  8 2025, 19:55:40) [GCC 14.2.0]
+ND_NUMPY 2.2.3 /home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/__init__.py
+ND_CPU_ISA rv64imafdch_zic64b_zicbom_zicbop_zicboz_ziccamoa_ziccif_zicclsm_ziccrse_zicntr_zicsr_zifencei_zihintntl_zihintpause_zihpm_zmmul_za64rs_zaamo_zalrsc_zawrs_zfa_zca_zcd_zba_zbb_zbc_zbs_sdtrig_shcounterenw_shgatpa_shtvala_shvsatpa_shvstvala_shvstvecd_ssccptr_sscounterenw_ssstrict_sstc_sstvala_sstvecd_ssu64xl_svadu_svvptc
+ND_MODULE_FILE /home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/fft/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
+ND_MODULE_SHA256 37b97f60afdbf243dfae040b9d55098b82a5a70aab3931c87dcd0b5ef96531c6
+ND_MODULE_MAPPED /home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/fft/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
+ND_TESTS_DIR /home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/fft/tests
+ND_PYTEST_ARGS -p no:cacheprovider -v -rA --pyargs numpy.fft.tests
+============================= test session starts ==============================
+platform linux -- Python 3.13.3, pytest-8.3.5, pluggy-1.5.0 -- /home/user/env/distro/plucky-riscv64/usr/bin/python3.13
+hypothesis profile 'default' -> database=DirectoryBasedExampleDatabase(PosixPath('/home/user/pocketfft-rvv/build/numpy_distro/tests/rvv-march-v_novec/.hypothesis/examples'))
+rootdir: /home/user/pocketfft-rvv/build/numpy_distro/tests/rvv-march-v_novec
+plugins: hypothesis-6.127.4
+collecting ... collected 156 items
+
+test_helper.py::TestFFTShift::test_definition PASSED                     [  0%]
+test_helper.py::TestFFTShift::test_inverse PASSED                        [  1%]
+test_helper.py::TestFFTShift::test_axes_keyword PASSED                   [  1%]
+test_helper.py::TestFFTShift::test_uneven_dims PASSED                    [  2%]
+test_helper.py::TestFFTShift::test_equal_to_original PASSED              [  3%]
+test_helper.py::TestFFTFreq::test_definition PASSED                      [  3%]
+test_helper.py::TestRFFTFreq::test_definition PASSED                     [  4%]
+test_helper.py::TestIRFFTN::test_not_last_axis_success Fatal Python error: Illegal instruction
+
+Current thread 0x00007ffff7c21440 (most recent call first):
+  File "/home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/fft/_pocketfft.py", line 94 in _raw_fft
+  File "/home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/fft/_pocketfft.py", line 519 in irfft
+  File "/home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/fft/_pocketfft.py", line 1602 in irfftn
+  File "/home/user/pocketfft-rvv/build/numpy_distro/overlay/rvv-march-v/numpy/fft/tests/test_helper.py", line 167 in test_not_last_axis_success
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/python.py", line 159 in pytest_pyfunc_call
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_callers.py", line 103 in _multicall
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_hooks.py", line 513 in __call__
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/python.py", line 1627 in runtest
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/runner.py", line 174 in pytest_runtest_call
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_callers.py", line 103 in _multicall
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_hooks.py", line 513 in __call__
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/runner.py", line 242 in <lambda>
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/runner.py", line 341 in from_call
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/runner.py", line 241 in call_and_report
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/runner.py", line 132 in runtestprotocol
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/runner.py", line 113 in pytest_runtest_protocol
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_callers.py", line 103 in _multicall
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_hooks.py", line 513 in __call__
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/main.py", line 362 in pytest_runtestloop
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_callers.py", line 103 in _multicall
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_hooks.py", line 513 in __call__
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/main.py", line 337 in _main
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/main.py", line 283 in wrap_session
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/main.py", line 330 in pytest_cmdline_main
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_callers.py", line 103 in _multicall
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/pluggy/_hooks.py", line 513 in __call__
+  File "/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/_pytest/config/__init__.py", line 175 in main
+  File "/home/user/pocketfft-rvv/scripts/numpy_distro/fft_tests_main.py", line 67 in main
+  File "/home/user/pocketfft-rvv/scripts/numpy_distro/fft_tests_main.py", line 73 in <module>
+
+Extension modules: numpy._core._multiarray_umath, numpy.linalg._umath_linalg, numpy._core._multiarray_tests, numpy.random._common, numpy.random.bit_generator, numpy.random._bounded_integers, numpy.random._mt19937, numpy.random.mtrand, numpy.random._philox, numpy.random._pcg64, numpy.random._sfc64, numpy.random._generator (total: 12)
+environment: line 1: 19638 Illegal instruction     env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 $ND_NOASLR "$QEMU_RV" -L "$SYSROOT" -cpu "$(cpu_of "$cputag")" "${qopts[@]}" -E PYTHONHOME="$SYSROOT/usr" -E PYTHONPATH="$(pypath_for "$variant")" -E LD_LIBRARY_PATH="$ND_LD_PATH" -E PYTHONPYCACHEPREFIX="$WORK/pycache" -E PYTHONNOUSERSITE=1 -E PYTHONHASHSEED=0 -E OMP_NUM_THREADS=1 -E OPENBLAS_NUM_THREADS=1 "$PYTHON_RV" "$@"
+ND_EXIT_STATUS 132
+ND_INSNS total=2977385252 vset=1
+ND_WALL_SECONDS 35

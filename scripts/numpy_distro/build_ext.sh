@@ -1,0 +1,215 @@
+#!/bin/bash
+# build_ext.sh - rebuild ONLY NumPy's FFT extension module (numpy/fft/_pocketfft_umath.cpp of the Ubuntu source
+# package numpy 1:2.2.3+ds-5) for riscv64, against a chosen pocketfft header, and install each build into its own
+# overlay directory that shadows exactly one file of the distribution's NumPy.
+#
+#   scripts/numpy_distro/build_ext.sh [variant ...]          (default: all four)
+#   scripts/numpy_distro/build_ext.sh --report-only          (no compilation: rewrite the reports from the
+#                                                             modules that are installed in the overlays)
+#
+# output: $WORK/overlay/<variant>/numpy/ (PYTHONPATH entry), $WORK/obj/<variant>/BUILD_INFO.txt,
+#         $RESULTS/numpy_distro_builds.csv, $RESULTS/numpy_distro_logs/build_info_<variant>.txt,
+#         $RESULTS/numpy_distro_logs/symbols_vs_distro.txt
+#
+# variants
+#   stock-rebuild  the header vendored by NumPy 2.2.3 (numpy/fft/pocketfft/pocketfft_hdronly.h), baseline ISA,
+#                  -DPOCKETFFT_NO_RVV (a no-op for that header): validates the rebuild procedure itself
+#   norvv          our header with the RVV backend compiled out (-DPOCKETFFT_NO_RVV), baseline ISA: isolates the
+#                  effect of the newer upstream pocketfft + hooks from the RVV kernels
+#   rvv            our header with the RVV backend, translation unit compiled for -march=$MARCH. With the
+#                  default baseline ISA this is the header's function-level dispatch mode (only the kernels carry
+#                  target("arch=+v")); the module is then expected to run on CPUs with and without V
+#   rvv-march-v    our header with the RVV backend, whole translation unit compiled for -march=$MARCH_V
+#                  (V everywhere: the compiler may use vector instructions anywhere, so no V -> SIGILL)
+#
+# parameters (environment)
+#   PFFT_HEADERS   directory holding pocketfft_hdronly.h, pocketfft_rvv.h, pocketfft_rvv_real.h
+#                  (default: the three files of git HEAD, extracted into $WORK/headers-HEAD)
+#   CXX            C++ cross compiler, may contain options (default: riscv64-linux-gnu-g++-14;
+#                  e.g. CXX="clang++-20 --target=riscv64-linux-gnu")
+#   MARCH          -march of the rvv variant            (default: rv64gc, the distribution baseline)
+#   MARCH_V        -march of the rvv-march-v variant    (default: rv64gcv_zba_zbb_zbs)
+#   MARCH_BASE     -march of stock-rebuild and norvv    (default: rv64gc)
+#   CXXFLAGS_COMMON  flags shared by all variants (default below: what the distribution build uses as far as
+#                  it can be read off the shipped binary: -O2, frame pointers, stack protector)
+#   RVV_CXXFLAGS   extra flags for the rvv and rvv-march-v variants only (default: empty)
+#   WORK, SYSROOT  see common.sh
+#
+# The source file is compiled unmodified (its SHA256 is recorded). One private NumPy header it includes,
+# "npy_config.h", pulls in files generated during NumPy's own build (config.h, npy_cpu_dispatch.h) that no
+# package ships; the FFT source uses nothing from them, so a shim with the same public includes is used
+# (build/numpy_distro/shim/npy_config.h).
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+
+CXX=${CXX:-riscv64-linux-gnu-g++-14}
+MARCH=${MARCH:-rv64gc}
+MARCH_V=${MARCH_V:-rv64gcv_zba_zbb_zbs}
+MARCH_BASE=${MARCH_BASE:-rv64gc}
+CXXFLAGS_COMMON=${CXXFLAGS_COMMON:--O2 -fno-omit-frame-pointer -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -D_FORTIFY_SOURCE=3}
+RVV_CXXFLAGS=${RVV_CXXFLAGS:-}
+REPORT_ONLY=0
+if [ "${1:-}" = --report-only ]; then REPORT_ONLY=1; shift; fi
+VARIANTS=${*:-stock-rebuild norvv rvv rvv-march-v}
+
+SRC=$NUMPY_SRC/numpy/fft/_pocketfft_umath.cpp
+VENDORED=$NUMPY_SRC/numpy/fft/pocketfft/pocketfft_hdronly.h
+[ -f "$SRC" ] && [ -f "$VENDORED" ] || { echo "NumPy source missing; run fetch_sysroot.sh first" >&2; exit 1; }
+[ -f "$DISTRO_EXT" ] || { echo "distribution module missing: $DISTRO_EXT" >&2; exit 1; }
+
+# --- our headers: explicit directory, or a pristine copy of git HEAD
+if [ "$REPORT_ONLY" = 1 ]; then
+  HEADERS_ORIGIN="(report only)"
+elif [ -z "${PFFT_HEADERS:-}" ]; then
+  PFFT_HEADERS=$WORK/headers-HEAD
+  mkdir -p "$PFFT_HEADERS"
+  for h in pocketfft_hdronly.h pocketfft_rvv.h pocketfft_rvv_real.h; do
+    git -C "$ND_ROOT" show "HEAD:$h" > "$PFFT_HEADERS/$h"
+  done
+  HEADERS_ORIGIN="git HEAD $(git -C "$ND_ROOT" rev-parse --short HEAD)"
+else
+  HEADERS_ORIGIN="directory $PFFT_HEADERS"
+fi
+[ "$REPORT_ONLY" = 1 ] || [ -f "$PFFT_HEADERS/pocketfft_hdronly.h" ] || { echo "no pocketfft_hdronly.h in $PFFT_HEADERS" >&2; exit 1; }
+
+# --- shim for the private, build-generated NumPy header
+mkdir -p "$WORK/shim"
+cat > "$WORK/shim/npy_config.h" <<'SHIM'
+/* Stand-in for numpy/_core/src/common/npy_config.h when building numpy/fft/_pocketfft_umath.cpp outside
+ * NumPy's own build tree: the original additionally includes "config.h" and "npy_cpu_dispatch.h", which are
+ * generated by NumPy's meson build and not shipped. _pocketfft_umath.cpp uses nothing from them. */
+#ifndef NUMPY_CORE_SRC_COMMON_NPY_CONFIG_H_
+#define NUMPY_CORE_SRC_COMMON_NPY_CONFIG_H_
+#include "numpy/numpyconfig.h"
+#include "numpy/utils.h"
+#include "numpy/npy_os.h"
+#endif
+SHIM
+
+NP_INC=$DIST_PACKAGES/numpy/_core/include
+PY_INC=$SYSROOT/usr/include/python$PYVER
+[ -f "$PY_INC/Python.h" ] && [ -f "$NP_INC/numpy/arrayobject.h" ] || { echo "Python/NumPy headers missing in $SYSROOT" >&2; exit 1; }
+
+# count_vec <elf>: instructions of the V extension in the file, classified from the raw encodings (major opcode
+# OP-V, or LOAD-FP/STORE-FP with a vector width field), so the result does not depend on which extensions the
+# installed binutils can disassemble
+count_vec() {
+  riscv64-linux-gnu-objdump -d "$1" | python3 -I -c '
+import re, sys
+n = 0
+for line in sys.stdin:
+    m = re.match(r"\s*[0-9a-f]+:\s+([0-9a-f]{8})\s", line)
+    if not m:
+        continue
+    w = int(m.group(1), 16)
+    op, f3 = w & 0x7f, (w >> 12) & 7
+    n += (op == 0x57) or (op in (0x07, 0x27) and f3 in (0, 5, 6, 7))
+print(n)'
+}
+
+build_one() {
+  local variant=$1 march defs extra hdrsrc
+  case $variant in
+    stock-rebuild) march=$MARCH_BASE; defs="-DPOCKETFFT_NO_RVV"; extra=""; hdrsrc=vendored;;
+    norvv)         march=$MARCH_BASE; defs="-DPOCKETFFT_NO_RVV"; extra=""; hdrsrc=ours;;
+    rvv)           march=$MARCH;      defs="";                   extra=$RVV_CXXFLAGS; hdrsrc=ours;;
+    rvv-march-v)   march=$MARCH_V;    defs="";                   extra=$RVV_CXXFLAGS; hdrsrc=ours;;
+    *) echo "unknown variant $variant" >&2; return 1;;
+  esac
+  local bdir=$WORK/obj/$variant
+  mkdir -p "$bdir/pocketfft"
+  # the source is compiled from a private directory so that `#include "pocketfft/pocketfft_hdronly.h"`
+  # resolves to the header chosen here and not to the copy vendored next to the original file
+  cp "$SRC" "$bdir/_pocketfft_umath.cpp"
+  if [ "$hdrsrc" = vendored ]; then
+    cp "$VENDORED" "$bdir/pocketfft/pocketfft_hdronly.h"
+  else
+    cp "$PFFT_HEADERS"/pocketfft*.h "$bdir/pocketfft/"
+  fi
+  local so=$bdir/$EXT_NAME
+  local cmd="$CXX -std=c++17 -fPIC -fvisibility=hidden -DNDEBUG -march=$march -mabi=lp64d $CXXFLAGS_COMMON $defs $extra \
+-I$WORK/shim -I$NP_INC -I$PY_INC -idirafter $SYSROOT/usr/include \
+-shared -Wl,--as-needed -Wl,-z,relro -Wl,-O1 $bdir/_pocketfft_umath.cpp -o $so"
+  nd_log "build $variant: -march=$march $defs $extra"
+  if ! $cmd > "$bdir/build.log" 2>&1; then
+    echo "BUILD FAILED: $variant (see $bdir/build.log)" >&2; head -30 "$bdir/build.log" >&2; return 1
+  fi
+
+  # overlay: a private copy of the distribution's numpy package directory with exactly one file replaced
+  local ov=$OVERLAYS/$variant
+  if [ ! -f "$ov/numpy/__init__.py" ]; then
+    mkdir -p "$ov"
+    cp -a "$DIST_PACKAGES/numpy" "$ov/numpy"
+  fi
+  cp "$so" "$ov/numpy/fft/$EXT_NAME"
+
+  local nvec
+  nvec=$(count_vec "$so")
+  case $variant in
+    rvv*) [ "$nvec" -gt 0 ] || echo "WARNING: $variant contains no vector instructions (headers without the RVV backend for -march=$march?)" >&2;;
+    *)    [ "$nvec" = 0 ] || echo "WARNING: $variant contains $nvec vector instructions" >&2;;
+  esac
+  {
+    echo "variant: $variant"
+    echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "compiler: $($CXX --version | head -1)"
+    echo "command: $cmd"
+    echo "source: numpy/fft/_pocketfft_umath.cpp sha256 $(sha256sum "$SRC" | cut -d' ' -f1)"
+    if [ "$hdrsrc" = vendored ]; then
+      echo "headers: NumPy 2.2.3 vendored numpy/fft/pocketfft/pocketfft_hdronly.h"
+    else
+      echo "headers: $HEADERS_ORIGIN"
+    fi
+    for h in "$bdir"/pocketfft/*.h; do echo "  $(basename "$h") sha256 $(sha256sum "$h" | cut -d' ' -f1)"; done
+    echo "module: $EXT_NAME sha256 $(sha256sum "$so" | cut -d' ' -f1) size $(stat -c %s "$so")"
+    echo "riscv arch attribute: $(riscv64-linux-gnu-readelf -A "$so" | sed -n 's/.*Tag_RISCV_arch: //p')"
+    echo "vector instructions in the file (from the encodings): $nvec"
+  } > "$bdir/BUILD_INFO.txt"
+  cp "$bdir/BUILD_INFO.txt" "$ov/BUILD_INFO.txt"
+  nd_log "installed $variant -> $ov/numpy/fft/$EXT_NAME"
+}
+
+if [ "$REPORT_ONLY" = 0 ]; then
+  for v in $VARIANTS; do build_one "$v"; done
+fi
+
+# --- reports (taken from the BUILD_INFO files and from the modules actually installed in the overlays)
+mkdir -p "$RESULTS/numpy_distro_logs"
+info() { sed -n "s/^$2: //p" "$WORK/obj/$1/BUILD_INFO.txt" | head -1; }
+{
+  echo "variant,header,march,defines,compiler,module_sha256,module_bytes,vector_insns_static,headers_origin"
+  echo "distro,NumPy 2.2.3 vendored (as shipped by Ubuntu),,,,$(sha256sum "$DISTRO_EXT" | cut -d' ' -f1),$(stat -c %s "$DISTRO_EXT"),$(count_vec "$DISTRO_EXT"),"
+  for v in $VARIANTS; do
+    [ -f "$WORK/obj/$v/BUILD_INFO.txt" ] || continue
+    inst=$OVERLAYS/$v/numpy/fft/$EXT_NAME
+    case $v in stock-rebuild) hdr="NumPy 2.2.3 vendored";; *) hdr="this repository";; esac
+    origin=$(info "$v" headers | sed "s|directory $WORK/||")
+    march=$(info "$v" command | grep -oE -- '-march=[^ ]+' | head -1 | cut -d= -f2)
+    defs=$(info "$v" command | { grep -oE -- '-DPOCKETFFT[^ ]*' || true; } | tr '\n' ' ' | sed 's/ $//')
+    echo "$v,$hdr,$march,$defs,$(info "$v" compiler | tr ',' ' '),$(sha256sum "$inst" | cut -d' ' -f1),$(stat -c %s "$inst"),$(count_vec "$inst"),$origin"
+    cp "$WORK/obj/$v/BUILD_INFO.txt" "$RESULTS/numpy_distro_logs/build_info_$v.txt"
+  done
+} > "$RESULTS/numpy_distro_builds.csv"
+
+# --- static comparison with the distribution's module (same interface?)
+dynsyms() { riscv64-linux-gnu-nm -D "$1" | awk '{print $(NF-1), $NF}' | sed 's/@.*//' | sort -u; }
+{
+  echo "# dynamic symbol interface vs the distribution module ($DISTRO_EXT)"
+  echo "# distro: sha256 $(sha256sum "$DISTRO_EXT" | cut -d' ' -f1), $(riscv64-linux-gnu-readelf -n "$DISTRO_EXT" | grep -o 'Packaging Metadata.*')"
+  echo "# source: numpy/fft/_pocketfft_umath.cpp sha256 $(sha256sum "$SRC" | cut -d' ' -f1) from numpy_2.2.3+ds.orig.tar.xz"
+  fftpatches=$( (grep -l '^[-+][-+][-+] .*numpy/fft/' "$WORK"/src/debian/patches/*.patch 2>/dev/null || true) | xargs -r -n1 basename | tr '\n' ' ')
+  echo "# Debian/Ubuntu patches of 1:2.2.3+ds-5 that touch numpy/fft: ${fftpatches:-none} (of $(ls "$WORK"/src/debian/patches/*.patch 2>/dev/null | wc -l) patches)"
+  dynsyms "$DISTRO_EXT" > "$WORK/obj/dynsyms_distro.txt"
+  echo "distro: $(grep -c ' ' "$WORK/obj/dynsyms_distro.txt") dynamic symbols, exported functions: $(riscv64-linux-gnu-nm -D --defined-only "$DISTRO_EXT" | awk '$2=="T"{print $3}' | tr '\n' ' ')"
+  for v in $VARIANTS; do
+    so=$WORK/obj/$v/$EXT_NAME
+    dynsyms "$so" > "$WORK/obj/dynsyms_$v.txt"
+    only_d=$(comm -23 "$WORK/obj/dynsyms_distro.txt" "$WORK/obj/dynsyms_$v.txt" | tr '\n' ';')
+    only_v=$(comm -13 "$WORK/obj/dynsyms_distro.txt" "$WORK/obj/dynsyms_$v.txt" | tr '\n' ';')
+    echo "$v: $(grep -c ' ' "$WORK/obj/dynsyms_$v.txt") dynamic symbols, exported functions: $(riscv64-linux-gnu-nm -D --defined-only "$so" | awk '$2=="T"{print $3}' | tr '\n' ' ')"
+    echo "$v: only in distro: [${only_d}]"
+    echo "$v: only in $v: [${only_v}]"
+  done
+} > "$WORK/obj/symbols_vs_distro.txt"
+cp "$WORK/obj/symbols_vs_distro.txt" "$RESULTS/numpy_distro_logs/symbols_vs_distro.txt"
+cat "$WORK/obj/symbols_vs_distro.txt" >&2
