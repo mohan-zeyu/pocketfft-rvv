@@ -80,6 +80,13 @@ Flags used for the measurements (record them verbatim in the report):
   `-mcpu=spacemit-x100` (GCC 17 for X100) or `-mtune=...` only as a documented extra experiment.
 * RISC-V, VLEN-specialised reference build (for the "how much does `zvl256b` buy" question):
   `-O3 -march=rv64gcv_zvl256b` - **this binary must not be run on VLEN 128 hardware**.
+* Second round (2026-11-28), simpler A/B with **one** binary: build for the board's baseline without V
+  (`-march=rv64gc`, GCC >= 14 or clang >= 19) so that the kernels are selected at run time, and switch them off
+  with the environment variable `POCKETFFT_DISABLE_RVV=1`. Both runs then execute the same file, the same
+  loader layout and the same scalar code outside the kernels; the difference is the RVV kernels alone.
+  The correctness gate to run on the board first is `RV_GXX=g++ RV_CLANGXX=clang++ python3
+  scripts/check_numpy.py --native --quick` (needs NumPy on the board; it builds the dispatch and guard-page
+  variants with the board's compilers and compares 160 transforms per variant with `numpy.fft`).
 * Scalar baseline: same flags plus `-DPOCKETFFT_NO_RVV` (keeps the compiler's own auto-vectorisation; if you want
   a strictly scalar baseline add `-fno-tree-vectorize` and say so).
 * Upstream generic-vector path (pocketfft PR #31 behaviour): `-O3 -march=rv64gcv_zvl256b -mrvv-vector-bits=zvl`

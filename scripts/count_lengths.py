@@ -55,6 +55,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--clang", default=tc.CLANGXX)
     ap.add_argument("--out", default=os.path.join(tc.ROOT, "results", "lengths_insns.csv"))
+    ap.add_argument("--include", default=None, help="directory with another version of the headers (before/after runs)")
+    ap.add_argument("--builds", default="gcc-scalar,gcc-dispatch,clang-scalar,clang-dispatch")
+    ap.add_argument("--kinds", default=",".join(KINDS))
+    ap.add_argument("--types", default="double,float")
     a = ap.parse_args()
     if not tc.PLUGIN_INSN:
         raise SystemExit("set PLUGIN_INSN to QEMU's libinsn.so (built from the QEMU source tree: tests/tcg/plugins)")
@@ -62,18 +66,18 @@ def main():
         for k in list(tc.BUILDS):
             if k.startswith("clang"):
                 tc.BUILDS[k][0] = a.clang
-    names = [n for n in ("gcc-scalar", "gcc-dispatch", "clang-scalar", "clang-dispatch") if n in tc.BUILDS]
-    exes = tc.build(names, os.path.join(tc.ROOT, "build", "count"))
+    names = [n for n in a.builds.split(",") if n in tc.BUILDS]
+    exes = tc.build(names, os.path.join(tc.ROOT, "build", "count-other" if a.include else "count"), include=a.include)
     ver = {"gcc": tc.version(tc.GXX) if tc.GXX else "", "clang": tc.version(a.clang) if a.clang else ""}
     jobs = []
     for name in names:
         comp, mode = name.split("-")
-        for kind in KINDS:
-            for typ in ("double", "float"):
+        for kind in a.kinds.split(","):
+            for typ in a.types.split(","):
                 for n in LENS:
                     if typ == "float" and n not in (4096, 44100, 4199, 4099):
                         continue
-                    for v in (("nov",) if mode == "scalar" else ("nov", 128, 256, 512)):
+                    for v in (("nov",) if mode == "scalar" else (128, 256, 512) if mode == "whole" else ("nov", 128, 256, 512)):
                         jobs.append((name, comp, mode, kind, typ, n, v))
     rows = []
     with cf.ThreadPoolExecutor(tc.JOBS) as ex:

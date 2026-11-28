@@ -48,6 +48,10 @@ template<typename T> int run(const char* kind, size_t n, bool fwd, const std::st
   return 0;
 }
 int main(int argc, char** argv) {
+  if (getenv("GUARD_SELFTEST")) {   // only meaningful when linked with tests/guard_malloc.cpp: must die with SIGSEGV
+    std::vector<double> v(512); volatile double *p = v.data(); volatile double x = p[getenv("GUARD_FRONT") ? -1 : 512];
+    printf("guard self-test did NOT trap (%g)\n", double(x)); return 3;
+  }
   if (argc < 6) { fprintf(stderr, "usage: fftdump <c2c|r2c|c2r> <float|double> <n> <fwd> <outprefix> [reps]\n"); return 2; }
   size_t n = strtoull(argv[3], 0, 10); bool fwd = atoi(argv[4]); int reps = argc > 6 ? atoi(argv[6]) : 1;
   return !strcmp(argv[2],"float") ? run<float>(argv[1], n, fwd, argv[5], reps) : run<double>(argv[1], n, fwd, argv[5], reps);

@@ -39,7 +39,9 @@ if GXX:
     BUILDS["gcc-dispatch"] = [GXX, "-march=rv64gc" + EXT]
     BUILDS["gcc-whole"] = [GXX, "-march=rv64gcv" + EXT]
     BUILDS["gcc-scalar"] = [GXX, "-march=rv64gc" + EXT, "-DPOCKETFFT_NO_RVV"]
+    BUILDS["gcc-guard"] = BUILDS["gcc-dispatch"]            # + tests/guard_malloc.cpp (scripts/check_numpy.py)
 if CLANGXX:
+    BUILDS["clang-guard"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gc" + EXT]
     BUILDS["clang-dispatch"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gc" + EXT]
     BUILDS["clang-whole"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gcv" + EXT]
     BUILDS["clang-scalar"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gc" + EXT, "-DPOCKETFFT_NO_RVV"]
@@ -57,18 +59,25 @@ def version(cmd):
         return "?"
 
 
-def build(names, outdir, src="tests/fftdump.cpp", exe="fftdump"):
-    """compile src for the given build names, in parallel; returns {name: path}"""
+def build(names, outdir, src="tests/fftdump.cpp", exe="fftdump", include=None, extra=None):
+    """compile src for the given build names, in parallel; returns {name: path}.
+    include: directory holding pocketfft_hdronly.h (default: the repository root)
+    extra: {name: [more source files]} linked into that build"""
     os.makedirs(outdir, exist_ok=True)
     procs = {}
     for n in names:
         out = os.path.join(outdir, f"{exe}_{n}")
-        cmd = BUILDS[n] + ["-O3", "-std=c++17", "-static", "-I", ROOT, os.path.join(ROOT, src), "-o", out]
-        procs[n] = (out, cmd, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+        tmp = f"{out}.tmp{os.getpid()}"      # link to a private name, then rename: a concurrent run never sees a partial file
+        cmd = BUILDS[n] + ["-O3", "-std=c++17", "-static", "-I", include or ROOT]
+        if include:   # -include wins over the test's relative #include of the header
+            cmd += ["-include", os.path.join(include, "pocketfft_hdronly.h")]
+        cmd += [os.path.join(ROOT, src)] + [os.path.join(ROOT, x) for x in (extra or {}).get(n, [])] + ["-o", tmp]
+        procs[n] = (out, tmp, cmd, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
     res = {}
-    for n, (out, cmd, p) in procs.items():
+    for n, (out, tmp, cmd, p) in procs.items():
         log = p.communicate()[0]
         if p.returncode != 0:
             raise SystemExit(f"build {n} failed:\n{' '.join(cmd)}\n{log[-3000:]}")
+        os.replace(tmp, out)
         res[n] = out
     return res

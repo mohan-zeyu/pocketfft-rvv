@@ -5,6 +5,13 @@ Status: 2026-11-08. Code under test: `pocketfft_hdronly.h` + `pocketfft_rvv.h` +
 half-complex pack/unpack); the exact header state behind each table is named with it. Companion documents:
 `docs/design.md` section 4 (design of the verification process), `docs/performance-report.md`, `tests/README.md`.
 
+**Second round, 2026-11-28.** The kernels added in the second round (complex radix 7, 11, generic; real generic
+radix; Bluestein multiplications) and the function-level dispatch build were verified with a new matrix,
+section 4.6: 86 lengths chosen to reach every pass, four transform kinds, two precisions, dispatch builds of
+GCC 14.2 and clang 19.1 at VLEN 128 / 256 / 512 / 1024, on a CPU without V and with the run-time switch set,
+whole-program builds, and runs in which every heap block lies between inaccessible pages. All cases pass; the
+table in section 4.6 gives the counts and the worst errors.
+
 **Verdict.** Every configuration passes the competition criterion (max |out - ref| / max |ref| <= 1e-5) with a
 margin of ten orders of magnitude in double precision and two in single precision: the worst double-precision
 error of the RVV build is 1.4e-15 against FFTW 3.3.11 and 2.7e-16 against NumPy 2.5.3, the worst single-precision
@@ -258,6 +265,63 @@ Binaries built from a snapshot of `31e33be` (headers identical to `d1a003c`), th
 | GCC 15.3 RVV, VLEN 512 | c2c | float | 37 | 37 | 37 (1..65536) | 6.39e-08 (n=1536, fwd) | 2.43e-07 | 3.57e-08 (n=10007) | 10 |
 | GCC 15.3 RVV, VLEN 512 | r2c | float | 37 | 37 | 37 (1..65536) | 8.86e-08 (n=120, fwd) | 1.85e-07 | 3.31e-08 (n=10007) | 15 |
 
+### 4.6 Matrix H - second round: every pass, both build modes, guard pages (`scripts/check_numpy.py`)
+
+Oracle: `numpy.fft` 2.5.3 on the x86-64 host, fed the same input file. Program: `tests/fftdump` under
+qemu-riscv64 11.1.3. Lengths (86): 5 to 44,100, covering powers of two, 3- and 5-smooth lengths, 7^k (k up to 5)
+and 11^k (k up to 4), products with 13, 17, 19, 23, lengths whose generic or radix-7/11 pass has a short and a
+long inner length (both loop shapes), and the primes 1009, 2003, 4099, 6007, 9973, 12007, which go through
+Bluestein's algorithm with the inner lengths 2025 = 3^4 5^2, 4032 = 2^6 3^2 7, 8232 = 2^3 3 7^3,
+12096 = 2^6 3^3 7, 19965 = 3 5 11^3 and 24057 = 3^7 11 (`util::good_size_cmplx(2n-1)`): five of the six inner
+transforms contain a radix-7 or radix-11 pass. Pass criterion: max |out - ref| / max |ref| <= 1e-5.
+
+<!-- gen:check-numpy -->
+| build | CPU | cases | pass | max rel. error, double | float |
+|:---|:---|---:|---:|---:|---:|
+| GCC, dispatch (rv64gc unit) | VLEN 128 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch (rv64gc unit) | VLEN 256 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch (rv64gc unit) | VLEN 512 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch (rv64gc unit) | VLEN 1024 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch (rv64gc unit) | no V | 688 | 688 | 2.8e-16 | 1.5e-07 |
+| clang, dispatch (rv64gc unit) | VLEN 128 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, dispatch (rv64gc unit) | VLEN 256 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, dispatch (rv64gc unit) | VLEN 512 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, dispatch (rv64gc unit) | VLEN 1024 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, dispatch (rv64gc unit) | no V | 688 | 688 | 2.9e-16 | 1.3e-07 |
+| clang, dispatch (rv64gc unit) | VLEN 256, POCKETFFT_DISABLE_RVV | 688 | 688 | 2.9e-16 | 1.3e-07 |
+| GCC, whole-program V | VLEN 256 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, whole-program V | VLEN 256 | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, RVV compiled out | no V | 688 | 688 | 2.8e-16 | 1.5e-07 |
+| clang, dispatch, guard pages | VLEN 128, block at end of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, dispatch, guard pages | VLEN 128, block at start of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, dispatch, guard pages | VLEN 512, block at end of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| clang, dispatch, guard pages | VLEN 512, block at start of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch, guard pages | VLEN 256, block at end of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch, guard pages | VLEN 256, block at start of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch, guard pages | VLEN 1024, block at end of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| GCC, dispatch, guard pages | VLEN 1024, block at start of mapping | 688 | 688 | 2.8e-16 | 1.6e-07 |
+| **all** |  | 15,136 | 15,136 | 2.9e-16 | 1.6e-07 |
+86 lengths x (c2c forward, c2c backward, r2c, c2r) x (double, float) per configuration. Output files bit-identical across VLEN 128, 256, 512 and 1024 (dispatch builds): GCC: 688 of 688; clang: 688 of 688 cases.
+Source: `results/check_numpy.csv`.
+<!-- /gen -->
+
+What the rows establish beyond the error values:
+
+* **A CPU without V runs the dispatch build** (rows "no V"): before the second round the RVV binary died there
+  with SIGILL (exit 132). The row with `POCKETFFT_DISABLE_RVV` shows the run-time switch.
+* **VLEN 1024** is covered for the first time, with both compilers.
+* **Guard pages** (`tests/guard_malloc.cpp`): in these builds every heap block, the transform's input and
+  output and pocketfft's internal buffers, is its own mapping with an inaccessible page on each side; the
+  block is placed at the end of the mapping in one run and at the start in the other. A read or write outside
+  a block, in any kernel, would end the run with SIGSEGV, not just a wrong result; the script first checks
+  that a deliberate out-of-bounds read does trap. This stands in for AddressSanitizer, which does not start
+  under qemu-riscv64 user mode (an empty program built with `-fsanitize=address` segfaults there).
+* **Bit-identical outputs across vector lengths**, as in section 5 item 2, now including the generic passes,
+  whose choice of loop shape depends on VLEN.
+
+CI runs the quick tier of this matrix (20 lengths, 2,240 cases) on every push, with QEMU 8.2 from the
+distribution: `.github/workflows/ci.yml`.
+
 ## 5. Observations
 
 1. **Accuracy is unchanged by vectorisation.** Against both references the RVV builds show the same worst cases
@@ -312,10 +376,12 @@ g++ -O2 -std=c++17 -I. work-real/test_real.cpp -o /tmp/test_real_x86 && /tmp/tes
 
 ## 8. Not yet done / open items
 
-* NumPy's own `numpy/fft/tests/test_pocketfft.py` and PyTorch's `test/test_spectral_ops.py` on a RISC-V Python
-  stack (needs a system-mode QEMU image or a board); the kernels they exercise are the ones covered above.
-* An explicit `-cpu rv64,v=false` run of the RVV binary to demonstrate the `enabled()` fallback (the binaries are
-  built with `-march=rv64gcv`, so the compiler may emit V instructions outside the dispatched kernels; the test
-  belongs to the `target("arch=+v")` build mode planned in `design.md` section 8).
-* Sanitizer builds (ASan/UBSan) under QEMU; valgrind has no RVV support.
-* Hardware run of `fft_check` on a board (the correctness gate of `docs/hardware-run-guide.md` section 4, item 6).
+* ~~NumPy's own `numpy/fft/tests/test_pocketfft.py` on a RISC-V Python stack~~: done in the second round with
+  Ubuntu 25.04's riscv64 NumPy package under qemu-user, `docs/numpy-distro.md`. PyTorch's
+  `test/test_spectral_ops.py` remains open (its FFT lives inside `libtorch_cpu.so`, which cannot be rebuilt here).
+* ~~An explicit `-cpu rv64,v=false` run of the RVV binary~~: done, section 4.6 (function-level dispatch build).
+* AddressSanitizer / UBSan builds: ASan does not start under qemu-riscv64 user mode; the guard-page runs of
+  section 4.6 cover out-of-bounds accesses to heap blocks, not undefined behaviour in general. valgrind has no
+  RVV support.
+* Hardware run of `fft_check` and `scripts/check_numpy.py` on a board (the correctness gate of
+  `docs/hardware-run-guide.md` section 4, item 6).

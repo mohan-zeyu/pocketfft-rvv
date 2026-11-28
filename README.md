@@ -6,13 +6,23 @@ every single 1-D transform it executes is scalar: upstream only vectorises batch
 compiler-generated vector type, and NumPy/PyTorch pin commits older than even that. This repository adds a
 **vector-length-agnostic, runtime-dispatched RVV 1.0 intrinsics backend** for the single 1-D transforms:
 
-* complex radix-2/3/4/5/8 passes and real (half-complex) radix-2/3/4/5 passes, vectorised across butterflies with
-  nf=2 segment loads/stores (split re/im in registers), no `vrgather`, no shuffles;
+* **every pass** of a single 1-D transform: complex radix 2/3/4/5/7/8/11 and generic radix, real (half-complex)
+  radix 2/3/4/5 and generic radix, vectorised across butterflies with nf=2 segment loads/stores (split re/im in
+  registers), no `vrgather`, no shuffles; the element-wise multiplications of Bluestein's algorithm (prime
+  lengths);
 * vectorised twiddle generation (NumPy and PyTorch rebuild the plan on every call), RVV buffer copies and
   half-complex pack/unpack;
-* one binary for every VLEN (128/256/512 tested; all loops use `vsetvl`), `getauxval(AT_HWCAP)` run-time check,
-  unchanged code on every other ISA, no API change, results equal to the scalar build up to rounding
-  (about 1e-17 relative in double).
+* one binary for every VLEN (128/256/512/1024 tested; all loops use `vsetvl`), unchanged code on every other
+  ISA, no API change, results equal to the scalar build up to rounding (about 1e-17 relative in double);
+* **two build modes, chosen automatically**: a translation unit compiled with V uses the kernels directly; a
+  translation unit compiled for plain `rv64gc` (the baseline of Debian, Fedora and Ubuntu before 25.10) gets the
+  kernels through `target("arch=+v")` and selects them at run time (`getauxval(AT_HWCAP)`), so one binary serves
+  CPUs with and without V.
+
+State of this branch (second round, 2026-11-28): radix 7 / 11 / generic, the real generic pass, the Bluestein
+multiplications and the run-time-dispatched build mode were added after the first submission; see
+`docs/design.md` sections 2.2 and 2.10, `docs/performance-report.md` section 11, `docs/correctness-report.md`
+section 4.6 and `docs/numpy-distro.md`.
 
 Measured under QEMU (dynamic instructions per transform, double c2c, clang 23; a trend indicator, not a time):
 the kernel NumPy executes per row needs **2.2x / 4.3x / 8.3x fewer instructions at VLEN 128 / 256 / 512** for
@@ -20,7 +30,13 @@ n = 4096 and 2.4x / 4.8x / 9.6x for n = 65,536; the public `pocketfft::c2c` call
 at VLEN 256; `r2c` up to 7.9x. The same library compiled for x86-64 (AVX2) and aarch64 (NEON) runs the scalar 1-D
 path, 3.7-4x more instructions than the RVV build at VLEN 256. Correctness: max relative error 1.5e-16 (double) /
 6.4e-8 (float) against NumPy 2.5.3, 1.3e-15 / 3.6e-7 against FFTW 3.3.11, at every VLEN with both compilers.
-Hardware timing on a board is the remaining step (`docs/hardware-run-guide.md`).
+Second round (clang 19.1, same method): lengths with a factor of 7, 11 or a larger prime, which gained little or
+nothing before, now need 4.1x (7^4), 5.0x (11^3), 13.0x (13 17 19), 4.3x (44,100) and 3.9x (the prime 4099)
+fewer instructions than scalar in the kernel at VLEN 256, and `r2c` of 44,100 points 7.1x. Correctness of that
+round: 86 lengths against NumPy in every build mode at VLEN 128 to 1024, on a CPU without V, and with guard
+pages around every heap block, all passing (`docs/correctness-report.md` section 4.6). The riscv64 NumPy package
+of Ubuntu 25.04 with only its FFT module rebuilt on this header passes NumPy's own FFT tests
+(`docs/numpy-distro.md`). Hardware timing on a board is the remaining step (`docs/hardware-run-guide.md`).
 
 ## Deliverables (competition items)
 
@@ -42,32 +58,67 @@ tests/                   fft_check.cpp (FFTW oracle, dumps, 1080-case matrix), f
                          PyTorch whole-tensor call routes cross-checked), README.md
 bench/                   fft_bench.cpp (ns per transform natively / instruction counts under QEMU, api | plan mode,
                          batches), fftw_bench.cpp and fftw_vs_pocketfft_x86.cpp (FFTW 3.3.11 counterparts on x86)
-scripts/                 build.sh (all variants), insncount.sh, measure_all.sh + measure_rest.sh (final matrix),
+scripts/                 check_numpy.py (NumPy-oracle matrix, --quick = CI tier), count_lengths.py (instruction
+                         counts per length), toolchain.py (compiler/QEMU discovery, environment overrides),
+                         check_other_isa.sh, numpy_distro/ (Ubuntu's riscv64 NumPy with the FFT module rebuilt);
+                         first round, tied to that round's machine (clang 23, GCC 15.3, paths in common.sh):
+                         build.sh (all variants), insncount.sh, measure_all.sh + measure_rest.sh (final matrix),
                          run_correctness.sh, summarize_correctness.py, run_bench_qemu.sh, run_bench_xisa.sh,
                          run_bench_x86_fftw.sh, make_report_tables.py, make_single_header.py, package_deliverables.sh
 results/                 raw measurements (*.txt, final_insns.csv, bench_xisa.csv), correctness_*.csv/.log +
                          correctness_summary.md (FFTW matrix), results/dumps (binary dumps of the NumPy sweep)
 docs/                    design.md, correctness-report.md, performance-report.md, gen_tables.py, data/, integration.md,
                          hardware-run-guide.md, related-work.md
-work/, work-real/        development artefacts (original header, assembly listings, FFTW builds, real-FFT test)
-build/                   cross-compiled binaries behind the numbers in results/
+work/, work-real/        development artefacts of the first round (assembly listings, FFTW builds, real-FFT test);
+                         NOT in this repository, the documents that cite them describe how they were produced
+build/                   cross-compiled binaries (git-ignored; every script rebuilds what it needs)
+upstream/                the pristine upstream header the patch in dist/ is made against
+.github/workflows/ci.yml correctness under QEMU on every push (riscv64 at VLEN 128-1024 and without V, x86-64, AArch64)
 ```
 
 ## Using the header
 
 Drop-in: replace the vendored `pocketfft_hdronly.h` by `dist/pocketfft_hdronly_rvv.h` (or copy the three files
-next to each other). Nothing else changes. The RVV paths compile in when the ISA string contains V
-(`-march=rv64gcv...` or an RVA23 toolchain default) and the compiler offers the frozen intrinsics API
-(GCC >= 14, clang >= 17; `__riscv_v_intrinsic >= 12000`); at run time they are used when the kernel reports V in
-`AT_HWCAP`. Macros: `POCKETFFT_NO_RVV` (compile the paths out), `POCKETFFT_RVV_LMUL{2,3,4,5,8}` /
-`POCKETFFT_RVV_RLMUL{2,3,4,5,_EDGE}` (LMUL per radix), `POCKETFFT_RVV_NOSCHED` (GCC-only
+next to each other). Nothing else changes, including the build flags:
+
+| translation unit compiled with | compiler | what happens |
+|:---|:---|:---|
+| V in the ISA string (`-march=rv64gcv...`, RVA23 toolchain default) | GCC >= 14, clang >= 17 | RVV kernels compiled in; the binary needs a CPU with V |
+| no V (`-march=rv64gc...`), Linux | GCC >= 14, clang >= 19 | RVV kernels compiled in with `target("arch=+v")`, used when the kernel reports V in `AT_HWCAP`, scalar code otherwise |
+| no V, older compiler or other OS | | scalar code, as upstream |
+| any other ISA | | unchanged |
+
+At run time the environment variable `POCKETFFT_DISABLE_RVV` (any value) selects the scalar code. Macros:
+`POCKETFFT_NO_RVV` (compile the paths out), `POCKETFFT_RVV_NO_DISPATCH` (no function-level dispatch),
+`POCKETFFT_RVV_LMUL{2,3,4,5,7,8,11,G}` / `POCKETFFT_RVV_RLMUL{2,3,4,5,G,_EDGE}` (LMUL per radix), `POCKETFFT_RVV_NOSCHED` (GCC-only
 `optimize("no-schedule-insns")` attribute on the pass entry points; define empty to disable),
 `POCKETFFT_RVV_SPLIT_STORE` (0; experiment), and pocketfft's own `POCKETFFT_CACHE_SIZE` (0 in NumPy/PyTorch;
 16 saves 25-35 % of the per-call cost for repeated lengths, see `docs/design.md` section 8).
 
 ## Building and running
 
-Toolchains used (`scripts/common.sh`): clang 23.1.6 (apt.llvm.org, recommended), GCC 15.3 (bootlin 2026.08-1 at
+With Ubuntu 24.04 packages only (`g++-14-riscv64-linux-gnu clang-19 qemu-user python3-numpy`; this is what CI
+does):
+
+```sh
+python3 scripts/check_numpy.py --quick      # 2,240 transforms against NumPy: both build modes, VLEN 128-1024, no V, guard pages
+python3 scripts/check_numpy.py              # the full matrix -> results/check_numpy.csv
+scripts/check_other_isa.sh                  # the same test program on x86-64 and AArch64
+PLUGIN_INSN=/path/to/libinsn.so python3 scripts/count_lengths.py --clang clang++-19   # -> results/lengths_insns.csv
+python3 docs/gen_tables.py                  # regenerate the tables of the reports from results/
+
+# by hand: one rv64gc binary, RVV selected at run time
+clang++-19 --target=riscv64-linux-gnu -O3 -std=c++17 -static -march=rv64gc -I. tests/fftdump.cpp -o fftdump
+qemu-riscv64 -cpu rv64,v=true,vlen=256 ./fftdump c2c double 44100 1 /tmp/x && python3 tests/compare_numpy.py c2c double 44100 1 /tmp/x
+qemu-riscv64 -cpu rv64,v=false          ./fftdump c2c double 44100 1 /tmp/y && python3 tests/compare_numpy.py c2c double 44100 1 /tmp/y
+```
+
+Compilers and emulator are found through `scripts/toolchain.py` (environment: `RV_GXX`, `RV_CLANGXX`, `QEMU_RV`,
+`PLUGIN_INSN`, `JOBS`). Instruction counts need QEMU's `libinsn.so` TCG plugin, which distribution packages do
+not ship (build QEMU from source; `tests/tcg/plugins`).
+
+The scripts of the first round follow. They produced sections 0 to 10 of the performance report and expect
+that round's machine. Toolchains used (`scripts/common.sh`): clang 23.1.6 (apt.llvm.org, recommended), GCC 15.3 (bootlin 2026.08-1 at
 `/opt/riscv-gcc-bootlin`), QEMU 11.1.3 with TCG plugins at `/opt/qemu` (`libinsn.so` from the QEMU build tree,
 `librvvclass.so` from `/home/user/harness/plugins`), NumPy 2.5.3 on the x86 host.
 
@@ -104,11 +155,14 @@ taskset -c 2 ./fft_check_rvv --csv board.csv && taskset -c 2 ./fft_bench_rvv --t
 
 ## Status and known limitations
 
-Vectorised: complex passes radix 2/3/4/5/8, real passes radix 2/3/4/5, twiddle generation, contiguous copies,
-half-complex pack/unpack, scaling. Scalar (unchanged): radix 7/11 and generic-radix passes, Bluestein's chirp
-multiplications (its embedded power-of-two FFTs use the RVV passes), DCT/DST front-ends, the batched
-generic-vector path (compiler-generated), `long double`. GCC 15 output is correct; it is ~1.4x the instruction count of
-clang's on the complex kernel but on par or better for real transforms and small sizes. Numbers in this repository are QEMU instruction counts; see
+Vectorised: complex passes radix 2/3/4/5/7/8/11 and generic, real passes radix 2/3/4/5 and generic, Bluestein's
+multiplications, twiddle generation, contiguous copies, half-complex pack/unpack, scaling. Scalar (unchanged):
+plan construction other than the twiddles (factorisation, Bluestein's chirp table), DCT/DST front-ends, the
+batched generic-vector path (compiler-generated), `long double`. GCC output is correct; on the complex kernel
+it needs about 1.4x (GCC 15.3, first round) to 1.7x (GCC 14.2) the instructions of clang's, and 2.2x on radix 11
+(GCC 14 spills that butterfly), but is on par or better for real transforms and small sizes. A dispatch-mode
+binary on a CPU without V executes up to 2.6 % (clang) or 4.8 % (GCC) more instructions than a build without
+the RVV code. Numbers in this repository are QEMU instruction counts; see
 `docs/performance-report.md` section 1.4 for what they do and do not say and section 8 for the board procedure.
 
 Licence: BSD-3-Clause (same as pocketfft).

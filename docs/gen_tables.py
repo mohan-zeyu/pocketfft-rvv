@@ -495,6 +495,140 @@ def t_x86_fftw():
         source(path) + " `bench/fftw_vs_pocketfft_x86.cpp`, same host, double precision."
 
 
+# ---- tables from results/lengths_insns.csv (scripts/count_lengths.py: clang 19.1 / GCC 14.2, dispatch build) ----
+LENGTHS = os.path.join(ROOT, "results", "lengths_insns.csv")
+
+
+def _lengths():
+    if not os.path.exists(LENGTHS):
+        return None
+    with open(LENGTHS, newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _lg(rows, build, kind, typ, n, cpu):
+    for r in rows:
+        if (r["build"], r["kind"], r["type"], r["n"], r["cpu"]) == (build, kind, typ, str(n), cpu):
+            return int(r["insns_per_transform"])
+    return None
+
+
+def t_lengths(kind, typ="double"):
+    rows = _lengths()
+    if rows is None:
+        return placeholder("length sweep", LENGTHS)
+    out = []
+    ns = sorted({int(r["n"]) for r in rows if r["kind"] == kind and r["type"] == typ})
+    fac = {int(r["n"]): r["factors"] for r in rows}
+    for n in ns:
+        s = _lg(rows, "clang-scalar", kind, typ, n, "no-V")
+        v = [_lg(rows, "clang-dispatch", kind, typ, n, f"vlen={L}") for L in (128, 256, 512)]
+        gs = _lg(rows, "gcc-scalar", kind, typ, n, "no-V")
+        gv = _lg(rows, "gcc-dispatch", kind, typ, n, "vlen=256")
+        out.append([fi(n), fac[n], fi(s), *[fi(x) for x in v], *[fx(s, x) for x in v], fi(gs), fi(gv), fx(gs, gv)])
+    return table(["n", "factors", "scalar clang", "RVV clang @128", "@256", "@512", "fewer @128", "@256", "@512",
+                  "scalar GCC", "RVV GCC @256", "fewer"], out, ["r", "l"] + ["r"] * 10) + source(LENGTHS)
+
+
+def t_lengths_api():
+    rows = _lengths()
+    if rows is None:
+        return placeholder("length sweep", LENGTHS)
+    out = []
+    for n in sorted({int(r["n"]) for r in rows}):
+        line = [fi(n), next(r["factors"] for r in rows if r["n"] == str(n))]
+        for kind in ("c2c", "r2c", "c2r"):
+            s = _lg(rows, "clang-scalar", kind, "double", n, "no-V")
+            v = _lg(rows, "clang-dispatch", kind, "double", n, "vlen=256")
+            line += [fi(s), fi(v), fx(s, v)]
+        out.append(line)
+    return table(["n", "factors", "c2c scalar", "c2c RVV", "fewer", "r2c scalar", "r2c RVV", "fewer", "c2r scalar", "c2r RVV", "fewer"],
+                 out, ["r", "l"] + ["r"] * 9) + source(LENGTHS)
+
+
+def t_dispatch_cost():
+    rows = _lengths()
+    if rows is None:
+        return placeholder("length sweep", LENGTHS)
+    out = []
+    for comp in ("clang", "gcc"):
+        for kind in ("x2c", "c2c", "r2c", "c2r"):
+            d = []
+            for n in sorted({int(r["n"]) for r in rows}):
+                s = _lg(rows, f"{comp}-scalar", kind, "double", n, "no-V")
+                v = _lg(rows, f"{comp}-dispatch", kind, "double", n, "no-V")
+                if s and v:
+                    d.append((v - s) / s * 100)
+            out.append([comp, kind, str(len(d)), f"{min(d):+.3f} %", f"{max(d):+.3f} %"])
+    return table(["compiler", "kind", "lengths", "smallest difference", "largest difference"], out, ["l", "l", "r", "r", "r"]) + source(LENGTHS)
+
+
+BEFORE = os.path.join(ROOT, "results", "lengths_insns_before.csv")
+
+
+def t_before_after():
+    """same lengths, same compilers: headers of commit a583b75 (whole-program V build) against the current ones"""
+    rows = _lengths()
+    if rows is None or not os.path.exists(BEFORE):
+        return placeholder("before/after sweep", BEFORE)
+    with open(BEFORE, newline="") as fh:
+        old = list(csv.DictReader(fh))
+    out = []
+    for n in sorted({int(r["n"]) for r in old}):
+        line = [fi(n), next(r["factors"] for r in old if r["n"] == str(n))]
+        for comp in ("clang", "gcc"):
+            for kind in ("x2c", "r2c"):
+                b = _lg(old, f"{comp}-whole", kind, "double", n, "vlen=256")
+                a = _lg(rows, f"{comp}-dispatch", kind, "double", n, "vlen=256")
+                line += [fi(b), fi(a), fx(b, a)]
+        out.append(line)
+    return table(["n", "factors", "clang kernel before", "after", "", "clang r2c before", "after", "", "GCC kernel before", "after", "",
+                  "GCC r2c before", "after", ""], out, ["r", "l"] + ["r"] * 12) + \
+        f"\nSources: `{rel(BEFORE)}` (headers of commit `a583b75`), `{rel(LENGTHS)}`."
+
+
+CHECK = os.path.join(ROOT, "results", "check_numpy.csv")
+
+
+def t_check_numpy():
+    """scripts/check_numpy.py: one row per build / CPU configuration"""
+    if not os.path.exists(CHECK):
+        return placeholder("NumPy-oracle sweep", CHECK)
+    with open(CHECK, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    label = {"gcc-dispatch": "GCC, dispatch (rv64gc unit)", "clang-dispatch": "clang, dispatch (rv64gc unit)",
+             "gcc-whole": "GCC, whole-program V", "clang-whole": "clang, whole-program V", "gcc-scalar": "GCC, RVV compiled out",
+             "gcc-guard": "GCC, dispatch, guard pages", "clang-guard": "clang, dispatch, guard pages"}
+    out, seen = [], []
+    for r in rows:
+        k = (r["build"], r["cpu"])
+        if k not in seen:
+            seen.append(k)
+    for b, c in seen:
+        rs = [r for r in rows if (r["build"], r["cpu"]) == (b, c)]
+        ok = [r for r in rs if r["result"] == "PASS"]
+        md = max(float(r["rel_to_scale"]) for r in ok if r["type"] == "double")
+        mf = max(float(r["rel_to_scale"]) for r in ok if r["type"] == "float")
+        out.append([label.get(b, b), c.replace("vlen=", "VLEN ").replace("no-V", "no V").replace("+guard-end", ", block at end of mapping").replace("+guard-start", ", block at start of mapping").replace("+", ", "), fi(len(rs)), fi(len(ok)),
+                    f"{md:.1e}", f"{mf:.1e}"])
+    out.append(["**all**", "", fi(len(rows)), fi(sum(r["result"] == "PASS" for r in rows)),
+                f"{max(float(r['rel_to_scale']) for r in rows if r['type'] == 'double' and r['rel_to_scale']):.1e}",
+                f"{max(float(r['rel_to_scale']) for r in rows if r['type'] == 'float' and r['rel_to_scale']):.1e}"])
+    n_len = len({r["n"] for r in rows})
+    ident = []
+    for b in ("gcc-dispatch", "clang-dispatch"):
+        by = {}
+        for r in rows:
+            if r["build"] == b and r["cpu"].startswith("vlen=") and "+" not in r["cpu"] and r.get("out_sha1"):
+                by.setdefault((r["kind"], r["type"], r["n"], r["fwd"]), set()).add(r["out_sha1"])
+        if by:
+            ident.append(f"{label[b].split(',')[0]}: {fi(sum(len(v) == 1 for v in by.values()))} of {fi(len(by))}")
+    note = f"\n{n_len} lengths x (c2c forward, c2c backward, r2c, c2r) x (double, float) per configuration."
+    if ident:
+        note += " Output files bit-identical across VLEN 128, 256, 512 and 1024 (dispatch builds): " + "; ".join(ident) + " cases."
+    return table(["build", "CPU", "cases", "pass", "max rel. error, double", "float"], out, ["l", "l", "r", "r", "r", "r"]) + note + source(CHECK)
+
+
 TABLES = {
     "final-summary": t_final_summary,
     "final-kernel": lambda: kind_cache_table("x2c", "16"),
@@ -519,6 +653,13 @@ TABLES = {
     "lmul": t_lmul,
     "real": t_real,
     "re-kernel": lambda: t_remeasured(["x2c"], "kernel", ["c16_scalar_clang_rv64gc"], ["c16_rvv_clang", "c16_rvv_gcc"], ("double", "float"), "kernel_insns_remeasured.txt"),
+    "lengths-kernel": lambda: t_lengths("x2c"),
+    "lengths-r2c": lambda: t_lengths("r2c"),
+    "lengths-kernel-float": lambda: t_lengths("x2c", "float"),
+    "lengths-api": t_lengths_api,
+    "dispatch-cost": t_dispatch_cost,
+    "before-after": t_before_after,
+    "check-numpy": t_check_numpy,
     "re-api": lambda: t_remeasured(["c2c", "r2c", "c2r"], "API", ["c0_scalar_clang_rv64gc"], ["c0_rvv_clang", "c0_rvv_gcc"], ("double",), "api_insns_remeasured.txt"),
 }
 
@@ -536,7 +677,11 @@ def update(report, check=False):
         if name not in TABLES:
             unknown.append(name)
             return m.group(0)
-        return m.group(1) + TABLES[name]() + "\n" + m.group(4)
+        new_block = TABLES[name]()
+        # a table whose raw file is not in the repository (development artefacts under work*/) keeps its text
+        if new_block.startswith("[to be added:") and not m.group(3).startswith("[to be added:"):
+            return m.group(0)
+        return m.group(1) + new_block + "\n" + m.group(4)
 
     new = pat.sub(sub, text)
     for n in unknown:
@@ -563,7 +708,10 @@ def main():
         for n in (a.only.split(",") if a.only else list(TABLES)):
             print(f"### {n}\n\n{TABLES[n]()}\n")
         return 0
-    return update(a.report, a.check)
+    rc = update(a.report, a.check)
+    if a.report == REPORT:   # the correctness report carries generated blocks as well
+        rc = max(rc, update(os.path.join(ROOT, "docs", "correctness-report.md"), a.check))
+    return rc
 
 
 if __name__ == "__main__":

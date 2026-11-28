@@ -330,9 +330,18 @@ asking SciPy to refresh its vendored copy. Estimated 2-3 weeks on top of the poc
 | Debian riscv64 (trixie/forky) | **RV64GC / lp64d** ("The Debian port uses RV64GC as the hardware baseline and the lp64d ABI", [Debian wiki](https://wiki.debian.org/RISC-V)) **[V]**; Fedora also rv64gc **[L]** | V not enabled -> header compiles scalar unless the kernels are built with target attributes or per-TU flags | runtime dispatch (below) |
 | Custom builds (HPC sites, containers) | whatever `CXXFLAGS` say | `-march=rv64gcv` (generic, VLEN-agnostic), `-march=rv64gcv_zvl256b` (VLEN >= 256 only), `-march=rva23u64` (GCC 14+/clang 19+ **[L]**; GCC 13 and clang 18 reject it, tested) | document the flag used |
 
+**Status, second round (2026-11-28): mechanism 1 below is implemented** (`design.md` section 2.2). An
+`-march=rv64gc` translation unit that includes the header now contains the RVV kernels, selected at run time,
+with no change to the consumer's build flags; `docs/numpy-distro.md` shows it with Ubuntu 25.04's riscv64 NumPy
+package (rv64gc baseline), whose FFT extension module alone was rebuilt on this header. What the survey below
+left open was settled by experiment: GCC 14.2 has no usable `#pragma GCC target` on RISC-V (it warns "not
+supported for this machine" and then fails with an internal error), so the attribute is per function; clang
+19 and 20 need the 64-bit-element `vsetvl` macros supplied because their header hides them behind a
+preprocessor test; lambdas need the attribute too; no GCC 14.2 internal compiler error was met.
+
 Mechanisms for the rv64gc case:
 
-1. **Function target attributes + runtime check (recommended, header-only).** `__attribute__((target("arch=+v")))`
+1. **Function target attributes + runtime check (recommended, header-only; implemented).** `__attribute__((target("arch=+v")))`
    on every function that touches RVV types/intrinsics, guarded by `pocketfft::detail::rvv::enabled()`
    (`getauxval(AT_HWCAP) & (1<<21)`, or `__riscv_hwprobe`/`RISCV_HWPROBE_IMA_V`, glibc >= 2.40 / Linux >= 6.4).
    Support: **GCC 14+** (release notes: "Supports the `target` attribute, which allows users to compile a function
