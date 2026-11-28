@@ -1,0 +1,23 @@
+\needspace{12\baselineskip}
+\section{Conclusion and upstreaming}\label{sec:conclusion}
+
+pocketfft-RVV gives the FFT that NumPy, PyTorch and ITK vendor a vector-length-agnostic RVV~1.0 backend for every pass a
+transform can execute and every line of a batched call, and reaches distribution builds without V through per-function
+target attributes and one run-time check. Under QEMU the kernel needs 2.5\x\ to 13\x\ fewer instructions than the
+scalar build at \vlen{} 256 over 19 lengths and halves its count with each doubling of \vlen{}; a complete
+\code{numpy.fft} call in Ubuntu's NumPy needs 1.69\x\ / 2.42\x\ / 3.23\x\ fewer at \vlen{} 128 / 256 / 512; batches
+1.5\x\ to 5.1\x\ fewer than upstream's generic vectors; and the RVV build needs 3.7\x\ to 4.0\x\ fewer kernel
+instructions than the x86-64 AVX2 build of the same library. Results agree with NumPy and FFTW to rounding.
+
+\paragraph{Upstreaming} (1) A pull request to pocketfft's \code{cpp} branch (which merged PR\,\#31 within days) with the
+three-file or single-file form, the CI jobs of \file{.github/workflows/ci.yml} and hardware numbers; a companion fix
+makes the upstream RISC-V \code{VLEN} entry conditional on \code{\_\_riscv\_v\_fixed\_vlen}. (2) NumPy and PyTorch:
+submodule bumps with no glue change, plus \code{POCKETFFT\_CACHE\_SIZE} (e.g.\ 16), which saves 25--35\,\% of a
+repeated call independently of RVV (\secref{sec:perf-api}), and for PyTorch passing \code{at::get\_num\_threads()}.
+(3) ITK: \file{UpdateFromUpstream.sh}. (4) Distributions pick the backend up at the next rebuild with no flag change
+(\tabref{tab:distros}). (5) ducc0 for SciPy, estimated 2--3 weeks.
+
+\paragraph{Future work} Hardware timing on K1 and SG2044 or K3 -- the decisive remaining step; a length threshold for
+small transforms and per-core LMUL tables; a GCC bug report on RVV tuple register allocation (radix 11); a vectorised
+Bluestein plan constructor; kernels that transform several lines of a batch in lock-step; PyTorch's spectral tests on a
+RISC-V build.

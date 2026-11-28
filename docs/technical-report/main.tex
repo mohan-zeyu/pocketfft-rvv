@@ -1,4 +1,4 @@
-% pocketfft for RISC-V Vector: technical report (second round, 2026-11-28).
+% pocketfft for RISC-V Vector: technical report.
 % Build (from this directory):
 %   python3 tools/make_figures.py && python3 tools/make_tables.py     # figures/*.pdf, tables/*.tex from ../../results
 %   latexmk -xelatex main.tex
@@ -6,25 +6,21 @@
 \documentclass[10pt,a4paper]{article}
 \input{style.tex}
 \hypersetup{pdftitle={pocketfft RVV: a vector-length-agnostic RISC-V Vector backend for the FFT inside NumPy, PyTorch and ITK},
-  pdfauthor={pocketfft-RVV project},pdfsubject={Technical report, second round}}
+  pdfauthor={pocketfft-RVV project},pdfsubject={Technical report}}
 \begin{document}
 \sloppy
 \input{sections/00_front.tex}
 \input{sections/01_introduction.tex}
 \input{sections/02_background.tex}
-\input{sections/03_architecture.tex}
-\input{sections/04_complex.tex}
-\input{sections/05_real.tex}
-\input{sections/06_plan.tex}
-\input{sections/07_journey.tex}
-\input{sections/08_verification.tex}
-\input{sections/09_performance.tex}
-\input{sections/10_integration.tex}
-\input{sections/11_hardware.tex}
-\input{sections/12_risks.tex}
-\input{sections/13_upstreaming.tex}
-\input{sections/14_conclusion.tex}
+\input{sections/03_design.tex}
+\input{sections/04_verification.tex}
+\input{sections/05_performance.tex}
+\input{sections/06_integration.tex}
+\input{sections/07_hardware.tex}
+\input{sections/08_limitations.tex}
+\input{sections/09_development.tex}
+\input{sections/10_conclusion.tex}
 \clearpage
 \appendix
-\input{sections/15_appendix.tex}
+\input{sections/11_appendix.tex}
 \end{document}

@@ -56,7 +56,7 @@ NumPy and FFTW to rounding. These are instruction counts, not times: no RISC-V h
 \vspace{5pt}
 \noindent\tile{Batched calls}{1.5--5.1\x}{fewer instructions than upstream's 256-bit generic vectors, in every measured shape}\hfill
 \tile{vs x86-64 AVX2 build}{3.9\x}{fewer kernel instructions than the same library on x86-64, $n=4096$, \vlen{} 256 (clang~23)}\hfill
-\tile{One binary}{with or without V}{an \code{rv64gc} build runs the kernels where V exists and scalar code elsewhere}\hfill
+\tile{CPUs with and without V}{1 binary}{an \code{rv64gc} build runs the kernels where V exists and scalar code elsewhere}\hfill
 \tile{Accuracy}{$2.9{\cdot}10^{-16}$}{worst relative error against \code{numpy.fft} (double): the scalar build's, up to rounding}
 
 \vspace{4pt}
@@ -76,5 +76,5 @@ backend), a single-file form and patch in \file{dist/}, tests, measurement scrip
 QEMU 11.1.3 instruction counts; the compilers behind each number are listed once, in \secref{sec:perf-method}.
 \end{rules}
 \newpage
-\tableofcontents
+{\small\setlength{\parskip}{0pt}\tableofcontents}
 \newpage

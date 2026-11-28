@@ -341,17 +341,17 @@ def fig_margin():
     groups = []
     g = D.correctness("riscv64_clang23-rvv-vlen256")
     for typ in ("double", "float"):
-        groups.append(("FFTW 3.3.11 (matrix G, clang 23)", typ, max(float(r["max_err_norm"]) for r in g if r["type"] == typ)))
+        groups.append(("FFTW 3.3.11 (clang 23.1)", typ, max(float(r["max_err_norm"]) for r in g if r["type"] == typ)))
     for typ in ("double", "float"):
-        groups.append(("scalar build of the same header (G)", typ, max(float(r["vs_dump_norm"]) for r in g if r["type"] == typ)))
+        groups.append(("scalar build of the same header", typ, max(float(r["vs_dump_norm"]) for r in g if r["type"] == typ)))
     cn = D.check_numpy()
     for typ in ("double", "float"):
-        groups.append(("numpy.fft, second-round matrix I", typ, max(float(r["rel_to_scale"]) for r in cn if r["type"] == typ)))
+        groups.append(("numpy.fft, 86 lengths, 22 configurations", typ, max(float(r["rel_to_scale"]) for r in cn if r["type"] == typ)))
     bt = D.batch()
-    groups.append(("numpy.fft, batched check J", "double", max(float(r["max_rel_err_vs_numpy"]) for r in bt)))
+    groups.append(("numpy.fft, batched calls", "double", max(float(r["max_rel_err_vs_numpy"]) for r in bt)))
     acc = D.load("numpy_distro_accuracy.csv")
     for typ, dts in (("double", ("complex128", "float64")), ("float", ("complex64", "float32"))):
-        groups.append(("distribution NumPy module (K)", typ,
+        groups.append(("Ubuntu NumPy module vs its rebuild", typ,
                        max(float(r["max_rel_err"]) for r in acc if r["variant"] == "rvv" and r["dtype"] in dts)))
     names = []
     for gname, _, _ in groups:
@@ -378,7 +378,7 @@ def fig_margin():
     save(fig, "fig_margin")
 
 
-# =================================================================================== performance, second round
+# =================================================================================== performance
 def fig_headline():
     ns = D.lengths_ns()
     rows = list(reversed(ns))

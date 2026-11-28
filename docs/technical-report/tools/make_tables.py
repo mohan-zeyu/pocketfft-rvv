@@ -49,7 +49,6 @@ def fac(n):
     return "$" + r"\,".join(out) + "$"
 
 
-# ------------------------------------------------------------------------------------ first round
 
 
 
@@ -57,7 +56,7 @@ def fac(n):
 
 
 
-# ------------------------------------------------------------------------------------ second round
+# ------------------------------------------------------------------------------------ kernel per length
 def t_lengths_kernel():
     rows = []
     for n in D.lengths_ns():
@@ -113,7 +112,7 @@ def t_numbers():
         m[f"corrPairsEq{T}"] = str(sum(1 for s, v in pairs if s == v))
         m[f"corrPairsGt{T}"] = str(sum(1 for s, v in pairs if v > s))
         m[f"corrPairsLt{T}"] = str(sum(1 for s, v in pairs if v < s))
-    # second round: bit-identity of the dispatch builds across VLEN (out_sha1)
+    # bit-identity of the dispatch builds across VLEN (out_sha1)
     for cc in ("gcc", "clang"):
         by = defaultdict(set)
         for r in D.check_numpy():

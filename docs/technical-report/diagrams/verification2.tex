@@ -15,12 +15,12 @@
 \node[c,oldbox] (v5) at (5.6,-2.65) {no V};
 \node[c,inbox] (v6) at (5.6,-3.3) {\vlen{} 256 + \code{POCKETFFT\_DISABLE\_RVV}};
 \foreach \x in {d,w,g,s} \foreach \y in {v1,v2,v3,v4,v5,v6} \draw[rvlightgrey,line width=0.3pt] (\x.east) -- (\y.west);
-\node[okbox,text width=4.1cm,align=left] (np) at (10.4,-0.55) {\textbf{matrix I} \code{scripts/check\_numpy.py}: \code{tests/fftdump} under QEMU vs \code{numpy.fft} on the host; 86 lengths $\times$ (c2c fwd, c2c bwd, r2c, c2r) $\times$ (double, float) = 688 cases per configuration, 22 configurations};
-\node[okbox,text width=4.1cm,align=left] (bt) at (10.4,-2.25) {\textbf{matrix J} \code{scripts/check\_batch.py}: 6 (rows, $n$) shapes, c2c and r2c along the last axis vs \code{numpy.fft.fft(x, axis=-1)}; per-row and generic-vector routes; 144 configurations};
+\node[okbox,text width=4.6cm,align=left] (np) at (10.6,-0.2) {\textbf{NumPy matrix} \code{scripts/check\_numpy.py}: \code{tests/fftdump} under QEMU vs \code{numpy.fft} on the host; 86 lengths $\times$ (c2c fwd, c2c bwd, r2c, c2r) $\times$ (double, float) = 688 cases per configuration, 22 configurations};
+\node[okbox,text width=4.6cm,align=left] (bt) at (10.6,-2.3) {\textbf{batched check} \code{scripts/check\_batch.py}: 6 (rows, $n$) shapes, c2c and r2c along the last axis vs \code{numpy.fft.fft(x, axis=-1)}; per-row and generic-vector routes; 144 configurations};
 \draw[decorate,decoration={brace,amplitude=4pt},rvgrey] (7.0,0.2) -- (7.0,-3.55);
 \draw[flow] (7.2,-1.65) -- (np.west);
 \draw[flow] (7.2,-1.65) -- (bt.west);
-\node[vbox,text width=4.1cm,align=left] (k) at (10.4,-3.75) {\textbf{matrix K}: Ubuntu 25.04 riscv64 NumPy 2.2.3, only the FFT module rebuilt on this header; NumPy's own 156 FFT tests (\secref{sec:numpy-distro})};
+\node[vbox,text width=4.6cm,align=left] (k) at (10.6,-4.05) {\textbf{NumPy's own tests}: Ubuntu 25.04 riscv64 NumPy 2.2.3, only the FFT module rebuilt on this header; NumPy's own 156 FFT tests (\secref{sec:numpy-distro})};
 \node[box,draw=rvlightblue,text width=7.4cm,align=left,anchor=north west] at (-0.3,-3.8)
- {\textbf{CI} (\file{.github/workflows/ci.yml}, every push, Ubuntu 24.04 packages, QEMU 8.2): quick tier of matrix I (20 lengths, 2,240 cases), matrix J, the same test program on x86-64 and AArch64, and a check that \file{dist/} is the current single-file form.};
+ {\textbf{CI} (\file{.github/workflows/ci.yml}, every push, Ubuntu 24.04 packages, QEMU 8.2): quick tier of the NumPy matrix (20 lengths, 2,240 cases), the batched check, the same test program on x86-64 and AArch64, and a check that \file{dist/} is the current single-file form.};
 \end{tikzpicture}
