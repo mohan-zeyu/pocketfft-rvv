@@ -1,4 +1,4 @@
-% Second-round verification: builds x emulated CPUs against numpy.fft, plus the batched check, NumPy's own tests and CI.
+% Verification: builds x emulated CPUs against numpy.fft, plus the batched check, NumPy's own tests and CI.
 \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
   b/.style={box,text width=3.1cm,align=left},
   c/.style={box,text width=2.5cm,align=center,minimum height=0.55cm}]
@@ -11,8 +11,8 @@
 \node[c,fill=vl128!35,draw=vl128] (v1) at (5.6,-0.05) {\vlen{} 128};
 \node[c,fill=vl256!30,draw=vl256] (v2) at (5.6,-0.7) {\vlen{} 256};
 \node[c,fill=vl512!25,draw=vl512] (v3) at (5.6,-1.35) {\vlen{} 512};
-\node[c,fill=vl1024!20,draw=vl1024] (v4) at (5.6,-2.0) {\vlen{} 1024 (new)};
-\node[c,oldbox] (v5) at (5.6,-2.65) {no V (new)};
+\node[c,fill=vl1024!20,draw=vl1024] (v4) at (5.6,-2.0) {\vlen{} 1024};
+\node[c,oldbox] (v5) at (5.6,-2.65) {no V};
 \node[c,inbox] (v6) at (5.6,-3.3) {\vlen{} 256 + \code{POCKETFFT\_DISABLE\_RVV}};
 \foreach \x in {d,w,g,s} \foreach \y in {v1,v2,v3,v4,v5,v6} \draw[rvlightgrey,line width=0.3pt] (\x.east) -- (\y.west);
 \node[okbox,text width=4.1cm,align=left] (np) at (10.4,-0.55) {\textbf{matrix I} \code{scripts/check\_numpy.py}: \code{tests/fftdump} under QEMU vs \code{numpy.fft} on the host; 86 lengths $\times$ (c2c fwd, c2c bwd, r2c, c2r) $\times$ (double, float) = 688 cases per configuration, 22 configurations};

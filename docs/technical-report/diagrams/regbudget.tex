@@ -22,7 +22,7 @@
 \regrow{-3.5}{radix 11, LMUL 1}{rvaqua!45/22/22 sums and differences live (GCC 14 spills here),rvgrid/10/rest}
 \foreach \r in {0,8,16,24,32} \node[lab] at ({\r*\rw-0.02},0.62) {v\r};
 \node[lab,anchor=north west,text width=13.3cm,align=left] at (0,-3.7) {Each complex value is a (re, im) pair, i.e.\ $2\times$LMUL registers.
-Larger LMUL means fewer instructions but LMUL-times the footprint; the defaults are the largest per-radix values that keep the first-round
-instantiations spill-free in both compilers; radix 11 (second round) fits for clang 19 but not for GCC 14. Radix 4 at LMUL 2 (4 inputs + 4 temporaries + twiddle, $\approx$\,10 tuples) fits only through
+Larger LMUL means fewer instructions but LMUL-times the footprint; the defaults are the largest per-radix values that stay
+spill-free with clang; radix 11 fits for clang 19 but not for GCC 14. Radix 4 at LMUL 2 (4 inputs + 4 temporaries + twiddle, $\approx$\,10 tuples) fits only through
 register reuse and is not drawn.};
 \end{tikzpicture}

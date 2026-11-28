@@ -1,175 +1,74 @@
 \section{Introduction}\label{sec:intro}
 
-\subsection{Who computes FFTs on RISC-V through pocketfft}
+\subsection{Who reaches pocketfft on RISC-V}
 
-pocketfft is a header-only C++ FFT library (one file, \file{pocketfft\_hdronly.h}, Martin Reinecke, BSD-3-Clause)
-derived from FFTPACK. Its importance comes from who vendors it: NumPy's \code{numpy.fft}, PyTorch's CPU
-\code{torch.fft} in every build without Intel MKL -- which is every RISC-V build, because MKL exists only for x86 --
-and the FFT filters of the medical-imaging toolkit ITK. \figref{fig:ecosystem} shows how a call in each of these
-frameworks reaches the library and where this project plugs in; \tabref{tab:consumers} records the vendored commits
-found in the consumers' \code{main} branches on 2026-11-07/08.
+pocketfft is a header-only C++ FFT library (\file{pocketfft\_hdronly.h}, Martin Reinecke, BSD-3-Clause) derived from
+FFTPACK. NumPy's \code{numpy.fft}, PyTorch's CPU \code{torch.fft} in every build without Intel MKL -- every RISC-V
+build, because MKL exists only for x86 -- and the FFT filters of ITK vendor it (\figref{fig:ecosystem},
+\tabref{tab:consumers}). NumPy and PyTorch build a plan \emph{per call} (neither sets \code{POCKETFFT\_CACHE\_SIZE},
+default 0) and call pocketfft with one thread, so the per-line kernels, the plan construction and the buffer copies are
+the entire cost of an FFT in these frameworks. And the toolchains of most RISC-V distributions do not enable V by
+default, so a backend that needs V in the ISA string would never reach their users.
 
 \begin{figure}[!htbp]\centering
-\resizebox{0.92\textwidth}{!}{\diagram{ecosystem}}
-\caption{The software stack behind \code{np.fft}, \code{torch.fft} and ITK on RISC-V. All three reach the same
-pocketfft header. With this backend every line a transform executes -- a single 1-D transform, or one line of a
-batched or multi-dimensional call -- runs on RVV~1.0 intrinsics kernels (blue). Upstream's batched generic-vector path
-is switched off on RISC-V when the kernels are compiled in (second round, \secref{sec:batched}). SciPy has moved to
-ducc0, a sibling code base of the same FFTPACK ancestry (dashed).}\label{fig:ecosystem}
+\resizebox{0.9\textwidth}{!}{\diagram{ecosystem}}
+\caption{The software stack behind \code{np.fft}, \code{torch.fft} and ITK on RISC-V. All three reach the same header.
+With this backend every line a transform executes -- a single 1-D transform, or one line of a batched or
+multi-dimensional call -- runs on RVV~1.0 intrinsics kernels (blue); upstream's batched generic-vector path is switched
+off on RISC-V when the kernels are compiled in (\secref{sec:batched}). SciPy uses ducc0, a sibling code base (dashed).}
+\label{fig:ecosystem}
 \end{figure}
 
 \begin{table}[!htbp]\centering\small
-\caption{Consumers of pocketfft and what executes on RISC-V with the headers they vendor (\file{docs/integration.md}
-\S1, checked against the \code{main} branches on 2026-11-07/08).}\label{tab:consumers}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.5cm}
-  >{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\caption{Consumers of pocketfft (\file{docs/integration.md} \S1, \code{main} branches on 2026-11-07/08).}\label{tab:consumers}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.4cm}X@{}}
 \toprule
-consumer & vendored pocketfft & how pocketfft is reached & what runs on RISC-V today\\\midrule
-NumPy \code{numpy.fft} & submodule \code{33ae5dc} (2024-03), pre-RVV &
-per-row \code{get\_plan<pocketfft\_c<T>>} + \code{plan->exec} for 1-D, padded and small batches; public API for large
-contiguous batches; \code{POCKETFFT\_NO\_MULTITHREADING}; no plan cache &
-scalar \code{cfftp::pass\_all} / \code{rfftp::exec} for every call (the pinned header has no RISC-V \code{VLEN}
-entry, so even the batched path is scalar)\\
-PyTorch \code{torch.fft} (CPU) & \code{third\_party/pocketfft} \code{0fa0ef5} (2024-11), pre-RVV &
-\code{pocketfft::c2c/r2c/c2r} on the whole tensor, byte strides, \code{nthreads} omitted (=\,1), no plan cache &
-scalar passes for every line\\
-ITK FFT module & copy of upstream \code{c90e55b} (2026-06), post-PR\,\#31 &
-\code{c2c/r2c/c2r} over all image dimensions, multi-threaded; 1-D filters per line &
-scalar for 1-D filters and residual lines; batched lines use the generic-vector path if the toolchain enables V\\
-SciPy \code{scipy.fft} & none (uses ducc0) & \code{ducc0::c2c/r2c} & scalar: \code{std::experimental::simd} has
-width 1 on RISC-V; out of scope here\\
+consumer & vendored pocketfft & how pocketfft is reached\\\midrule
+NumPy \code{numpy.fft} & submodule \code{33ae5dc} (2024-03) & per row \code{get\_plan<pocketfft\_c<T>>} + \code{plan->exec}; public API for large batches when \code{VLEN<T>::val}\,>\,1; no plan cache, no threads\\
+PyTorch \code{torch.fft} & \code{third\_party/pocketfft} \code{0fa0ef5} (2024-11) & \code{pocketfft::c2c/r2c/c2r} on the whole tensor, byte strides, \code{nthreads}\,=\,1, no plan cache\\
+ITK FFT module & copy of upstream \code{c90e55b} (2026-06) & public API over all image dimensions, multi-threaded; 1-D filters per line\\
+SciPy \code{scipy.fft} & none (ducc0) & out of scope: \code{std::experimental::simd} has width 1 on RISC-V\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Two facts from \tabref{tab:consumers} shape the whole design. First, NumPy and PyTorch build a plan \emph{per call}
-(neither defines \code{POCKETFFT\_CACHE\_SIZE}, whose default is 0), so the cost of computing twiddle factors is part
-of every \code{np.fft.fft(x)}. Second, both call pocketfft with one thread. The per-line kernels are therefore the
-entire cost of an FFT in these frameworks, and plan construction and buffer copies are a significant fraction of it.
-A third fact became visible only in the second round, when a distribution's NumPy was rebuilt on the header
-(\secref{sec:numpy-distro}): the toolchain of most RISC-V distributions does not enable V at all, so a backend that
-needs V in the ISA string would never reach those users.
+\subsection{What was missing}
 
-\subsection{The status quo on RISC-V}
-
-\figref{fig:timeline} summarises the prior work collected in \file{docs/related-work.md}. FFTW 3.3.11 and its
-\code{master} have no RVV backend; three pull requests (\#279, \#377 ``r5v'', \#408) are unmerged, are organised by
-fixed \vlen{} and were validated mostly under QEMU; distributions ship FFTW scalar on riscv64. pocketfft's own PR\,\#31
-(merged 2026-05-01) added a RISC-V entry \code{VLEN<float>=8, VLEN<double>=4} for 256-bit GCC \code{vector\_size}
-types: only \emph{batched} lines are vectorised, in lock-step by the compiler, while a single 1-D transform stays
-scalar. Its author measured 1.11\x\ on a 4M-point 1-D transform, and the maintainer ``didn't expect any noticeable
-speedup on 1D''. Built with \code{-mrvv-vector-bits=zvl} that path is \vlen{}-specific (it crashes at other \vlen{}s
-under QEMU), and GCC 13 emits no RVV at all for those types. PFFFT merged an RVV backend with \code{SIMD\_SZ} fixed at
-4; juFFTe (Fortran, SPIRAL-generated VLA kernels) and NMSIS-DSP exist; none of them can be consumed by NumPy, PyTorch
-or ITK.
+FFTW has no merged RVV backend; its three RVV pull requests are organised by fixed \vlen{} and unmerged
+(\figref{fig:timeline}, \file{docs/related-work.md}). pocketfft's own PR\,\#31 (2026-05) added a RISC-V entry
+\code{VLEN<double>=4} for 256-bit compiler-generated vectors: only \emph{batched} lines are vectorised, in lock-step,
+a single 1-D transform stays scalar, and with \code{-mrvv-vector-bits=zvl} the binary is \vlen{}-specific. NumPy and
+PyTorch pin commits that predate even that. PFFFT, juFFTe and NMSIS-DSP have RVV code that NumPy, PyTorch and ITK cannot
+use. The most concrete published RVV-FFT advice, camel-cdr's review in FFTW issue \#371, is what this backend follows:
+nf\,=\,2 segment loads to split complex data, no \code{vrgather}, shuffle-free complex multiplication.
 
 \begin{figure}[!htbp]\centering
 \resizebox{\textwidth}{!}{\diagram{timeline}}
-\caption{Prior work on FFTs for RISC-V Vector 1.0, on a time axis compressed before 2026. Of the efforts that
-reached a merge, pocketfft PR\,\#31 vectorises only batched lines at a fixed 256 bits and PFFFT fixes \code{SIMD\_SZ}
-at 4; the FFTW ports are unmerged and organised per \vlen{}. The most concrete published design advice (camel-cdr's
-review in FFTW issue \#371) is what this project adopts (\secref{sec:complex}).}\label{fig:timeline}
+\caption{Prior work on FFTs for RISC-V Vector 1.0, on a time axis compressed before 2026. Of the efforts that reached a
+merge, pocketfft PR\,\#31 vectorises only batched lines at a fixed 256 bits and PFFFT fixes \code{SIMD\_SZ} at 4.}
+\label{fig:timeline}
 \end{figure}
 
-\begin{table}[!htbp]\centering\small
-\caption{How existing RVV FFT efforts compare on the properties this project needs (\file{docs/related-work.md}).}
-\label{tab:prior}
-\newcommand{\yes}{\textcolor{rvgreen}{\textbf{yes}}}
-\newcommand{\no}{\textcolor{rvred}{no}}
-\newcommand{\partly}[1]{\textcolor{rvorange}{#1}}
-\begin{tabularx}{\linewidth}{@{}lcccc>{\raggedright\arraybackslash}X@{}}
-\toprule
-effort & \makecell{VLA\\(one binary)} & \makecell{1-D\\vectorised} & merged & \makecell{reaches\\NumPy/PyTorch} & remark\\
-\midrule
-FFTW PR\,\#377 / \#408 & \partly{per-VLEN} & \yes & \no & \no & codelet packs per \vlen{}; \#408 QEMU-only\\
-pocketfft PR\,\#31 & \no & \no & \yes & \partly{ITK only} & 256-bit generic vectors; \vlen{}-specific with \code{zvl}\\
-PFFFT PR\,\#110 & \no & \yes & \yes & \no & \code{SIMD\_SZ}=4; real 2--3\x, complex 1.3\x\\
-juFFTe & \yes & \yes & n/a & \no & Fortran; one plan live at a time\\
-NMSIS-DSP & \partly{Zve32f} & \yes & n/a & \no & embedded CMSIS-style library\\
-\textbf{pocketfft-RVV} & \yes & \yes & \partly{PR planned} & \yes & header update only; runs with and without V\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsection{Problem statement, goals and non-goals}
+\subsection{Problem statement and goals}
 
 \begin{keybox}[Problem statement]
-Provide a \vlen{}-agnostic, run-time dispatched RVV~1.0 backend inside pocketfft that accelerates the c2c, r2c and
-c2r transforms NumPy, PyTorch and ITK execute, without changing results beyond rounding, consumable through a header
-update and by nothing else -- including by distribution builds whose baseline ISA has no V.
+Provide a \vlen{}-agnostic, run-time dispatched RVV~1.0 backend inside pocketfft that accelerates the c2c, r2c and c2r
+transforms NumPy, PyTorch and ITK execute, without changing results beyond rounding, consumable through a header update
+-- including by distribution builds whose baseline ISA has no V.
 \end{keybox}
 
-\begin{table}[!htbp]\centering\small
-\caption{Goals and non-goals (\file{docs/design.md} \S1.4). Items the second round moved from ``non-goal'' to
-``done'' are marked \textcolor{rvgreen}{\textbf{R2}}.}\label{tab:goals}
-\begin{tabularx}{\linewidth}{@{}XX@{}}
-\toprule
-\textbf{Goals} & \textbf{Non-goals, and what the second round changed}\\\midrule
-\begin{enumerate}[leftmargin=1.3em,label=G\arabic*]
-\item no API or ABI change, no new dependency, header-only;
-\item one binary for every \vlen{}\,$\ge$\,128 (128/256/512 tested in round 1, 1024 in round 2);
-\item graceful behaviour without V: compile-time gate, and in a unit compiled without V function-level
-  \code{target("arch=+v")} kernels behind a run-time \code{AT\_HWCAP} check (\textcolor{rvgreen}{\textbf{R2}});
-\item results equal to the scalar build up to FMA rounding;
-\item threading, DCT/DST front ends, \code{long double} and all other ISAs untouched;
-\item GCC\,$\ge$\,14 and clang\,$\ge$\,17 (frozen intrinsics API); the dispatch mode needs clang\,$\ge$\,19.
-\end{enumerate}
-&
-\begin{itemize}[leftmargin=1.2em]
-\item \textcolor{rvgreen}{\textbf{R2}} radix-7/11 and generic-radix passes, real generic passes: done (\secref{sec:bf711},
-  \secref{sec:generic}, \secref{sec:realgeneric});
-\item \textcolor{rvgreen}{\textbf{R2}} Bluestein's chirp multiplications: done (\secref{sec:bluestein}); its plan
-  construction stays scalar;
-\item \textcolor{rvgreen}{\textbf{R2}} function-level dispatch for \code{rv64gc} distribution builds: done
-  (\secref{sec:gates});
-\item \textcolor{rvgreen}{\textbf{R2}} batched/multi-dimensional calls through the kernels, line by line: done
-  (\secref{sec:batched}); kernels that transform several lines in lock-step remain a non-goal;
-\item RVV 0.7.1 (\code{xtheadvector}) parts such as SG2042 and TH1520;
-\item multithreading changes.
-\end{itemize}\\
-\bottomrule
-\end{tabularx}
-\end{table}
+Goals (\file{docs/design.md} \S1.4): no API or ABI change and no new dependency; one binary for every \vlen{}\,$\ge$\,128;
+graceful behaviour without V (the scalar code of the same binary); results equal to the scalar build up to FMA rounding;
+threading, DCT/DST front ends, \code{long double} and every other ISA untouched; GCC\,$\ge$\,14 or clang\,$\ge$\,17
+(clang\,$\ge$\,19 for the run-time dispatched mode). Non-goals: RVV 0.7.1 (\code{xtheadvector}) parts, multithreading
+changes, and kernels that transform several lines of a batch in lock-step.
 
-\subsection{Contributions and the structure of this report}
+\subsection{What is delivered}
 
-The repository delivers four items that map to the competition rubric (\tabref{tab:deliverables}). This report
-consolidates its documents -- the design document, the correctness and performance reports, the integration study,
-the distribution-NumPy study, the hardware run guide, the related-work survey and the test-harness documentation --
-into one narrative, and regenerates every plot and generated table from the raw files in \file{results/} and
-\file{docs/data/} with \file{docs/technical-report/tools/}. It replaces the first-round report of 2026-11-08: every
-chapter has been revised where the second round changed a statement, and the new material sits where it belongs
-rather than in an appendix chapter.
-
-\begin{table}[!htbp]\centering\small
-\caption{Deliverables and where they live in the repository. Line counts are \code{wc -l} of the files at commit
-6b12aae.}\label{tab:deliverables}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}X>{\raggedright\arraybackslash}p{2.7cm}@{}}
-\toprule
-item & content & covered in\\\midrule
-1. Source code & \file{pocketfft\_hdronly.h} (upstream \code{4d865cb} + hooks, 4,105 lines), \file{pocketfft\_rvv.h}
-(gate, helper layer, complex passes, Bluestein, twiddles, copies; 856 lines), \file{pocketfft\_rvv\_real.h} (real
-passes; 912 lines); single-file form \file{dist/pocketfft\_hdronly\_rvv.h} and patch in \file{dist/}; tests, benchmark,
-scripts, CI & \secref{sec:arch}--\secref{sec:plan}\\
-2. Design document & \file{docs/design.md}: architecture, build modes, data layout, loop shapes, LMUL/\vlen{}
-decisions, iterations, verification and evaluation method, risks, upstreaming & \secref{sec:arch}, \secref{sec:opt},
-\secref{sec:risks}\\
-3. Correctness report & \file{docs/correctness-report.md}: method, matrices A--H (round 1) and the second-round matrix,
-errors vs NumPy / FFTW / scalar build & \secref{sec:verif}\\
-4. Performance report & \file{docs/performance-report.md}: method, final matrix, \vlen{} scaling, GCC vs clang, trend,
-cross-ISA, real transforms; section 11 for the second round & \secref{sec:perf}\\
-supporting & \file{docs/integration.md}, \file{docs/numpy-distro.md}, \file{docs/hardware-run-guide.md},
-\file{docs/related-work.md}, \file{tests/README.md}, \file{.github/workflows/ci.yml} & \secref{sec:integration},
-\secref{sec:hardware}\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{caveat}[Reading the numbers]
-Performance numbers are \emph{QEMU dynamic instruction counts per transform}: a deterministic trend indicator, not a
-time (\secref{sec:perf-caveats}). They come from two rounds with different compilers: the first round (2026-11-08)
-used \textbf{clang 23.1.6 and GCC 15.3}, the second (2026-11-28) \textbf{clang 19.1.1 and GCC 14.2.0}, because the
-first round's compilers were not available in the second round's environment. Every figure and table says which;
-the two are never mixed in one ratio. The provenance marks of the source documents are kept where they matter:
-\textbf{[V]} verified against source or experiment, \textbf{[L]} likely, \textbf{[U]} unverified.
-\end{caveat}
+The two backend headers and the hooks in \file{pocketfft\_hdronly.h} (\secref{sec:design}); the evidence that they
+are correct (\secref{sec:verif}) and what they gain (\secref{sec:perf}); a rebuild of a distribution's NumPy on the
+header (\secref{sec:integration}); a board protocol (\secref{sec:hardware}). The repository documents behind this
+report are \file{docs/design.md}, \file{docs/correctness-report.md}, \file{docs/performance-report.md},
+\file{docs/integration.md}, \file{docs/numpy-distro.md}, \file{docs/hardware-run-guide.md} and
+\file{docs/related-work.md}; every plot and generated table is regenerated from \file{results/} and \file{docs/data/}
+by \file{docs/technical-report/tools/}.

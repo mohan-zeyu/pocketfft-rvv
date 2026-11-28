@@ -1,4 +1,4 @@
-% One-binary A/B on a board (docs/hardware-run-guide.md section 3, second round).
+% One-binary A/B on a board (docs/hardware-run-guide.md section 3).
 \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
   st/.style={box,font=\sffamily\scriptsize,text width=2.85cm,minimum height=1.55cm,align=left,anchor=north},
   num/.style={step=rvblue}]
@@ -11,6 +11,6 @@
 \foreach \a/\n in {b/1,c/2,r/3,s/4,o/5} \node[num] at ([yshift=1mm]\a.north west) {\n};
 \node[box,draw=rvlightblue,text width=16.0cm,align=left,anchor=north west] at (-1.45,-1.85)
  {Both runs execute the same file, the same loader layout and the same scalar code outside the kernels; the difference is the RVV kernels alone.
-  The first round's procedure (two binaries, scalar baseline built with \code{-DPOCKETFFT\_NO\_RVV}) remains valid; the board-side scalar baseline of
+  The two-binary procedure (, scalar baseline built with \code{-DPOCKETFFT\_NO\_RVV}) remains valid; the board-side scalar baseline of
   the dispatch build includes its guards, which cost up to a few percent on a CPU without V (\secref{sec:perf-dispatch}).};
 \end{tikzpicture}

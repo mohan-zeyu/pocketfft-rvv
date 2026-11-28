@@ -29,7 +29,7 @@
 \node[box,text width=5.4cm,align=left,draw=rvlightblue,anchor=north west] at (8.0,-4.25)
   {\code{enabled()} is evaluated once into a function-local static: \code{POCKETFFT\_DISABLE\_RVV} set $\Rightarrow$ false; otherwise \code{getauxval(AT\_HWCAP)} bit \code{'V'-'A'} (\code{COMPAT\_HWCAP\_ISA\_V}, Linux $\ge$ 6.5)};
 \node[okbox,text width=5.4cm,align=left,anchor=north west] at (8.0,-5.75)
-  {\textbf{mode (b) in practice}: one \code{rv64gc} binary; CPU without V $\Rightarrow$ the scalar code (before the second round the RVV binary died with SIGILL, exit 132); CPU with V $\Rightarrow$ the same kernels as mode (a)};
+  {\textbf{mode (b) in practice}: one \code{rv64gc} binary; CPU without V $\Rightarrow$ the scalar code (a mode-(a) binary dies there with SIGILL, exit 132); CPU with V $\Rightarrow$ the same kernels as mode (a)};
 \draw[dashedflow] (a.east) -- (7.3,-4.2) |- (call.west);
 \draw[dashedflow] (b.east) -- (7.3,-6.7) -- (7.3,-4.2);
 \node[lab,rotate=90] at (7.1,-2.6) {same hooks in both modes};

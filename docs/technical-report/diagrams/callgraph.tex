@@ -1,4 +1,4 @@
-% where the RVV code plugs into pocketfft (line numbers of pocketfft_hdronly.h at the second-round commit 6b12aae)
+% where the RVV code plugs into pocketfft (line numbers of pocketfft_hdronly.h at commit 6b12aae)
 \begin{tikzpicture}[font=\sffamily\scriptsize, node distance=2mm]
 \tikzset{c1/.style={oldbox,text width=3.3cm,minimum height=0.62cm},
          c2/.style={oldbox,text width=3.75cm,minimum height=0.62cm},
@@ -9,7 +9,7 @@
 % header row
 \node[font=\sffamily\footnotesize\bfseries,text=rvgrey] at (\xa,0.75) {caller};
 \node[font=\sffamily\footnotesize\bfseries,text=rvgrey] at (\xb,0.75) {upstream function (unchanged logic)};
-\node[font=\sffamily\footnotesize\bfseries,text=rvblue] at (\xc,0.75) {RVV implementation (new)};
+\node[font=\sffamily\footnotesize\bfseries,text=rvblue] at (\xc,0.75) {RVV implementation};
 % API / line drivers
 \node[c1] (api) at (\xa,0) {\code{pocketfft::c2c/r2c/c2r}\\public API};
 \node[c2] (gnd) at (\xb,0) {\code{general\_nd / general\_r2c / general\_c2r}: per-line loops};

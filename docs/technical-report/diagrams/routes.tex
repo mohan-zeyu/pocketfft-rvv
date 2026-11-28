@@ -1,4 +1,4 @@
-% how a NumPy / PyTorch call reaches the kernels with the second-round header (docs/integration.md sections 2-4, design.md 2.2 (c))
+% how a NumPy / PyTorch call reaches the kernels with this header (docs/integration.md sections 2-4, design.md 2.2 (c))
 \begin{tikzpicture}[font=\sffamily\scriptsize, node distance=4mm and 5mm]
 % NumPy
 \node[okbox,text width=3.3cm] (np) {\code{np.fft.fft(a, n, axis)}\\ gufunc loop \code{fft\_loop<T>}};

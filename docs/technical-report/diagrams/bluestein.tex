@@ -1,4 +1,4 @@
-% Bluestein's algorithm in pocketfft (fftblue::fft) and which parts are vector code after the second round.
+% Bluestein's algorithm in pocketfft (fftblue::fft) and which parts are vector code.
 \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
   v/.style={newbox,text width=2.35cm,minimum height=1.05cm},
   s/.style={oldbox,text width=2.35cm,minimum height=1.05cm}]
@@ -14,6 +14,5 @@
 \draw[dashedflow] (pl.north -| m2) -- (m2.south);
 \node[box,draw=rvlightblue,text width=6.6cm,align=left,anchor=north west] at (7.55,-1.25)
  {$n_2$ is 11-smooth, so the inner FFTs often contain radix-7 or radix-11 passes: $4099\rightarrow8232=2^3\,3\,7^3$, $10{,}007\rightarrow20{,}160=2^6\,3^2\,5\,7$.
-  Before the second round those passes and the three multiplications were scalar.
   \code{mul\_arrays\_rev} reads $\hat b$ backwards with a negative-stride segment load.};
 \end{tikzpicture}
