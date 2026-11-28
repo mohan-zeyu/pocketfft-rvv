@@ -20,6 +20,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends g++-14-riscv64-linux-gnu clang-19 qemu-user python3-numpy
       - name: NumPy-oracle sweep (dispatch and whole-program builds; a CPU without V must run the scalar code)
         run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 python3 scripts/check_numpy.py --quick
+      - name: Batched transforms (rows x n) against NumPy, per-row RVV path and upstream's generic-vector path
+        run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 PLUGIN_INSN= python3 scripts/check_batch.py
 
   other-architectures:
     name: x86-64 and AArch64 unaffected

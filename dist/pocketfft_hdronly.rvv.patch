@@ -12,7 +12,24 @@
  #ifndef POCKETFFT_NO_VECTORS
  #if (defined(__AVX512F__))
  template<> struct VLEN<float> { static constexpr size_t val=16; };
-@@ -339,6 +344,10 @@
+@@ -175,8 +180,16 @@
+ template<> struct VLEN<float> { static constexpr size_t val=4; };
+ template<> struct VLEN<double> { static constexpr size_t val=2; };
+ #elif (defined(__riscv_vector) || defined(__riscv_v_intrinsic))
++#if defined(POCKETFFT_RVV) && !defined(POCKETFFT_RVV_KEEP_GENERIC_VECTORS)
++// With the RVV kernels present, batched and multi-dimensional transforms go line by line through them instead of
++// through the 256-bit compiler-generated vectors of this path: 1.5x to 5x fewer instructions in every measured
++// case (results/batch_insns.csv), and NumPy's own batched branch, which tests VLEN<T>::val, takes its per-row
++// path as well. Define POCKETFFT_RVV_KEEP_GENERIC_VECTORS to keep the upstream behaviour.
++#define POCKETFFT_NO_VECTORS
++#else
+ template<> struct VLEN<float> { static constexpr size_t val=8; };
+ template<> struct VLEN<double> { static constexpr size_t val=4; };
++#endif
+ #else
+ #define POCKETFFT_NO_VECTORS
+ #endif
+@@ -339,6 +352,10 @@
  template<bool fwd, typename T> void ROTX90(cmplx<T> &a)
    { auto tmp_= fwd ? -a.r : a.r; a.r = fwd ? a.i : -a.i; a.i=tmp_; }
  
@@ -23,7 +40,7 @@
  //
  // twiddle factor section
  //
-@@ -414,6 +423,20 @@
+@@ -414,6 +431,20 @@
        auto x1=v1[idx&mask], x2=v2[idx>>shift];
        return cmplx<T>(T(x1.r*x2.r-x1.i*x2.i), -T(x1.r*x2.i+x1.i*x2.r));
        }
@@ -44,7 +61,7 @@
    };
  
  struct util // hack to avoid duplicate symbols
-@@ -1638,6 +1661,48 @@
+@@ -1638,6 +1669,48 @@
      }
    }
  
@@ -93,7 +110,7 @@
  template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
    {
    if (length==1) { c[0]*=fct; return; }
-@@ -1651,22 +1716,22 @@
+@@ -1651,22 +1724,22 @@
      size_t l2=ip*l1;
      size_t ido = length/l2;
      if     (ip==4)
@@ -124,7 +141,7 @@
        std::swap(p1,p2);
        }
      std::swap(p1,p2);
-@@ -1675,15 +1740,13 @@
+@@ -1675,15 +1748,13 @@
    if (p1!=c)
      {
      if (fct!=1.)
@@ -142,7 +159,7 @@
    }
  
    public:
-@@ -1739,14 +1802,12 @@
+@@ -1739,14 +1810,12 @@
          fact[k].tw=mem.data()+memofs;
          memofs+=(ip-1)*(ido-1);
          for (size_t j=1; j<ip; ++j)
@@ -159,7 +176,7 @@
            }
          l1*=ip;
          }
-@@ -1764,6 +1825,13 @@
+@@ -1764,6 +1833,13 @@
        }
    };
  
@@ -173,7 +190,7 @@
  //
  // real-valued FFTPACK transforms
  //
-@@ -2426,6 +2494,91 @@
+@@ -2426,6 +2502,91 @@
      }
    }
  
@@ -265,7 +282,7 @@
      template<typename T> void copy_and_norm(T *c, T *p1, T0 fct) const
        {
        if (p1!=c)
-@@ -2458,15 +2611,15 @@
+@@ -2458,15 +2619,15 @@
            size_t ido=length / l1;
            l1 /= ip;
            if(ip==4)
@@ -286,7 +303,7 @@
            std::swap (p1,p2);
            }
        else
-@@ -2475,20 +2628,20 @@
+@@ -2475,20 +2636,20 @@
            size_t ip = fact[k].fct,
                   ido= length/(ip*l1);
            if(ip==4)
@@ -313,7 +330,7 @@
        }
  
    private:
-@@ -2538,11 +2691,7 @@
+@@ -2538,11 +2699,7 @@
            {
            fact[k].tw=ptr; ptr+=(ip-1)*(ido-1);
            for (size_t j=1; j<ip; ++j)
@@ -326,7 +343,7 @@
            }
          if (ip>5) // special factors required by *g functions
            {
-@@ -2585,13 +2734,55 @@
+@@ -2585,13 +2742,55 @@
      arr<cmplx<T0>> mem;
      cmplx<T0> *bk, *bkf;
  
@@ -384,7 +401,7 @@
        auto zero = akf[0]*T0(0);
        for (size_t m=n; m<n2; ++m)
          akf[m]=zero;
-@@ -2599,21 +2790,13 @@
+@@ -2599,21 +2798,13 @@
        plan.exec (akf.data(),1.,true);
  
        /* do the convolution */
@@ -408,7 +425,7 @@
        }
  
    public:
-@@ -3310,6 +3493,10 @@
+@@ -3310,6 +3501,10 @@
    const cndarr<T> &src, T *POCKETFFT_RESTRICT dst)
    {
    if (dst == &src[it.iofs(0)]) return;  // in-place
@@ -419,7 +436,7 @@
    for (size_t i=0; i<it.length_in(); ++i)
      dst[i] = src[it.iofs(i)];
    }
-@@ -3334,6 +3521,10 @@
+@@ -3334,6 +3529,10 @@
    const T *POCKETFFT_RESTRICT src, ndarr<T> &dst)
    {
    if (src == &dst[it.oofs(0)]) return;  // in-place
@@ -430,7 +447,7 @@
    for (size_t i=0; i<it.length_out(); ++i)
      dst[it.oofs(i)] = src[i];
    }
-@@ -3543,6 +3734,15 @@
+@@ -3543,6 +3742,15 @@
        plan->exec(tdata, fct, true);
        out[it.oofs(0)].Set(tdata[0]);
        size_t i=1, ii=1;
@@ -446,7 +463,7 @@
        if (forward)
          for (; i<len-1; i+=2, ++ii)
            out[it.oofs(ii)].Set(tdata[i], tdata[i+1]);
-@@ -3605,6 +3805,15 @@
+@@ -3605,6 +3813,15 @@
          tdata[0]=in[it.iofs(0)].r;
          {
          size_t i=1, ii=1;

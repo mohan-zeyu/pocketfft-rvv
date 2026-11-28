@@ -258,8 +258,16 @@ template<> struct VLEN<double> { static constexpr size_t val=2; };
 template<> struct VLEN<float> { static constexpr size_t val=4; };
 template<> struct VLEN<double> { static constexpr size_t val=2; };
 #elif (defined(__riscv_vector) || defined(__riscv_v_intrinsic))
+#if defined(POCKETFFT_RVV) && !defined(POCKETFFT_RVV_KEEP_GENERIC_VECTORS)
+// With the RVV kernels present, batched and multi-dimensional transforms go line by line through them instead of
+// through the 256-bit compiler-generated vectors of this path: 1.5x to 5x fewer instructions in every measured
+// case (results/batch_insns.csv), and NumPy's own batched branch, which tests VLEN<T>::val, takes its per-row
+// path as well. Define POCKETFFT_RVV_KEEP_GENERIC_VECTORS to keep the upstream behaviour.
+#define POCKETFFT_NO_VECTORS
+#else
 template<> struct VLEN<float> { static constexpr size_t val=8; };
 template<> struct VLEN<double> { static constexpr size_t val=4; };
+#endif
 #else
 #define POCKETFFT_NO_VECTORS
 #endif
