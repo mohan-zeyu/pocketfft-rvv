@@ -183,7 +183,7 @@ rvv-march-v@vlen128-vs-distro@vlen128,rvv-march-v,vlen128,irfft,4099,float64,4.4
 rvv-march-v@vlen128-vs-distro@vlen128,rvv-march-v,vlen128,fft_c64,4099,complex64,0.000e+00,1e-05,ok
 rvv-march-v@vlen128-vs-distro@vlen128,rvv-march-v,vlen128,rfft_f32,4099,complex64,0.000e+00,1e-05,ok
 rvv-march-v@vlen128-vs-distro@vlen128,rvv-march-v,vlen128,irfft_c64,4099,float32,1.598e-07,1e-05,ok
-rvv-march-v@vlen128-vs-distro@vlen128,rvv-march-v,vlen128,fft2d,1024,complex128,2.532e-16,1e-12,ok
+rvv-march-v@vlen128-vs-distro@vlen128,rvv-march-v,vlen128,fft2d,1024,complex128,2.898e-16,1e-12,ok
 rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,fft,1024,complex128,3.354e-16,1e-12,ok
 rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,rfft,1024,complex128,2.374e-16,1e-12,ok
 rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,irfft,1024,float64,1.833e-16,1e-12,ok
@@ -220,7 +220,7 @@ rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,irfft,4099,float64,4.4
 rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,fft_c64,4099,complex64,0.000e+00,1e-05,ok
 rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,rfft_f32,4099,complex64,0.000e+00,1e-05,ok
 rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,irfft_c64,4099,float32,1.598e-07,1e-05,ok
-rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,fft2d,1024,complex128,2.532e-16,1e-12,ok
+rvv-march-v@vlen256-vs-distro@vlen256,rvv-march-v,vlen256,fft2d,1024,complex128,2.898e-16,1e-12,ok
 rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,fft,1024,complex128,3.354e-16,1e-12,ok
 rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,rfft,1024,complex128,2.374e-16,1e-12,ok
 rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,irfft,1024,float64,1.833e-16,1e-12,ok
@@ -257,7 +257,7 @@ rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,irfft,4099,float64,4.4
 rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,fft_c64,4099,complex64,0.000e+00,1e-05,ok
 rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,rfft_f32,4099,complex64,0.000e+00,1e-05,ok
 rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,irfft_c64,4099,float32,1.598e-07,1e-05,ok
-rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,fft2d,1024,complex128,2.532e-16,1e-12,ok
+rvv-march-v@vlen512-vs-distro@vlen512,rvv-march-v,vlen512,fft2d,1024,complex128,2.898e-16,1e-12,ok
 stock-rebuild@vlen256-vs-distro@vlen256,stock-rebuild,vlen256,fft,1024,complex128,0.000e+00,1e-12,ok
 stock-rebuild@vlen256-vs-distro@vlen256,stock-rebuild,vlen256,rfft,1024,complex128,0.000e+00,1e-12,ok
 stock-rebuild@vlen256-vs-distro@vlen256,stock-rebuild,vlen256,irfft,1024,float64,0.000e+00,1e-12,ok

@@ -12,6 +12,6 @@ norvv: only in norvv: [W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE1
 rvv: 75 dynamic symbols, exported functions: PyInit__pocketfft_umath 
 rvv: only in distro: []
 rvv: only in rvv: [U __cxa_guard_acquire;U __cxa_guard_release;U getauxval;U getenv;W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE10_M_releaseEv;]
-rvv-march-v: 83 dynamic symbols, exported functions: PyInit__pocketfft_umath 
+rvv-march-v: 74 dynamic symbols, exported functions: PyInit__pocketfft_umath 
 rvv-march-v: only in distro: [U memcpy;]
-rvv-march-v: only in rvv-march-v: [U _ZNSt16invalid_argumentC1EPKc;U _ZNSt16invalid_argumentD1Ev;U _ZSt28__throw_bad_array_new_lengthv;U _ZTISt16invalid_argument;U __cxa_guard_acquire;U __cxa_guard_release;U getauxval;U getenv;U memcmp;W _ZNSt12_Vector_baseIlSaIlEED1Ev;W _ZNSt12_Vector_baseIlSaIlEED2Ev;W _ZNSt12_Vector_baseImSaImEED1Ev;W _ZNSt12_Vector_baseImSaImEED2Ev;W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE10_M_releaseEv;]
+rvv-march-v: only in rvv-march-v: [U __cxa_guard_acquire;U __cxa_guard_release;U getauxval;U getenv;W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE10_M_releaseEv;]

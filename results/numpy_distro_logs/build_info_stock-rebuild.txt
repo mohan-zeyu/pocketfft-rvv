@@ -1,5 +1,5 @@
 variant: stock-rebuild
-date: 2026-11-28T10:34:10Z
+date: 2026-11-28T11:02:35Z
 compiler: riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0
 command: riscv64-linux-gnu-g++-14 -std=c++17 -fPIC -fvisibility=hidden -DNDEBUG -march=rv64gc -mabi=lp64d -O2 -fno-omit-frame-pointer -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -D_FORTIFY_SOURCE=3 -DPOCKETFFT_NO_RVV  -I/home/user/pocketfft-rvv/build/numpy_distro/shim -I/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/numpy/_core/include -I/home/user/env/distro/plucky-riscv64/usr/include/python3.13 -idirafter /home/user/env/distro/plucky-riscv64/usr/include -shared -Wl,--as-needed -Wl,-z,relro -Wl,-O1 /home/user/pocketfft-rvv/build/numpy_distro/obj/stock-rebuild/_pocketfft_umath.cpp -o /home/user/pocketfft-rvv/build/numpy_distro/obj/stock-rebuild/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
 source: numpy/fft/_pocketfft_umath.cpp sha256 650f8b21072b84d092e41b5e9a931d6aabaa5a27aa1fa8c82c41774cf3e5f9f2

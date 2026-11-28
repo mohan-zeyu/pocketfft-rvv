@@ -17,7 +17,7 @@ Everything is scripted in `scripts/numpy_distro/`; the tables below are generate
 | emulator | QEMU 11.1.3 user mode (`qemu-riscv64 -L <sysroot>`), instruction counts from its `libinsn` TCG plugin |
 | emulated CPUs | `novec`: `rv64,v=false,zba=true,zbb=true,zbs=true`; `vlenN`: `rv64,v=true,vlen=N,elen=64,zba=true,zbb=true,zbs=true` |
 | compiler | `riscv64-linux-gnu-g++-14` (Ubuntu 14.2.0-4ubuntu2~24.04.1) on an x86-64 Ubuntu 24.04 host |
-| header under test | `pocketfft_hdronly.h`, `pocketfft_rvv.h`, `pocketfft_rvv_real.h` of commit `0305346` (`0305346074fafca220e7e06fa9d4ccbbfd8d8e7a`; SHA256 of each file in `results/numpy_distro_logs/build_info_rvv.txt`) |
+| header under test | `pocketfft_hdronly.h`, `pocketfft_rvv.h`, `pocketfft_rvv_real.h` of commit `1b61131` (the commit that routes batches through the RVV kernels; an earlier run on `0305346` is described in 5.2; SHA256 of each file in `results/numpy_distro_logs/build_info_rvv.txt`) |
 
 Nothing is installed on the host. `fetch_sysroot.sh` downloads the packages below, compares each SHA256 with the
 value pinned in the script and unpacks them with `dpkg-deb -x`. With `--check-index` it also verifies the chain
@@ -95,7 +95,7 @@ on `PYTHONPATH`. Byte code is cached outside the sysroot.
 | stock-rebuild | NumPy 2.2.3 vendored | `rv64gc` | -DPOCKETFFT_NO_RVV | 0 | 310536 | `eaa5ac03a3fac6e9` |
 | norvv | this repository | `rv64gc` | -DPOCKETFFT_NO_RVV | 0 | 310640 | `9857bd12f8255493` |
 | rvv | this repository | `rv64gc` | - | 15679 | 502768 | `f15a5b01c4b1b33c` |
-| rvv-march-v | this repository | `rv64gcv_zba_zbb_zbs` | - | 49016 | 914632 | `5b1e062a3c48e5ec` |
+| rvv-march-v | this repository | `rv64gcv_zba_zbb_zbs` | - | 19343 | 498720 | `9bcc3c5025e6163b` |
 <!-- END GENERATED builds -->
 
 * `distro` is the file from the package, untouched.
@@ -150,11 +150,11 @@ hash in the table is that of the imported file and matches the build table above
 | distro | vlen256 | pass | 156 | 0 | 0 | 0 | 0 | 0 | `080e97f47bc1c6bd` | `results/numpy_distro_logs/distro_vlen256.log` |
 | stock-rebuild | vlen256 | pass | 156 | 0 | 0 | 0 | 0 | 0 | `eaa5ac03a3fac6e9` | `results/numpy_distro_logs/stock-rebuild_vlen256.log` |
 | norvv | vlen256 | pass | 156 | 0 | 0 | 0 | 0 | 0 | `9857bd12f8255493` | `results/numpy_distro_logs/norvv_vlen256.log` |
-| rvv-march-v | novec | crash-SIGILL | 7 | 0 | 0 | 0 | 132 | 1 | `5b1e062a3c48e5ec` | `results/numpy_distro_logs/rvv-march-v_novec.log` |
-| rvv-march-v | vlen128 | pass | 156 | 0 | 0 | 0 | 0 | 37,747,708 | `5b1e062a3c48e5ec` | `results/numpy_distro_logs/rvv-march-v_vlen128.log` |
-| rvv-march-v | vlen256 | pass | 156 | 0 | 0 | 0 | 0 | 37,456,665 | `5b1e062a3c48e5ec` | `results/numpy_distro_logs/rvv-march-v_vlen256.log` |
-| rvv-march-v | vlen512 | pass | 156 | 0 | 0 | 0 | 0 | 37,337,252 | `5b1e062a3c48e5ec` | `results/numpy_distro_logs/rvv-march-v_vlen512.log` |
-| rvv-march-v | vlen1024 | pass | 156 | 0 | 0 | 0 | 0 | 37,282,468 | `5b1e062a3c48e5ec` | `results/numpy_distro_logs/rvv-march-v_vlen1024.log` |
+| rvv-march-v | novec | crash-SIGILL | 7 | 0 | 0 | 0 | 132 | 1 | `9bcc3c5025e6163b` | `results/numpy_distro_logs/rvv-march-v_novec.log` |
+| rvv-march-v | vlen128 | pass | 156 | 0 | 0 | 0 | 0 | 9,646,446 | `9bcc3c5025e6163b` | `results/numpy_distro_logs/rvv-march-v_vlen128.log` |
+| rvv-march-v | vlen256 | pass | 156 | 0 | 0 | 0 | 0 | 7,949,958 | `9bcc3c5025e6163b` | `results/numpy_distro_logs/rvv-march-v_vlen256.log` |
+| rvv-march-v | vlen512 | pass | 156 | 0 | 0 | 0 | 0 | 7,350,947 | `9bcc3c5025e6163b` | `results/numpy_distro_logs/rvv-march-v_vlen512.log` |
+| rvv-march-v | vlen1024 | pass | 156 | 0 | 0 | 0 | 0 | 6,918,846 | `9bcc3c5025e6163b` | `results/numpy_distro_logs/rvv-march-v_vlen1024.log` |
 <!-- END GENERATED tests -->
 
 Reading the table:
@@ -222,34 +222,37 @@ The ratio in each cell uses the distribution module's count on the same CPU mode
 <!-- BEGIN GENERATED counts-march-v -->
 | call | n | distro module | rvv-march-v module, VLEN 128 | rvv-march-v module, VLEN 256 | rvv-march-v module, VLEN 512 |
 |:---|---:|---:|---:|---:|---:|
-| `fft` c128 | 1024 | 147,279 | 122,538 (1.20x) | 93,104 (1.58x) | 78,469 (1.88x) |
-| `fft` c128 | 4096 | 466,549 | 398,452 (1.17x) | 247,582 (1.88x) | 171,951 (2.71x) |
-| `fft` c128 | 65536 | 8,621,169 | 6,804,790 (1.27x) | 3,714,858 (2.32x) | 2,171,275 (3.97x) |
-| `fft` c128 | 1000 | 152,930 | 115,466 (1.32x) | 89,492 (1.71x) | 78,670 (1.94x) |
-| `fft` c128 | 44100 | 7,064,548 | 3,948,950 (1.79x) | 2,466,273 (2.86x) | 1,626,407 (4.34x) |
-| `fft` c128 | 4099 | 3,255,541 | 2,341,666 (1.39x) | 1,501,793 (2.17x) | 1,024,777 (3.18x) |
-| `rfft` f64 | 1024 | 114,739 | 78,831 (1.46x) | 71,894 (1.60x) | 68,497 (1.68x) |
-| `rfft` f64 | 4096 | 323,141 | 149,971 (2.16x) | 118,046 (2.74x) | 101,712 (3.18x) |
-| `rfft` f64 | 65536 | 5,327,919 | 1,779,977 (2.99x) | 1,111,487 (4.79x) | 778,551 (6.84x) |
-| `rfft` f64 | 1000 | 116,688 | 83,077 (1.40x) | 76,202 (1.53x) | 69,772 (1.67x) |
-| `rfft` f64 | 44100 | 6,008,201 | 2,056,325 (2.93x) | 1,275,420 (4.71x) | 887,866 (6.77x) |
-| `rfft` f64 | 4099 | 3,281,216 | 2,373,361 (1.38x) | 1,533,437 (2.14x) | 1,056,414 (3.11x) |
-| `irfft` c128 | 1024 | 119,886 | 78,343 (1.53x) | 70,841 (1.69x) | 67,050 (1.79x) |
-| `irfft` c128 | 4096 | 343,316 | 153,105 (2.24x) | 118,063 (2.91x) | 99,858 (3.44x) |
-| `irfft` c128 | 65536 | 5,589,949 | 1,773,484 (3.15x) | 1,062,825 (5.26x) | 698,161 (8.00x) |
-| `irfft` c128 | 1000 | 122,634 | 82,864 (1.48x) | 75,536 (1.62x) | 68,540 (1.79x) |
-| `irfft` c128 | 44100 | 6,023,544 | 1,915,336 (3.14x) | 1,093,501 (5.51x) | 682,593 (8.82x) |
-| `irfft` c128 | 4099 | 3,291,705 | 2,388,471 (1.38x) | 1,545,996 (2.13x) | 1,067,536 (3.08x) |
-| `fft(axis=-1)` (64, n) c128 | 1024 | 4,733,229 | 5,781,212 (0.82x) | 5,776,306 (0.82x) | 5,774,544 (0.82x) |
+| `fft` c128 | 1024 | 147,279 | 122,512 (1.20x) | 93,043 (1.58x) | 78,371 (1.88x) |
+| `fft` c128 | 4096 | 466,549 | 397,935 (1.17x) | 247,058 (1.89x) | 171,564 (2.72x) |
+| `fft` c128 | 65536 | 8,621,169 | 6,807,319 (1.27x) | 3,714,677 (2.32x) | 2,169,704 (3.97x) |
+| `fft` c128 | 1000 | 152,930 | 115,438 (1.32x) | 89,431 (1.71x) | 78,606 (1.94x) |
+| `fft` c128 | 44100 | 7,064,548 | 3,944,760 (1.79x) | 2,462,091 (2.87x) | 1,622,204 (4.35x) |
+| `fft` c128 | 4099 | 3,255,541 | 2,345,605 (1.39x) | 1,505,525 (2.16x) | 1,028,506 (3.17x) |
+| `rfft` f64 | 1024 | 114,739 | 78,687 (1.46x) | 71,824 (1.60x) | 68,574 (1.67x) |
+| `rfft` f64 | 4096 | 323,141 | 149,940 (2.16x) | 117,311 (2.75x) | 101,125 (3.20x) |
+| `rfft` f64 | 65536 | 5,327,919 | 1,777,203 (3.00x) | 1,115,698 (4.78x) | 777,342 (6.85x) |
+| `rfft` f64 | 1000 | 116,688 | 83,042 (1.40x) | 76,166 (1.53x) | 69,736 (1.67x) |
+| `rfft` f64 | 44100 | 6,008,201 | 2,057,671 (2.92x) | 1,274,202 (4.71x) | 886,302 (6.78x) |
+| `rfft` f64 | 4099 | 3,281,216 | 2,358,030 (1.39x) | 1,507,838 (2.18x) | 1,025,476 (3.20x) |
+| `irfft` c128 | 1024 | 119,886 | 78,238 (1.53x) | 70,812 (1.69x) | 67,021 (1.79x) |
+| `irfft` c128 | 4096 | 343,316 | 152,624 (2.25x) | 117,580 (2.92x) | 99,540 (3.45x) |
+| `irfft` c128 | 65536 | 5,589,949 | 1,771,938 (3.16x) | 1,061,337 (5.27x) | 699,650 (7.99x) |
+| `irfft` c128 | 1000 | 122,634 | 82,870 (1.48x) | 75,506 (1.62x) | 68,474 (1.79x) |
+| `irfft` c128 | 44100 | 6,023,544 | 1,914,075 (3.15x) | 1,093,491 (5.51x) | 683,860 (8.81x) |
+| `irfft` c128 | 4099 | 3,291,705 | 2,379,023 (1.38x) | 1,535,932 (2.14x) | 1,057,327 (3.11x) |
+| `fft(axis=-1)` (64, n) c128 | 1024 | 4,733,229 | 3,969,103 (1.19x) | 2,316,240 (2.04x) | 1,489,254 (3.18x) |
 <!-- END GENERATED counts-march-v -->
 
-For the single 1-D calls this build behaves like `rvv`. The batched call is different: it executes more
-instructions than the distribution's module, at every vector length. Reading the sources gives the reason
-(it was not isolated by a separate measurement): when the translation unit has V, `pocketfft_hdronly.h`
-defines `VLEN<double>::val = 4` (line 182, `__riscv_vector` is defined), and NumPy's `fft_loop` then hands a
-batch of at least that many rows without padding to `pocketfft::c2c`, i.e. to pocketfft's generic
-compiler-vector path, instead of calling the plan row by row. In the `rvv` build the translation unit has no V,
-`VLEN<T>::val` stays 1, NumPy takes the per-row path and reaches the hand-written kernels (5.1, last row).
+This build now behaves like `rvv` in every row, the batched call included. That was not so in the first run
+of this experiment, made with the headers of commit `0305346`: there the batched call of this module executed
+5,776,306 instructions at VLEN 256 against the distribution module's 4,733,229, that is 0.82x, and the same at
+VLEN 128 and 512. The reason: when the translation unit has V, upstream pocketfft defines
+`VLEN<double>::val = 4`, and NumPy's `fft_loop` then hands a batch of at least that many rows to
+`pocketfft::c2c`, i.e. to pocketfft's generic compiler-vector path, instead of calling the plan row by row, so
+the hand-written kernels were bypassed. `scripts/check_batch.py` then measured this outside NumPy
+(`docs/performance-report.md` section 11.6), and since commit `1b61131` the header switches that path off on
+RISC-V when the RVV kernels are compiled in. The figures of the first run are in the git history of
+`results/numpy_distro_counts.csv` (commit `b14e204`).
 
 ### 5.3 Summary of the ratios
 
@@ -260,9 +263,9 @@ compiler-vector path, instead of calling the plan row by row. In the `rvv` build
 | rvv | vlen128 | 19 | 1.17x (fft, n = 4096) | 1.69x | 3.05x (irfft, n = 65536) | 0 |
 | rvv | vlen256 | 19 | 1.52x (rfft, n = 1000) | 2.42x | 5.27x (irfft, n = 44100) | 0 |
 | rvv | vlen512 | 19 | 1.67x (rfft, n = 1000) | 3.23x | 8.50x (irfft, n = 44100) | 0 |
-| rvv-march-v | vlen128 | 19 | 0.82x (fft2d, n = 1024) | 1.67x | 3.15x (irfft, n = 65536) | 1 |
-| rvv-march-v | vlen256 | 19 | 0.82x (fft2d, n = 1024) | 2.33x | 5.51x (irfft, n = 44100) | 1 |
-| rvv-march-v | vlen512 | 19 | 0.82x (fft2d, n = 1024) | 3.03x | 8.82x (irfft, n = 44100) | 1 |
+| rvv-march-v | vlen128 | 19 | 1.17x (fft, n = 4096) | 1.71x | 3.16x (irfft, n = 65536) | 0 |
+| rvv-march-v | vlen256 | 19 | 1.53x (rfft, n = 1000) | 2.45x | 5.51x (irfft, n = 44100) | 0 |
+| rvv-march-v | vlen512 | 19 | 1.67x (rfft, n = 1024) | 3.26x | 8.81x (irfft, n = 44100) | 0 |
 | stock-rebuild | vlen256 | 19 | 0.99x (rfft, n = 1024) | 1.00x | 1.00x (fft, n = 65536) | 10 |
 | norvv | vlen256 | 19 | 0.99x (fft, n = 1024) | 1.01x | 1.02x (rfft, n = 65536) | 4 |
 <!-- END GENERATED counts-summary -->
@@ -308,7 +311,7 @@ still differ between identical runs, and the cause was not investigated.
 <!-- BEGIN GENERATED counts-noise -->
 - rows in `results/numpy_distro_counts.csv`: 247; rows whose two REPS=1 runs gave the identical count: 0
 - largest difference between the two REPS=1 runs of a row: 267,673 instructions (distro, vlen128, irfft, n = 65536)
-- largest `noise_per_call / insns_per_call`: 0.220 % (rvv-march-v, vlen512, irfft, n = 44100: 1,499 of 682,593 instructions per call)
+- largest `noise_per_call / insns_per_call`: 0.214 % (rvv-march-v, vlen512, irfft, n = 44100: 1,462 of 683,860 instructions per call)
 <!-- END GENERATED counts-noise -->
 
 ## 6. Outputs of the rebuilt modules vs the distribution module
@@ -349,7 +352,7 @@ Shown:
   construction and input copy. These are therefore whole-call ratios, not the kernel-level ratios of
   `docs/performance-report.md`. Section 5.3 lists every group in which a rebuilt module executed more
   instructions than the distribution's ("cases below 1.00x"): the scalar fallback of `rvv` on a CPU without V
-  for some calls, and the batched call in the `rvv-march-v` build (5.2).
+  for some calls (at most 4 % more), and none with V.
 
 Not shown:
 
