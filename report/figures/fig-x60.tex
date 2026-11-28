@@ -1,0 +1,22 @@
+% SpacemiT X60 cycles per instruction by LMUL (rvv-bench, camel-cdr; docs/related-work.md section 7)
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=0.95\linewidth, height=5.6cm, bar width=7pt,
+  ymode=log, log basis y=2, ymin=0.7, ymax=400,
+  ytick={1,2,4,8,16,32,64,128,256}, yticklabels={1,2,4,8,16,32,64,128,256},
+  ylabel={cycles per instruction},
+  symbolic x coords={fmacc,vle64,vlse64,slide,vrgather},
+  xtick=data,
+  xticklabels={{\code{vfmacc.vv}/\code{vfadd.vv}},{\code{vle64.v} unit-stride},{\code{vlse64.v} strided},{\code{vslideup.vx} (e8)},{\code{vrgather.vv} (e8)}},
+  x tick label style={font=\footnotesize,text=inkprimary},
+  enlarge x limits=0.12, ymajorgrids, axis x line*=bottom, axis y line*=left,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=4},
+  every axis plot/.append style={line width=0.5pt},
+]
+\addplot[fill=blue200,draw=white] coordinates {(fmacc,1) (vle64,2.25) (vlse64,4) (slide,2) (vrgather,4)};
+\addplot[fill=series1!75,draw=white] coordinates {(fmacc,2) (vle64,4.2) (vlse64,8) (slide,4) (vrgather,16)};
+\addplot[fill=blue550,draw=white] coordinates {(fmacc,4) (vle64,8.5) (vlse64,16) (slide,8) (vrgather,64)};
+\addplot[fill=blue700,draw=white] coordinates {(fmacc,8) (vle64,16.5) (vlse64,32) (slide,16) (vrgather,256)};
+\legend{LMUL 1,LMUL 2,LMUL 4,LMUL 8}
+\end{axis}
+\end{tikzpicture}

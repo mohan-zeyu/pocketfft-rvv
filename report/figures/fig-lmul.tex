@@ -1,0 +1,26 @@
+% LMUL sweep relative to the defaults (results/lmul_experiment.txt; kernel, clang 23, double c2c)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=0.9cm,y descriptions at=edge left},
+  ybar, width=0.37\linewidth, height=5.2cm, /pgf/bar width=4.5pt, ymin=-25, ymax=28,
+  xtick={0,1,2,3}, xticklabels={{all LMUL 1},{all LMUL 2},{r8, r5 @ m2},{r4 @ m4}},
+  x tick label style={font=\tiny,text=inkprimary,rotate=30,anchor=north east},
+  ylabel={instructions vs default (\%)},
+  ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.18,
+  every axis plot/.append style={line width=0.3pt,draw=white},
+  extra y ticks={0}, extra y tick style={grid style={draw=inksecondary,line width=0.6pt}}]
+\nextgroupplot[title={$n=1000$}, legend to name=lmulleg, legend columns=3, legend style={font=\scriptsize}]
+\addplot[fill=series1] table[x=idx,y=d128] {data/lmul_n1000.dat};
+\addplot[fill=series2] table[x=idx,y=d256] {data/lmul_n1000.dat};
+\addplot[fill=series3] table[x=idx,y=d512] {data/lmul_n1000.dat};
+\legend{\VLEN{} 128,256,512}
+\nextgroupplot[title={$n=4096$}]
+\addplot[fill=series1] table[x=idx,y=d128] {data/lmul_n4096.dat};
+\addplot[fill=series2] table[x=idx,y=d256] {data/lmul_n4096.dat};
+\addplot[fill=series3] table[x=idx,y=d512] {data/lmul_n4096.dat};
+\nextgroupplot[title={$n=65{,}536$}]
+\addplot[fill=series1] table[x=idx,y=d128] {data/lmul_n65536.dat};
+\addplot[fill=series2] table[x=idx,y=d256] {data/lmul_n65536.dat};
+\addplot[fill=series3] table[x=idx,y=d512] {data/lmul_n65536.dat};
+\end{groupplot}
+\node[anchor=south] at ($(group c1r1.north)!0.5!(group c3r1.north)+(0,0.55)$) {\pgfplotslegendfromname{lmulleg}};
+\end{tikzpicture}

@@ -1,0 +1,175 @@
+% ============================================================================================
+\section{Build and run commands}
+\label{app:build}
+% ============================================================================================
+
+Toolchains (\file{scripts/common.sh}): clang 23.1.6 (apt.llvm.org), GCC 15.3 (bootlin 2026.08-1 at
+\file{/opt/riscv-gcc-bootlin}), QEMU 11.1.3 with TCG plugins at \file{/opt/qemu}, NumPy 2.5.3 on the x86 host.
+
+\begin{lstlisting}[style=sh]
+# all variants (x86-64, aarch64, riscv64 gcc15/clang23 x rvv/scalar/autovec) -> build/<variant>/{fft_check,fft_bench}
+scripts/build.sh
+
+# clang 23, VLEN-agnostic RVV build (static: runs under qemu-riscv64 and on any rv64gcv Linux board)
+clang++-23 --target=riscv64-linux-gnu --gcc-toolchain=/usr -isystem /usr/riscv64-linux-gnu/include \
+  -isystem /usr/riscv64-linux-gnu/include/c++/13 -isystem /usr/riscv64-linux-gnu/include/c++/13/riscv64-linux-gnu \
+  -fuse-ld=lld -static -O3 -std=c++17 -march=rv64gcv_zba_zbb_zbs -I. bench/fft_bench.cpp -o fft_bench_rvv
+# scalar baseline: same command with -march=rv64gc_zba_zbb_zbs -DPOCKETFFT_NO_RVV
+# GCC 15:
+/opt/riscv-gcc-bootlin/bin/riscv64-linux-g++ -static -O3 -std=c++17 -march=rv64gcv_zba_zbb_zbs -I. bench/fft_bench.cpp -o fft_bench_rvv_gcc
+
+# run under QEMU at a chosen VLEN
+/opt/qemu/bin/qemu-riscv64 -cpu rv64,v=true,vlen=256,elen=64,zba=true,zbb=true,zbs=true ./fft_bench_rvv --type double --kind c2c-fwd --n 4096 --trials 1
+
+# correctness: FFTW oracle (1080 cases per configuration), RVV at 3 VLENs compared with the scalar dump
+scripts/run_correctness.sh --quick            # n <= 4096; without --quick up to n = 2^20
+# correctness: NumPy oracle on one transform
+/opt/qemu/bin/qemu-riscv64 -cpu rv64,v=true,vlen=256 build/c0_rvv_clang c2c double 1000 1 /tmp/x
+python3 tests/compare_numpy.py c2c double 1000 1 /tmp/x
+
+# instruction counts ((11 reps - 1 rep) / 10)
+scripts/insncount.sh build/c16_rvv_clang 256 x2c double 4096     # kernel (plan cached, in place)
+scripts/insncount.sh build/c0_rvv_clang 256 c2c double 4096      # public API without plan cache
+scripts/measure_all.sh && scripts/measure_rest.sh                # full matrix -> results/final_insns.csv
+
+# this report
+report/build.sh                                                  # prepare_data.py + tectonic
+\end{lstlisting}
+
+\paragraph{Configuration macros.} \code{POCKETFFT\_NO\_RVV} (compile the paths out), \code{POCKETFFT\_RVV\_LMUL\{2,3,4,5,8\}},
+\code{POCKETFFT\_RVV\_RLMUL\{2,3,4,5,\_EDGE\}}, \code{POCKETFFT\_RVV\_NOSCHED} (define empty to disable),
+\code{POCKETFFT\_RVV\_SPLIT\_STORE} (0), and pocketfft's own \code{POCKETFFT\_CACHE\_SIZE}.
+
+\subsection*{Test and measurement harness}
+
+\begin{table}[htbp]
+\centering\small
+\caption[Harness components]{Harness components (\file{tests/README.md}, \file{harness/README.md}).}
+\label{tab:harness}
+\begin{tabularx}{\linewidth}{@{}P{4.3cm} Y@{}}
+\toprule
+file & purpose\\
+\midrule
+\file{tests/fft\_check.cpp} & correctness oracle: pocketfft vs FFTW 3.3.11 (or long-double naive DFT), 1080-case matrix, \code{--dump}/\code{--compare-scalar}, CSV output\\
+\file{tests/fftdump.cpp}, \file{compare\_numpy.py} & NumPy oracle via binary dumps; also the driver of all instruction counts (\code{c2c}, \code{x2c}, \code{r2c}, \code{c2r})\\
+\file{tests/test\_real.cpp}, \file{pass\_bench.cpp} & real-pass check against the exact reference; per-pass instruction counting\\
+\file{tests/\allowbreak framework\_callsites.cpp} & NumPy per-row and PyTorch whole-tensor routes cross-checked\\
+\file{bench/fft\_bench.cpp} & ns per transform natively, instruction counts under QEMU; \code{api}/\code{plan} modes, batches\\
+\file{bench/fftw\_bench.cpp}, \file{fftw\_vs\_pocketfft\_x86.cpp} & FFTW counterparts on x86\\
+\file{harness/rvvclass.c} & QEMU TCG plugin classifying executed RISC-V instructions (vsetvl, vector load/store/int/FP, scalar classes)\\
+\file{harness/qrun.sh}, \file{xcount.sh}, \file{env.sh} & QEMU runner at a chosen \VLEN{}; cross-ISA instruction-count helper\\
+\file{scripts/*.sh}, \file{*.py} & build, correctness, measurement, table generation, single-header generation, packaging\\
+\file{docs/gen\_tables.py}, \file{scripts/make\_report\_tables.py} & generated Markdown tables of the performance report\\
+\file{report/tools/\allowbreak prepare\_data.py} & data and generated fragments of this report\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================================
+\section{Data provenance}
+\label{app:provenance}
+% ============================================================================================
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption[Raw files behind the figures]{Raw files behind the figures (all times 2026-11-08 UTC; \file{docs/performance-report.md} \S10).}
+\label{tab:provenance}
+\begin{tabularx}{\linewidth}{@{}P{4.6cm} P{1.2cm} Y P{2.6cm}@{}}
+\toprule
+file & produced & measure & used in\\
+\midrule
+\file{results/c2c\_insns.txt} & 11:30 & API, no cache, GCC 15 only; first RVV version & \cref{fig:first}\\
+\file{results/c2c\_insns\_cache16.txt} & 11:35 & API, cache 16, GCC + clang; \code{*\_low} = lower LMUL & \cref{sec:opt}\\
+\file{results/c2c\_insns\_v2.txt} & 11:38 & split-store experiment & \cref{fig:split}\\
+\file{results/kernel\_insns.txt} & 11:55 & kernel, 5 builds, 6 sizes (GCC before the attribute) & \cref{fig:kernel,fig:vlen,fig:glance}, \cref{tab:kernel}\\
+\file{results/\allowbreak api\_nocache\_insns\{,\_v2,\_v3\}.txt} & 11:55--12:10 & API, no cache, clang: before/after twiddles/copies & \cref{fig:trend}\\
+\file{results/api\_cache16\_insns.txt} & 12:11 & API, cache 16, clang & \cref{sec:plan}\\
+\file{results/xisa\_insns.txt}, \file{xisa\_api\_insns.txt} & 11:57, 12:29 & kernel / API on x86-64 and aarch64 & \cref{fig:xisa,fig:glance}\\
+\file{results/bench\_xisa.csv} & 12:44 & native x86 ns + counts & \cref{sec:perf}\\
+\file{results/\allowbreak x86\_native\_fftw\_\allowbreak vs\_pocketfft.txt} & 12:40 & native x86 ns, pocketfft vs FFTW & \cref{fig:x86}\\
+\file{results/lmul\_experiment.txt}, \file{gcc\_O2\_vs\_O3.txt} & 12:33, 12:36 & LMUL sweep, GCC \code{-O2} & \cref{fig:lmul}\\
+\file{results/final\_insns.csv} & 12:22 ff. & full matrix at \code{d1a003c} & \cref{fig:heatmap,fig:api,fig:overhead,fig:fvd,fig:gccratio}\\
+\file{results/correctness\_*.csv} & 12:36 & \code{fft\_check} vs FFTW at \code{d1a003c} & \cref{fig:errscatter,fig:vsscalar}\\
+\file{results/numpy\_sweep\_23len.log} & 12:53 & 828 NumPy comparisons & \cref{tab:matrix}\\
+\file{docs/data/*.txt} & 12:19 ff. & independent re-measurement at \code{2e99710} & \cref{tab:remeasure}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Commit history} (\file{results/git-history.txt}): \code{3b58513} complex passes, twiddle generation, tests;
+\code{2e99710} real passes, \code{always\_inline} layer, GCC attribute, \code{real\_t} guard, copy fast path;
+\code{d1a003c} half-complex pack/unpack and the final measurement script; \code{31e33be}--\code{b1add00} harness, results
+and documentation.
+
+\FloatBarrier
+\Needspace{20\baselineskip}
+% ============================================================================================
+\section{Repository layout}
+\label{app:layout}
+% ============================================================================================
+
+\begin{figure}[htbp]
+\centering
+\begin{forest}
+  for tree={font=\ttfamily\scriptsize, grow'=0, child anchor=west, parent anchor=south, anchor=west, calign=first,
+    edge path={\noexpand\path [draw, \forestoption{edge}] (!u.south west) +(7.5pt,0) |- node[fill,inner sep=1.0pt] {} (.child anchor)\forestoption{edge label};},
+    before typesetting nodes={if n=1 {insert before={[,phantom]}} {}}, fit=band, before computing xy={l=15pt}, edge={draw=inkmuted}}
+[pocketfft-rvv/
+  [pocketfft\_hdronly.h {\rmfamily\color{inksecondary} -- upstream 4d865cb + dispatch hooks (4,036 lines)}]
+  [pocketfft\_rvv.h {\rmfamily\color{inksecondary} -- helper layer, complex passes, twiddles, copies (562)}]
+  [pocketfft\_rvv\_real.h {\rmfamily\color{inksecondary} -- real passes radf/radb 2--5 (658)}]
+  [dist/ {\rmfamily\color{inksecondary} -- single-file header (5,258 lines) and patch vs upstream}]
+  [upstream/ {\rmfamily\color{inksecondary} -- unmodified upstream header for reference}]
+  [tests/ {\rmfamily\color{inksecondary} -- fft\_check, fftdump, compare\_numpy, test\_real, pass\_bench, framework\_callsites}]
+  [bench/ {\rmfamily\color{inksecondary} -- fft\_bench, FFTW counterparts}]
+  [harness/ {\rmfamily\color{inksecondary} -- QEMU plugin rvvclass.c and runner scripts}]
+  [scripts/ {\rmfamily\color{inksecondary} -- build, correctness, measurement, tables, packaging}]
+  [results/ {\rmfamily\color{inksecondary} -- raw counts, final matrix, correctness CSVs/logs}]
+  [docs/ {\rmfamily\color{inksecondary} -- design, correctness, performance, integration, hardware guide, related work}]
+  [report/ {\rmfamily\color{inksecondary} -- this report: main.tex, sections/, figures/, data/, tools/}]
+]
+\end{forest}
+\caption[Repository layout]{Repository layout.}
+\label{fig:layout}
+\end{figure}
+
+\FloatBarrier
+% ============================================================================================
+\section{Glossary}
+\label{app:glossary}
+% ============================================================================================
+
+\begin{description}[leftmargin=2.2cm,style=nextline,itemsep=1pt,font=\normalfont\bfseries]
+\item[\VLEN{}] bits per vector register: 128 (C920v2/SG2044), 256 (SpacemiT X60/X100), 512 (SiFive X280).
+\item[SEW] element width: 32 for float, 64 for double.
+\item[LMUL] register-group multiplier (m1..m8); an instruction at LMUL 2 works on two registers' worth of elements.
+\item[VLMAX] $\VLEN/\mathrm{SEW}\cdot\mathrm{LMUL}$, the maximum number of active lanes.
+\item[\code{vsetvl}] sets the active vector length $\mathtt{vl}\le\mathrm{VLMAX}$; loops request \code{vsetvl(remaining)} per chunk.
+\item[segment load] \code{vlseg2e64}: loads \code{vl} pairs of 64-bit elements into two registers, de-interleaving them (field 0 = real parts); \code{vluxseg2ei64} is the indexed (gather) form.
+\item[\code{ido}, $l_1$, $ip$] FFTPACK pass geometry: elements per butterfly group, number of groups, radix ($n = ip\cdot l_1\cdot\mathtt{ido}$).
+\item[half-complex] FFTPACK's packed real-transform layout $r_0, r_1, i_1, r_2, i_2, \dots, (r_{n/2})$.
+\item[mode A / B] complex-pass loop shapes with the lanes across $i$ (unit-stride) / across $k$ (strided); W is the whole \code{ido}\,=\,1 pass.
+\item[mode M / K] real-pass main-loop shapes with the lanes across the pair index $m$ / across $k$.
+\item[VLA] vector-length agnostic: one binary for every \VLEN{}.
+\item[kernel measure] \code{plan->exec} on a cached plan, in place -- NumPy's per-row path.
+\end{description}
+
+% ============================================================================================
+\section{References}
+\label{app:refs}
+% ============================================================================================
+
+\begin{enumerate}[leftmargin=1.6em,label={[\arabic*]},itemsep=1pt]\small
+\item M.~Reinecke, pocketfft (C++ header-only), \url{https://github.com/mreineck/pocketfft}, branch \code{cpp}, commit \code{4d865cb}.
+\item pocketfft PR\,\#31, ``Enable RISC-V Vector (RVV) auto-vectorization'', \url{https://github.com/mreineck/pocketfft/pull/31}.
+\item FFTW PRs \#279, \#377, \#408 and issue \#371, \url{https://github.com/FFTW/fftw3}.
+\item PFFFT PR\,\#110 (RVV backend), \url{https://github.com/marton78/pffft/pull/110}.
+\item juFFTe, arXiv 2608.28076, \url{https://arxiv.org/html/2608.28076}; code \url{https://github.com/FZJ-JSC/juFFTe}.
+\item camel-cdr, rvv-bench results for the Banana Pi BPI-F3, \url{https://camel-cdr.github.io/rvv-bench-results/bpi_f3/index.html}.
+\item N.~Brown, SG2044 evaluation, arXiv 2508.13840, \url{https://arxiv.org/html/2508.13840v1}.
+\item Nassyr et al., GEMM on RISC-V vector cores, arXiv 2608.28097, \url{https://arxiv.org/abs/2608.28097}.
+\item Linux kernel, RISC-V hardware probing interface, \url{https://docs.kernel.org/arch/riscv/hwprobe.html}.
+\item GCC 14 release notes (RVV intrinsics, \code{target} attribute), \url{https://gcc.gnu.org/gcc-14/changes.html}; LLVM PR \#83674, \url{https://github.com/llvm/llvm-project/pull/83674}.
+\item NMSIS-DSP, \url{https://github.com/Nuclei-Software/NMSIS}.
+\item Repository documents: \file{docs/design.md}, \file{docs/correctness-report.md}, \file{docs/performance-report.md}, \file{docs/integration.md}, \file{docs/hardware-run-guide.md}, \file{docs/related-work.md}, \file{tests/README.md}.
+\end{enumerate}

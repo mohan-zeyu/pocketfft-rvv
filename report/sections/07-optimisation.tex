@@ -1,0 +1,149 @@
+% ============================================================================================
+\section{The optimisation journey}
+\label{sec:opt}
+% ============================================================================================
+
+The design of \cref{sec:arch,sec:complex,sec:real,sec:plan} is the result of eleven measured iterations
+(\cref{fig:steps}). All numbers are dynamic instructions per transform under QEMU (double, \code{c2c} forward, $n=4096$,
+\VLEN{} 256 unless stated); the per-step result files are kept in \file{results/} so the trend can be audited
+(\cref{app:provenance}).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-steps}}
+\caption[The optimisation iterations]{The optimisation iterations (\file{docs/design.md} \S3). Green: kept improvement; red/orange: regression or
+negative experiment; grey: neutral experiment; violet: diagnostic step.}
+\label{fig:steps}
+\end{figure}
+
+\subsection{Step 0: a first version that was slower than scalar}
+
+The first version (GCC 15 only) had a generic helper layer with ordinary \code{inline} members, butterflies written as
+functions of $(i,k,\mathtt{ido},l_1)$ that recomputed all addresses and reloaded the context on every call, and
+run-time stride tests. GCC left the helpers and the butterflies out of line: one \code{bf4::run} call compiled to
+$\approx$400 instructions with 19 \code{vsetvli}, 266 scalar instructions, 25 whole-register moves and \code{csrr vlenb}
+for spill slots. The RVV build executed \emph{more} instructions than the auto-vectorised scalar build at \VLEN{} 128 and
+256 (\cref{fig:first}).
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-first}
+\caption[Step 0: the first RVV version vs scalar]{Step 0: instruction-count ratio of the first RVV version against GCC 15's auto-vectorised scalar build (public
+API, no plan cache). Below the dashed line the ``vectorised'' build executes more instructions than the scalar one --
+the case for every double length at \VLEN{} 128 and 256.}
+\label{fig:first}
+\figsrc{\file{results/c2c\_insns.txt}.}
+\end{figure}
+
+\subsection{Steps 1--2: a second compiler, then making the code compiler-proof}
+
+Building the same source with clang 23 (step 1) gave 2.2\tms{} fewer instructions than scalar immediately (164,861 vs
+358,692, API with plan cache): clang inlined the whole helper layer by itself. That located the problem in GCC's code
+generation rather than in the algorithm. Step 2 then removed every opportunity for a compiler to get it wrong:
+\code{always\_inline} on all helpers, precomputed base pointers and $j$-strides passed to the butterflies, static access
+selection through the \code{ctx<T0,LM,TWM,SI,SO>} template parameters instead of run-time \code{if (stride == 1)}, and
+unit-stride stores for the \code{ido}\,=\,1 pass. The kernel count roughly halved for both compilers (clang 69,501, GCC
+140,544).
+
+\subsection{Steps 3--5: experiments that did not pay off}
+
+\paragraph{Split stores (negative).} GCC's register allocator satisfies the adjacent-register constraint of
+\code{vsseg2e} with extra moves and spills, so step 3 tried two strided \code{vsse} per complex store
+(\code{POCKETFFT\_RVV\_SPLIT\_STORE=1}). It costs 2--3\,\% for clang and about 5\,\% for GCC (\cref{fig:split}); the
+segment stores stayed and the macro was left in for reference.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-split}
+\caption[Step 3: split-store experiment]{Step 3: replacing each segment store by two strided stores increases the instruction count for both compilers
+at every \VLEN{} (public API with plan cache).}
+\label{fig:split}
+\figsrc{\file{results/c2c\_insns\_v2.txt}.}
+\end{figure}
+
+\paragraph{LMUL.}
+\label{sec:opt-lmul}
+An early lower-LMUL variant was neutral (0\,\% clang, $-2\,\%$ GCC). The later sweep (\cref{fig:lmul}) shows the
+trade-off of \cref{sec:lmul}: LMUL 1 for every radix costs +10\,\% on $n=65{,}536$ (more loop iterations and
+\code{vsetvl}); LMUL 2 for every radix, or for radix 8 and 5, costs +21--24\,\% on powers of two because the 8-input
+butterfly spills; radix 5 at LMUL 2 \emph{gains} 15--21\,\% on $n=1000$ at \VLEN{} 128/512 but loses 3\,\% at \VLEN{}
+256; radix 4 at LMUL 4 is neutral. The defaults were kept; radix 5 at LMUL 2 is a candidate for per-core tuning on
+hardware.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-lmul}
+\caption[LMUL sweep]{LMUL sweep: change in kernel instructions relative to the defaults (radix 2/3/4/5/8 at LMUL 4/2/2/1/1), clang
+23, double. Note that the ``r8, r5 @ m2'' and ``all LMUL 2'' configurations coincide on $n=1000$ and $4096$, whose plans
+contain no radix-2/3/4 passes that would differ.}
+\label{fig:lmul}
+\figsrc{\file{results/lmul\_experiment.txt}.}
+\end{figure}
+
+\paragraph{GCC flags.} \code{-O2}, \code{-fno-schedule-insns} on the command line and \code{-fno-tree-vectorize} all
+stayed within 1\,\% of the baseline (before the attribute: 333,932 vs 335,497 for \code{-O2}; after it: 96,206 vs 96,171,
+i.e.\ identical).
+
+\subsection{Steps 6--7 and 10: the code around the passes}
+
+With \code{POCKETFFT\_CACHE\_SIZE=0} every NumPy/PyTorch call rebuilds the plan, so the passes alone left the public API
+at 2.1\tms{} for $n=4096$. Vectorising the twiddle generation (step 6) and the contiguous copies (step 7) took it to
+4.1\tms{}, and to 5.1\tms{} for $n=65{,}536$ (\cref{fig:trend}). Step 10 did the same for the half-complex repacking of
+\code{r2c}/\code{c2r}.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-trend}
+\caption[Steps 6--7: API speed-up as the surrounding code is vectorised]{Steps 6--7: speed-up of the public \code{pocketfft::c2c} without plan cache (the NumPy/PyTorch default) as the
+code around the passes is vectorised. clang 23, \VLEN{} 256, double.}
+\label{fig:trend}
+\figsrc{\file{results/api\_nocache\_insns.txt}, \file{\_v2.txt}, \file{\_v3.txt}.}
+\end{figure}
+
+\subsection{Step 9: diagnosing and fixing GCC's code}
+
+An instruction-class histogram from the custom QEMU plugin \file{harness/rvvclass.c} made GCC's problem visible
+(\cref{fig:classes}): before the fix both compilers executed \emph{exactly} the same 42,081 vector floating-point
+instructions -- the algorithmic work was identical -- but GCC added 31\,k whole-register moves and 8.8\,k \code{vsetvl}
+(16\tms{} clang's). That is the signature of GCC's pre-register-allocation scheduler hoisting all loads of a butterfly to
+the top of the loop body and then spilling and shuffling the tuple registers that the segment stores need to be adjacent
+(static evidence in one radix-4 pass: 33 \code{vsetvli}, 27 \code{vmv4r.v} and whole-register spills in GCC's assembly,
+9 \code{vsetvli} and none in clang's). Disabling the scheduler for the RVV entry points only, with
+\code{\_\_attribute\_\_((optimize("no-schedule-insns")))} (\code{POCKETFFT\_RVV\_NOSCHED}), cut GCC's kernel by 32\,\%
+(\cref{fig:gccfix}). GCC remains about 1.4\tms{} clang on power-of-two complex kernels, with the excess in
+\code{vsetvl} and register moves (\cref{sec:perf-compilers}).
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-classes}
+\caption[Instruction classes per kernel transform]{Instruction classes of one $n=4096$ kernel transform at \VLEN{} 256, measured with the \code{librvvclass} TCG
+plugin before the GCC fix. The vector floating-point work (blue) is identical for both compilers; GCC's excess is
+register moves, \code{vsetvl} and scalar overhead. The RVV build of clang is 77\,\% vector instructions.}
+\label{fig:classes}
+\figsrc{\file{docs/performance-report.md} \S4 (binaries of commit \code{3b58513}).}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-gccfix}
+\caption[Step 9: effect of GCC's no-schedule attribute]{Step 9: the per-function \code{no-schedule-insns} attribute reduces GCC's kernel instruction count by 32\,\%
+($n=4096$) and 27\,\% ($n=65{,}536$) at \VLEN{} 256; clang is shown for reference.}
+\label{fig:gccfix}
+\figsrc{\file{results/kernel\_insns.txt} (before), \file{docs/data/kernel\_insns\_remeasured.txt} and
+\file{results/final\_insns.csv} (after).}
+\end{figure}
+
+\subsection{Design rules distilled from the iterations}
+
+\begin{rulebox}[title={Five rules for RVV kernels in a header-only C++ library}]
+\begin{enumerate}[leftmargin=1.3em]
+\item \textbf{Measure both compilers from the first day} -- GCC's handling of RVV tuple types is not representative of
+  the algorithm.
+\item \textbf{Make every access pattern a compile-time property} (strides, twiddle source), so butterfly bodies contain
+  no run-time tests.
+\item \textbf{Never let a helper that takes an RVV tuple type be a call}: force inlining.
+\item \textbf{An instruction count that goes \emph{down} when one store is replaced by two} is a sign of
+  register-allocation trouble, not of a better memory pattern.
+\item \textbf{Plan construction and copies matter as much as the passes} for the API that NumPy and PyTorch actually call.
+\end{enumerate}
+\end{rulebox}

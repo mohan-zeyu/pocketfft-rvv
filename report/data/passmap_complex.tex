@@ -1,0 +1,62 @@
+\begin{tabular}{@{}r r r r r ccc ccc@{}}
+\multicolumn{11}{@{}l}{\textbf{complex, $n=1{,}000$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ VLEN} & \multicolumn{3}{c}{float @ VLEN}\\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\# & $ip$ & $l_1$ & ido & LMUL & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 8 & 1 & 125 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+2 & 5 & 8 & 25 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+3 & 5 & 40 & 5 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series2!35}$\mathrm{B}$\\
+4 & 5 & 200 & 1 & 1 & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$\\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}{@{}r r r r r ccc ccc@{}}
+\multicolumn{11}{@{}l}{\textbf{complex, $n=4{,}096$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ VLEN} & \multicolumn{3}{c}{float @ VLEN}\\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\# & $ip$ & $l_1$ & ido & LMUL & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 8 & 1 & 512 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+2 & 8 & 8 & 64 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+3 & 8 & 64 & 8 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series2!35}$\mathrm{B}$\\
+4 & 8 & 512 & 1 & 1 & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$\\
+\bottomrule
+\end{tabular}
+
+\medskip
+
+\begin{tabular}{@{}r r r r r ccc ccc@{}}
+\multicolumn{11}{@{}l}{\textbf{complex, $n=65{,}536$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ VLEN} & \multicolumn{3}{c}{float @ VLEN}\\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\# & $ip$ & $l_1$ & ido & LMUL & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 2 & 1 & 32768 & 4 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+2 & 8 & 2 & 4096 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+3 & 8 & 16 & 512 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+4 & 8 & 128 & 64 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+5 & 8 & 1024 & 8 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series2!35}$\mathrm{B}$\\
+6 & 8 & 8192 & 1 & 1 & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$\\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}{@{}r r r r r ccc ccc@{}}
+\multicolumn{11}{@{}l}{\textbf{complex, $n=2^{20}$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ VLEN} & \multicolumn{3}{c}{float @ VLEN}\\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\# & $ip$ & $l_1$ & ido & LMUL & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 8 & 1 & 131072 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+2 & 8 & 8 & 16384 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+3 & 8 & 64 & 2048 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+4 & 8 & 512 & 256 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+5 & 8 & 4096 & 32 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$\\
+6 & 8 & 32768 & 4 & 1 & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series2!35}$\mathrm{B}$ & \cellcolor{series3!35}$\mathrm{A}$ & \cellcolor{series2!35}$\mathrm{B}$ & \cellcolor{series2!35}$\mathrm{B}$\\
+7 & 4 & 262144 & 1 & 2 & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$ & \cellcolor{series1!30}$\mathrm{W}$\\
+\bottomrule
+\end{tabular}

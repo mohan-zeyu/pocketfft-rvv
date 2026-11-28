@@ -1,0 +1,25 @@
+% native x86-64 wall time: pocketfft's scalar 1-D path vs FFTW 3.3.11 AVX2 (results/x86_native_fftw_vs_pocketfft.txt)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.3cm,y descriptions at=edge left},
+  ybar, width=0.5\linewidth, height=5.6cm, /pgf/bar width=8pt, ymode=log, ymin=0.5, ymax=1e5, log origin=infty,
+  symbolic x coords={1024,4096,65536,1048576}, xtick={1024,4096,65536,1048576},
+  xticklabels={$2^{10}$,$2^{12}$,$2^{16}$,$2^{20}$}, xlabel={$n$},
+  ylabel={$\mu$s per transform (double)}, ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.2,
+  every axis plot/.append style={line width=0.3pt,draw=white}]
+\nextgroupplot[title={\code{c2c}}, legend style={at={(0.03,0.97)},anchor=north west,font=\scriptsize}]
+\addplot[fill=inkmuted!70] table[x=n,y=pocket_us] {data/x86_fftw_c2c.dat};
+\addplot[fill=series7] table[x=n,y=fftw_us] {data/x86_fftw_c2c.dat};
+\legend{pocketfft (scalar 1-D path),FFTW 3.3.11 AVX2}
+\node[font=\scriptsize,text=inkprimary] at (axis cs:1024,40) {9.6\tms};
+\node[font=\scriptsize,text=inkprimary] at (axis cs:4096,120) {3.5\tms};
+\node[font=\scriptsize,text=inkprimary] at (axis cs:65536,4300) {3.6\tms};
+\node[font=\scriptsize,text=inkprimary] at (axis cs:1048576,80000) {1.8\tms};
+\nextgroupplot[title={\code{r2c}}]
+\addplot[fill=inkmuted!70] table[x=n,y=pocket_us] {data/x86_fftw_r2c.dat};
+\addplot[fill=series7] table[x=n,y=fftw_us] {data/x86_fftw_r2c.dat};
+\node[font=\scriptsize,text=inkprimary] at (axis cs:1024,9) {3.5\tms};
+\node[font=\scriptsize,text=inkprimary] at (axis cs:4096,70) {4.6\tms};
+\node[font=\scriptsize,text=inkprimary] at (axis cs:65536,1600) {3.6\tms};
+\node[font=\scriptsize,text=inkprimary] at (axis cs:1048576,55000) {4.0\tms};
+\end{groupplot}
+\end{tikzpicture}

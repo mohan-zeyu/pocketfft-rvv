@@ -1,0 +1,50 @@
+\begin{tabular}{@{}r r r r r ccc ccc@{}}
+\multicolumn{11}{@{}l}{\textbf{real forward (\texttt{radf}), $n=1{,}000$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ VLEN} & \multicolumn{3}{c}{float @ VLEN}\\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\# & $ip$ & $l_1$ & ido & LMUL & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 5 & 200 & 1 & 1 & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$\\
+2 & 5 & 40 & 5 & 1 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$\\
+3 & 5 & 8 & 25 & 1 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+4 & 4 & 2 & 125 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+5 & 2 & 1 & 500 & 4 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}{@{}r r r r r ccc ccc@{}}
+\multicolumn{11}{@{}l}{\textbf{real forward (\texttt{radf}), $n=4{,}096$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ VLEN} & \multicolumn{3}{c}{float @ VLEN}\\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\# & $ip$ & $l_1$ & ido & LMUL & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 4 & 1024 & 1 & 2 & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$\\
+2 & 4 & 256 & 4 & 2 & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$\\
+3 & 4 & 64 & 16 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$\\
+4 & 4 & 16 & 64 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+5 & 4 & 4 & 256 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+6 & 4 & 1 & 1024 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+\bottomrule
+\end{tabular}
+
+\medskip
+
+\begin{tabular}{@{}r r r r r ccc ccc@{}}
+\multicolumn{11}{@{}l}{\textbf{real forward (\texttt{radf}), $n=65{,}536$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ VLEN} & \multicolumn{3}{c}{float @ VLEN}\\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\# & $ip$ & $l_1$ & ido & LMUL & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 4 & 16384 & 1 & 2 & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$ & \cellcolor{inkmuted!18}$\mathrm{E}$\\
+2 & 4 & 4096 & 4 & 2 & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$\\
+3 & 4 & 1024 & 16 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series2!35}$\mathrm{K}$ & \cellcolor{series2!35}$\mathrm{K}$\\
+4 & 4 & 256 & 64 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+5 & 4 & 64 & 256 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+6 & 4 & 16 & 1024 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+7 & 4 & 4 & 4096 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+8 & 4 & 1 & 16384 & 2 & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$ & \cellcolor{series3!35}$\mathrm{M}$\\
+\bottomrule
+\end{tabular}

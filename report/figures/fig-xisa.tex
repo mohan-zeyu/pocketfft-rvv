@@ -1,0 +1,32 @@
+% cross-ISA comparison: same header, same driver, counted under the matching QEMU
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.5cm},
+  width=0.52\linewidth, height=6.0cm, ymajorgrids, axis x line*=bottom, axis y line*=left]
+\nextgroupplot[title={(a) kernel, double c2c}, ybar, /pgf/bar width=3.6pt, ymode=log, ymin=5000, ymax=2e7, log origin=infty,
+  symbolic x coords={1024,4096,65536}, xtick={1024,4096,65536}, xticklabels={$n=1024$,$n=4096$,$n=65{,}536$},
+  x tick label style={font=\scriptsize,text=inkprimary}, enlarge x limits=0.28,
+  ylabel={instructions per transform},
+  legend to name=xisaleg, legend columns=4, legend style={font=\scriptsize},
+  every axis plot/.append style={line width=0.3pt,draw=white}]
+\addplot[fill=series7] table[x=n,y=x86gcc] {data/xisa_kernel.dat};
+\addplot[fill=series7!45] table[x=n,y=x86clang] {data/xisa_kernel.dat};
+\addplot[fill=series5] table[x=n,y=a64] {data/xisa_kernel.dat};
+\addplot[fill=inksecondary!80] table[x=n,y=rvs] {data/xisa_kernel.dat};
+\addplot[fill=series1] table[x=n,y=r128] {data/xisa_kernel.dat};
+\addplot[fill=series2] table[x=n,y=r256] {data/xisa_kernel.dat};
+\addplot[fill=series3] table[x=n,y=r512] {data/xisa_kernel.dat};
+\legend{x86-64 AVX2 (GCC 13),x86-64 AVX2 (clang 23),aarch64 NEON (GCC 13),riscv64 scalar,RVV 128,RVV 256,RVV 512}
+\nextgroupplot[title={(b) public API, no plan cache: x86-64 / RVV}, xmode=log, log basis x=2,
+  xmin=800, xmax=1.4e6, xtick={1024,4096,65536,1048576}, xticklabels={1024,4096,$2^{16}$,$2^{20}$},
+  ymin=0, ymax=13.5, xlabel={$n$}, ylabel={x86-64 instructions / riscv64 RVV instructions}, xmajorgrids,
+  legend style={at={(0.03,0.97)},anchor=north west,font=\scriptsize,legend columns=2}]
+\addplot[vlA] table[x=n,y expr=\thisrow{x86}/\thisrow{r128}] {data/xisa_api_c2c.dat};
+\addplot[vlA,dashed,mark options={solid}] table[x=n,y expr=\thisrow{x86}/\thisrow{r128}] {data/xisa_api_r2c.dat};
+\addplot[vlB] table[x=n,y expr=\thisrow{x86}/\thisrow{r256}] {data/xisa_api_c2c.dat};
+\addplot[vlB,dashed,mark options={solid}] table[x=n,y expr=\thisrow{x86}/\thisrow{r256}] {data/xisa_api_r2c.dat};
+\addplot[vlC] table[x=n,y expr=\thisrow{x86}/\thisrow{r512}] {data/xisa_api_c2c.dat};
+\addplot[vlC,dashed,mark options={solid}] table[x=n,y expr=\thisrow{x86}/\thisrow{r512}] {data/xisa_api_r2c.dat};
+\legend{\code{c2c} @128,\code{r2c} @128,\code{c2c} @256,\code{r2c} @256,\code{c2c} @512,\code{r2c} @512}
+\end{groupplot}
+\node[anchor=north] at ($(group c1r1.south)!0.5!(group c2r1.south)+(0,-1.0)$) {\pgfplotslegendfromname{xisaleg}};
+\end{tikzpicture}

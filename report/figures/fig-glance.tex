@@ -1,0 +1,23 @@
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.86\linewidth, height=6.1cm, bar width=9pt,
+  xmin=0, xmax=480000, enlarge y limits=0.09,
+  xlabel={dynamic instructions per transform (kernel, $n=4096$, double c2c)},
+  symbolic y coords={r512,r256,r128,rvs,a64,x86c,x86g},
+  ytick={r512,r256,r128,rvs,a64,x86c,x86g},
+  yticklabels={{riscv64 RVV, \VLEN{} 512},{riscv64 RVV, \VLEN{} 256},{riscv64 RVV, \VLEN{} 128},{riscv64 scalar (rv64gc)},{aarch64 NEON build (GCC 13)},{x86-64 AVX2 build (clang 23)},{x86-64 AVX2 build (GCC 13)}},
+  y tick label style={font=\footnotesize,text=inkprimary},
+  xmajorgrids, axis y line*=left, axis x line*=bottom,
+  scaled x ticks=false, xticklabel={\pgfmathprintnumber[fixed,precision=0,1000 sep={,}]{\tick}},
+  xtick={0,100000,200000,300000,400000},
+  nodes near coords={\pgfmathprintnumber[fixed,precision=0,1000 sep={,}]{\pgfplotspointmeta}},
+  nodes near coords style={font=\scriptsize,text=inkprimary,anchor=west,xshift=1pt},
+  point meta=explicit, every axis plot/.append style={bar shift=0pt},
+]
+\addplot[fill=inkmuted!55,draw=white] coordinates {(270489,x86g) [270489] (424124,x86c) [424124] (241206,a64) [241206]};
+\addplot[fill=inksecondary!80,draw=white] coordinates {(297934,rvs) [297934]};
+\addplot[fill=series1,draw=white] coordinates {(136819,r128) [136819]};
+\addplot[fill=series2,draw=white] coordinates {(69501,r256) [69501]};
+\addplot[fill=series3,draw=white] coordinates {(35842,r512) [35842]};
+\end{axis}
+\end{tikzpicture}

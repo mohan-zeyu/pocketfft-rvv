@@ -1,0 +1,18 @@
+% correctness comparisons per test matrix (docs/correctness-report.md section 3)
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.78\linewidth, height=5.6cm, bar width=8pt, xmin=0, xmax=10500,
+  symbolic y coords={H,G,F,E,D,C,B,A}, ytick={A,B,C,D,E,F,G,H},
+  yticklabels={{A: archived c2c dumps vs NumPy},{B: \code{fft\_check} vs FFTW (8 configs)},{C: \code{fftdump} vs NumPy, 37 lengths},{D: real passes vs exact reference},{E: HEAD r2c/c2r/c2c vs NumPy},{F: 23-length NumPy sweep},{G: committed \code{fft\_check} run (5 configs)},{H: framework call-site routes}},
+  y tick label style={font=\scriptsize,text=inkprimary},
+  xlabel={comparisons, all passing},
+  scaled x ticks=false, xticklabel={\pgfmathprintnumber[fixed,precision=0,1000 sep={,}]{\tick}},
+  xmajorgrids, axis x line*=bottom, axis y line*=left, enlarge y limits=0.08,
+  nodes near coords={\pgfmathprintnumber[fixed,precision=0,1000 sep={,}]{\pgfplotspointmeta}},
+  nodes near coords style={font=\scriptsize,text=inkprimary,anchor=west},
+  point meta=explicit, every axis plot/.append style={bar shift=0pt,draw=white,line width=0.4pt}]
+\addplot[fill=series3] coordinates {(348,A) [348] (8640,B) [8640] (2072,C) [2072] (5424,D) [5424] (1554,E) [1554] (828,F) [828] (5400,G) [5400]};
+\addplot[fill=inkmuted!40] coordinates {(0,H) [0]};
+\node[anchor=west,font=\scriptsize,text=inksecondary] at (axis cs:120,H) {qualitative cross-check of routes (\code{tests/framework\_callsites.cpp}): pass};
+\end{axis}
+\end{tikzpicture}

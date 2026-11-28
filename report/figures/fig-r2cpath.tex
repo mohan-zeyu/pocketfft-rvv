@@ -1,0 +1,37 @@
+% data path of a contiguous 1-D r2c call (general_r2c) and the RVV pieces in it
+\begin{tikzpicture}[font=\scriptsize]
+\def\w{0.5}
+\colorlet{re}{series1!40}\colorlet{im}{series2!40}
+% input
+\node[anchor=east] at (-0.2,0.22) {input $x$ (real)};
+\foreach \e in {0,...,9} \node[cell,fill=gridc!70,minimum width=\w cm-0.05cm,anchor=south west] at (\e*\w,0) {\e};
+\node[newbox,anchor=west] (cp) at (5.5,0.22) {\code{copy\_input} $\rightarrow$ \code{rvv::copy\_bytes} (e8m8)};
+% half-complex
+\begin{scope}[yshift=-1.25cm]
+\node[anchor=east] at (-0.2,0.22) {\code{tdata} after \code{rfftp::exec}};
+\node[cell,fill=inkmuted!40,minimum width=\w cm-0.05cm,anchor=south west] at (0,0) {$r_0$};
+\foreach \k in {1,...,4} {
+  \node[cell,fill=re,minimum width=\w cm-0.05cm,anchor=south west] at ({(2*\k-1)*\w},0) {$r_{\k}$};
+  \node[cell,fill=im,minimum width=\w cm-0.05cm,anchor=south west] at ({(2*\k)*\w},0) {$i_{\k}$};
+}
+\node[cell,fill=inkmuted!40,minimum width=\w cm-0.05cm,anchor=south west] at (9*\w,0) {$r_5$};
+\node[newbox,anchor=west] (pp) at (5.5,0.22) {radix-2/3/4/5 passes $\rightarrow$ \code{rvv::radfN} (\cref{sec:real})};
+\end{scope}
+% output
+\begin{scope}[yshift=-2.75cm]
+\node[anchor=east] at (-0.2,0.22) {output (interleaved complex)};
+\node[cell,fill=inkmuted!40,minimum width=\w cm-0.05cm,anchor=south west] at (0,0) {$r_0$};
+\node[cell,fill=white,minimum width=\w cm-0.05cm,anchor=south west,text=inkmuted] at (\w,0) {0};
+\foreach \k in {1,...,4} {
+  \node[cell,fill=re,minimum width=\w cm-0.05cm,anchor=south west] at ({(2*\k)*\w},0) {$r_{\k}$};
+  \node[cell,fill=im,minimum width=\w cm-0.05cm,anchor=south west] at ({(2*\k+1)*\w},0) {$i_{\k}$};
+}
+\node[cell,fill=inkmuted!40,minimum width=\w cm-0.05cm,anchor=south west] at (10*\w,0) {$r_5$};
+\node[cell,fill=white,minimum width=\w cm-0.05cm,anchor=south west,text=inkmuted] at (11*\w,0) {0};
+\node[newbox,anchor=north west,text width=6.3cm,align=left] (up) at (6.6,0.5) {\code{rvv::unpack\_halfcomplex}: the $\mathrm{npairs}=(n-1)/2$ pairs
+$(t_{2k-1},t_{2k})$ are \emph{already} interleaved complex numbers -- one unit-stride segment load/store moves them, negating the imaginary
+parts for the conjugate (backward) direction; $r_0$ and the Nyquist term are set by scalar code};
+\end{scope}
+\foreach \k in {1,...,4} \draw[->,inksecondary,line width=0.4pt] ({(2*\k-0.5)*\w+0.25},-1.27) -- ({(2*\k)*\w+0.25},-2.2);
+\draw[->,inksecondary] (2.5,-0.05) -- (2.5,-0.7);
+\end{tikzpicture}

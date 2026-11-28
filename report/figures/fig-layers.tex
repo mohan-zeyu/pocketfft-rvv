@@ -1,0 +1,21 @@
+% layering of the two RVV headers
+\begin{tikzpicture}[font=\scriptsize]
+\tikzset{L/.style={draw=#1,fill=#1!10,rounded corners=2pt,minimum height=0.78cm,align=center,inner sep=3pt,line width=0.6pt}}
+\def\W{15.6}
+% bottom: intrinsics
+\node[L=inkmuted,minimum width=\W cm,text width=15.2cm,anchor=south west] (l0) at (0,0) {\code{<riscv\_vector.h>} RVV intrinsics (frozen API v0.12 / v1.0) \quad\textperiodcentered\quad \code{vsetvl}, \code{vle/vlse/vse/vsse}, \code{vlseg2e/vlsseg2e/vsseg2e/vssseg2e}, \code{vfadd/vfmul/vfmacc/vfnmsac}, \dots};
+\node[L=series7,minimum width=\W cm,text width=15.2cm,anchor=south west] (l1) at (0,0.9) {\code{traits<T,LMUL>}: macro-generated wrappers for (\code{double}, \code{float}) $\times$ (m1, m2, m4); \quad \code{enabled()} run-time check; \quad \code{real\_t<T>} dispatch guard};
+\node[L=series1,minimum width=7.7cm,text width=7.4cm,anchor=south west,font=\tiny] (l2a) at (0,1.8) {\code{ops<T,LMUL>}: complex vector = (re, im) tuple\\ \code{load/store} (unit, strided), \code{add, sub, mul, twmul, rot90, mul\_if, fmaf, fnmsf}};
+\node[L=series3,minimum width=7.8cm,text width=7.5cm,anchor=south west,font=\tiny] (l2b) at (7.8,1.8) {\code{rops<T0,LMUL> : ops}\\ \code{addc} ($a+\bar b$), \code{subc} ($a-\bar b$), \code{csub} ($\overline{a-b}$), \code{fma2, lin2, lin2m}};
+\node[L=series1,minimum width=7.7cm,text width=7.4cm,anchor=south west,font=\tiny] (l3a) at (0,2.7) {\code{ctx<T0,LM,TWM,SI,SO>}: compile-time access policy\\ strided/unit input (\code{SI}), output (\code{SO}); twiddles none / vectors / broadcast (\code{TWM})};
+\node[L=series3,minimum width=7.8cm,text width=7.5cm,anchor=south west,font=\tiny] (l3b) at (7.8,2.7) {\code{racc<T0,LM,AK>}: lanes across pair index $m$ (\code{AK}=false)\\ or across $k$ (\code{AK}=true); stride $-2$ for mirror pairs};
+\node[L=series1,minimum width=7.7cm,text width=7.4cm,anchor=south west,font=\tiny] (l4a) at (0,3.6) {butterflies \code{bf2 bf3 bf4 bf5 bf8} (\code{always\_inline})\\ one butterfly on \code{vl} lanes from base pointers and $j$-strides};
+\node[L=series3,minimum width=7.8cm,text width=7.5cm,anchor=south west,font=\tiny] (l4b) at (7.8,3.6) {\code{rf2..rf5}, \code{rb2..rb5}: main-loop bodies\\ and \code{edge} loops (element 0, Nyquist) at LMUL 4};
+\node[L=series1,minimum width=7.7cm,text width=7.4cm,anchor=south west,font=\tiny] (l5a) at (0,4.5) {\code{drive<fwd,T0,LMUL,BF>}: loop shapes \code{ido}=1 / $i=0$ / mode A / mode B};
+\node[L=series3,minimum width=7.8cm,text width=7.5cm,anchor=south west,font=\tiny] (l5b) at (7.8,4.5) {\code{rdrive}, \code{rpass}: mode selection and loop driver};
+\node[L=series2,minimum width=7.7cm,text width=7.4cm,anchor=south west,font=\tiny] (l6a) at (0,5.4) {entry points \code{pass2..pass8} (LMUL 4/2/2/1/1), \code{fill\_twiddles},\\ \code{copy\_bytes}, \code{scale\_copy}, \code{pack/unpack\_halfcomplex}};
+\node[L=series2,minimum width=7.8cm,text width=7.5cm,anchor=south west,font=\tiny] (l6b) at (7.8,5.4) {entry points \code{radf2..5}, \code{radb2..5} (LMUL 4/2/2/1),\\ \code{real\_scale\_copy}};
+\draw[decorate,decoration={brace,amplitude=4pt},inksecondary] (0,6.35) -- (7.7,6.35) node[midway,above=4pt,text=inkprimary,font=\footnotesize\bfseries]{\code{pocketfft\_rvv.h} (562 lines)};
+\draw[decorate,decoration={brace,amplitude=4pt},inksecondary] (7.8,6.35) -- (15.6,6.35) node[midway,above=4pt,text=inkprimary,font=\footnotesize\bfseries]{\code{pocketfft\_rvv\_real.h} (658 lines)};
+\node[anchor=west,font=\tiny,text=inksecondary,rotate=90] at (-0.25,0.6) {shared};
+\end{tikzpicture}

@@ -1,0 +1,59 @@
+% ============================================================================================
+\Needspace{16\baselineskip}
+\section{Risks, limitations and mitigations}
+\label{sec:risks}
+% ============================================================================================
+
+{\footnotesize
+\begin{longtable}{@{}P{3.7cm} P{5.2cm} P{6.6cm}@{}}
+\caption[Risks and limitations]{Risks and limitations (\file{docs/design.md} \S7).}\label{tab:risks}\\
+\toprule
+risk / limitation & impact & mitigation / status\\
+\midrule
+\endfirsthead
+\toprule
+risk / limitation & impact & mitigation / status\\
+\midrule
+\endhead
+\textbf{QEMU is not timing}: count ratios can over- or understate cycle ratios (segment/strided loads cost several cycles on the X60, LMUL\,>\,1 is cracked, large $n$ is memory-bound) &
+the $\ge$10\,\% bar must be shown on silicon &
+board protocol ready (\cref{sec:hardware}); margins of 2--10\tms{}; 77\,\% vector instruction mix with strided accesses limited to \code{ido}\,=\,1 / $i=0$ / mode B; \code{perf stat} validates the counts\\[2pt]
+\textbf{GCC code generation} around RVV tuple types (moves, \code{vsetvl}, spills) &
+complex kernels $\approx$1.4\tms{} clang's count (2.8\tms{} on radix-5 lengths) &
+correct in all cases; \code{POCKETFFT\_RVV\_NOSCHED}; clang recommended for complex-heavy use; GCC bug report with reproducer planned\\[2pt]
+\textbf{Batched / multi-D path untouched} (256-bit generic vectors, \code{VLEN<double>=4}) &
+2-D/batched transforms gain only what the compiler makes of generic vectors (PR\,\#31: 1.06--1.9\tms{}); under-uses \VLEN{} 512 &
+by design this round; the intrinsics kernels can be instantiated for the batched buffers later; residual lines already use them\\[2pt]
+\textbf{Radix 7, 11, generic passes and Bluestein chirps scalar} &
+large-prime lengths gain only through embedded power-of-two FFTs and the radix-2/3/4/5/8 passes they contain &
+correct via the scalar code; radix-7/11 butterflies are mechanical additions\\[2pt]
+\textbf{\code{radfg}/\code{radbg} scalar; DCT/DST not separately vectorised} &
+real lengths with other factors partly scalar; DCT/DST inherit only the radix-2/3/4/5 gains &
+correct; same open item\\[2pt]
+\textbf{Tiny transforms} ($n\le64$) &
+fixed per-pass cost not amortised &
+measure on hardware; add a length threshold to the dispatch (one comparison)\\[2pt]
+\textbf{Numerical differences vs scalar} (FMA contraction, summation order) &
+results not bit-identical to the scalar build &
+documented; 8e-17 / 5e-8 typical, below the reference libraries' own disagreement\\[2pt]
+\textbf{Register pressure / per-core tuning} &
+radix 8 only at LMUL 1; LMUL tuned for instruction count, not for a core &
+\code{POCKETFFT\_RVV\_LMUL*} macros; re-tune on K1/SG2044 with cycles\\[2pt]
+\textbf{\code{rv64gc} distribution builds} (Debian, Fedora) &
+header compiles scalar there &
+build mode (b): \code{target("arch=+v")} + \code{enabled()} (GCC 14+, clang 19+), planned; Ubuntu RVA23 needs nothing\\[2pt]
+\textbf{RVV 0.7.1 parts} (SG2042, TH1520) &
+RVV 1.0 binaries trap &
+excluded by design; \code{enabled()} relies on the HWCAP V bit, not set for 0.7.1\\[2pt]
+\textbf{Misaligned vector accesses} &
+slow or unsupported on some cores &
+all accesses element-aligned; record the hwprobe value\\[2pt]
+\textbf{Upstream acceptance} (maintainer prefers portable code) &
+the PR could stall &
+opt-in gate, zero effect on other ISAs, header-only, \code{POCKETFFT\_NAMESPACE}/\code{NO\_EXCEPTIONS} compatible, QEMU CI precedent (PFFFT \#110), hardware numbers attached\\[2pt]
+\textbf{Concurrent development artefacts} &
+binaries and per-step result files from different commits &
+provenance table (\cref{app:provenance}); final matrix and independent rebuild at fixed commits\\
+\bottomrule
+\end{longtable}}
+\FloatBarrier

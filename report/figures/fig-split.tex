@@ -1,0 +1,16 @@
+% split-store experiment: % change of instructions (results/c2c_insns_v2.txt, API with cache 16)
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=0.62\linewidth, height=4.6cm, bar width=7pt, ymin=0, ymax=7,
+  symbolic x coords={clang-c2c-4096,clang-c2c-65536,gcc-c2c-4096,gcc-c2c-65536}, xtick=data,
+  xticklabels={{clang, 4096},{clang, 65,536},{GCC, 4096},{GCC, 65,536}}, x tick label style={font=\scriptsize,text=inkprimary},
+  ylabel={instructions vs segment stores (\%)}, yticklabel={$+\pgfmathprintnumber{\tick}$},
+  ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.2,
+  legend style={at={(0.02,0.98)},anchor=north west,legend columns=3},
+  every axis plot/.append style={line width=0.4pt,draw=white}]
+\addplot[fill=series1] table[x=label,y=d128] {data/split_store.dat};
+\addplot[fill=series2] table[x=label,y=d256] {data/split_store.dat};
+\addplot[fill=series3] table[x=label,y=d512] {data/split_store.dat};
+\legend{\VLEN{} 128,256,512}
+\end{axis}
+\end{tikzpicture}

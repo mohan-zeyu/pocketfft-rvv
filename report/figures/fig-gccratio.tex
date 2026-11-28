@@ -1,0 +1,20 @@
+% GCC / clang instruction ratio of the RVV builds at VLEN 256 (results/final_insns.csv)
+\begin{tikzpicture}
+\begin{axis}[width=0.8\linewidth, height=5.6cm, xmode=log, log basis x=2,
+  xmin=800, xmax=1.4e6, xtick={1024,4096,65536,1048576}, xticklabels={1024,4096,65{,}536,$2^{20}$},
+  ymin=0.55, ymax=1.5, xlabel={$n$}, ylabel={GCC / clang (instructions, RVV @ 256)},
+  ymajorgrids, xmajorgrids, axis x line*=bottom, axis y line*=left,
+  legend style={at={(1.02,0.5)},anchor=west,font=\scriptsize},
+  extra y ticks={1}, extra y tick style={grid style={draw=inksecondary,line width=0.8pt}}]
+\addplot[color=series1,mark=*,mark size=1.8pt] table[x=n,y=ratio] {data/gcc_over_clang_x2c-16-double.dat};
+\addplot[color=series7,mark=square*,mark size=1.6pt] table[x=n,y=ratio] {data/gcc_over_clang_c2c-16-double.dat};
+\addplot[color=series2,mark=triangle*,mark size=2pt] table[x=n,y=ratio] {data/gcc_over_clang_c2c-0-double.dat};
+\addplot[color=series3,mark=diamond*,mark size=2pt] table[x=n,y=ratio] {data/gcc_over_clang_r2c-0-double.dat};
+\addplot[color=series5,mark=pentagon*,mark size=2pt] table[x=n,y=ratio] {data/gcc_over_clang_c2r-0-double.dat};
+\addplot[color=series2,dashed,mark=triangle,mark size=2pt] table[x=n,y=ratio] {data/gcc_over_clang_c2c-0-float.dat};
+\addplot[color=series3,dashed,mark=diamond,mark size=2pt] table[x=n,y=ratio] {data/gcc_over_clang_r2c-0-float.dat};
+\legend{kernel (double),\code{c2c} plan reused (double),\code{c2c} no cache (double),\code{r2c} no cache (double),\code{c2r} no cache (double),\code{c2c} no cache (float),\code{r2c} no cache (float)}
+\node[anchor=south west,font=\scriptsize,text=inksecondary] at (axis cs:850,1.0) {GCC worse $\uparrow$};
+\node[anchor=north west,font=\scriptsize,text=inksecondary] at (axis cs:850,1.0) {GCC better $\downarrow$};
+\end{axis}
+\end{tikzpicture}

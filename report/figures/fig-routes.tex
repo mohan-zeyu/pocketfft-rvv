@@ -1,0 +1,24 @@
+% how a NumPy / PyTorch call reaches the kernels (docs/integration.md sections 2-4)
+\begin{tikzpicture}[font=\scriptsize, node distance=4mm and 5mm]
+% NumPy
+\node[userbox,text width=3.3cm] (np) {\code{np.fft.fft(a, n, axis)}\\ gufunc loop \code{fft\_loop<T>}};
+\node[decision,below=5mm of np,text width=2.6cm] (d1) {\code{VLEN<T>::val}\,>\,1 and $n_\mathrm{outer}\ge$\,\code{VLEN} and no padding?};
+\node[box,right=7mm of d1,text width=3.4cm] (pc) {\code{pocketfft::c2c(\{n\_outer, n\}, axes=\{1\})}};
+\node[newbox,below=6mm of d1,text width=3.3cm] (row) {per row: \code{get\_plan<pocketfft\_c<T>>} + \code{plan->exec}\\ \textbf{$\Rightarrow$ RVV kernels for 100\,\% of the call}};
+\draw[arr] (np) -- (d1);
+\draw[arr] (d1) -- node[above,lbl]{yes} (pc);
+\draw[rvvarr] (d1) -- node[left,lbl]{no (always today: the pinned header has no RISC-V \code{VLEN})} (row);
+% general_nd split
+\node[box,below=6mm of pc,text width=3.4cm] (gnd) {\code{general\_nd}: lines along the axis};
+\draw[arr] (pc) -- (gnd);
+\node[box,below left=6mm and -1.6cm of gnd,text width=2.4cm] (vec) {$\lfloor B/\mathtt{VLEN}\rfloor\cdot\mathtt{VLEN}$ lines: generic-vector path (unchanged)};
+\node[newbox,below right=6mm and -1.6cm of gnd,text width=2.4cm] (res) {remaining lines (and 1-D inputs): \textbf{RVV kernels}};
+\draw[arr] (gnd) -- (vec); \draw[rvvarr] (gnd) -- (res);
+% PyTorch
+\node[userbox,right=2.1cm of pc,text width=3.3cm,yshift=1.15cm] (pt) {\code{torch.fft.fft / rfft / fftn}\\ \code{\_fft\_c2c\_mkl} etc.\ (\code{AT\_POCKETFFT\_ENABLED})};
+\node[box,below=5mm of pt,text width=3.3cm] (ptc) {\code{pocketfft::c2c/r2c/c2r} on the whole tensor, byte strides, \code{axes = dim}, \code{nthreads}\,=\,1};
+\draw[arr] (pt) -- (ptc);
+\draw[arr] (ptc.south) |- ([yshift=2mm]gnd.east);
+\node[lbl,anchor=north west,text width=3.3cm,align=left] at ([yshift=-2mm]ptc.south west) {1-D tensor = one line $\Rightarrow$ RVV; \code{[B,N]} batches: residual lines $\Rightarrow$ RVV;
+\code{fft2/fftn}: \code{general\_nd} per axis};
+\end{tikzpicture}

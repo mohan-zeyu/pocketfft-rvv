@@ -1,0 +1,27 @@
+% instruction classes per n=4096 kernel transform at VLEN 256 (librvvclass; docs/performance-report.md section 4)
+\begin{tikzpicture}
+\begin{axis}[
+  xbar stacked, width=0.9\linewidth, height=5.0cm, bar width=13pt,
+  xmin=0, xmax=330000, enlarge y limits=0.28, xtick={0,100000,200000,300000},
+  symbolic y coords={gcc,clang,scalar}, ytick=data,
+  yticklabels={{RVV, GCC 15.3 (before fix)},{RVV, clang 23},{scalar, clang (rv64gc)}},
+  y tick label style={font=\footnotesize,text=inkprimary},
+  xlabel={dynamic instructions per transform},
+  scaled x ticks=false, xticklabel={\pgfmathprintnumber[fixed,precision=0,1000 sep={,}]{\tick}},
+  xmajorgrids, axis x line*=bottom, axis y line*=left,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=4,font=\scriptsize},
+  every axis plot/.append style={line width=0.4pt,draw=white}]
+\addplot[fill=series1] coordinates {(42081,gcc) (42081,clang) (0,scalar)};            % vector FP
+\addplot[fill=series3] coordinates {(15048,gcc) (11184,clang) (0,scalar)};            % vector load+store
+\addplot[fill=series4] coordinates {(8804,gcc) (534,clang) (0,scalar)};               % vsetvl
+\addplot[fill=series2] coordinates {(31128,gcc) (0,clang) (0,scalar)};                % whole-register moves
+\addplot[fill=inksecondary] coordinates {(24,gcc) (4,clang) (228728,scalar)};         % scalar FP
+\addplot[fill=inkmuted!55] coordinates {(36608,gcc) (14958,clang) (66977,scalar)};    % scalar ALU + compressed
+\addplot[fill=series7] coordinates {(5069,gcc) (688,clang) (2194,scalar)};            % branches
+\addplot[fill=series8] coordinates {(1778,gcc) (41,clang) (35,scalar)};              % CSR + other
+\legend{vector FP,vector load/store,\code{vsetvl},vector reg.\ moves (\code{vmv<nr>r}),scalar FP,scalar ALU + compressed,branches,CSR / other}
+\node[anchor=west,font=\scriptsize,text=inkprimary] at (axis cs:140540,gcc) {140,540};
+\node[anchor=west,font=\scriptsize,text=inkprimary] at (axis cs:69490,clang) {69,490};
+\node[anchor=west,font=\scriptsize,text=inkprimary] at (axis cs:297934,scalar) {297,934};
+\end{axis}
+\end{tikzpicture}

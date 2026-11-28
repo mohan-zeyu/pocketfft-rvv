@@ -1,0 +1,310 @@
+% ============================================================================================
+\section{Performance evaluation}
+\label{sec:perf}
+% ============================================================================================
+
+\subsection{Method}
+
+\paragraph{Instrument.} Dynamic instruction counts per 1-D transform under QEMU 11.1.3 user mode with the TCG plugin
+\code{libinsn}, which prints the number of guest instructions retired by the process. \file{scripts/insncount.sh}
+runs the driver twice, with 1 and with 11 repetitions of the transform, and reports
+$(\mathrm{insns}(11)-\mathrm{insns}(1))/10$ (\cref{fig:method}): process start-up, input generation and the first
+transform cancel, and the figure is the cost of one additional transform \emph{as the caller would issue it}.
+Instruction counts under QEMU are deterministic: repeated measurements agree to a few instructions (the $n=4096$ kernel:
+69,501 in \file{results/kernel\_insns.txt}, 69,490 / 69,492 / 69,525 in three independent re-runs and rebuilds; the
+variation comes from libc's \code{memcpy} ifunc and plan-cache bookkeeping), so no averaging over launches is needed.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-method}}
+\caption[The differencing method]{The differencing method of \file{scripts/insncount.sh}.}
+\label{fig:method}
+\end{figure}
+
+\paragraph{Measures.} Three measures isolate what NumPy and PyTorch actually execute (\cref{tab:measures}); the driver
+is \file{tests/fftdump.cpp} (deterministic LCG input, \code{fct}\,=\,1, \code{c2c} and \code{r2c} forward, \code{c2r}
+backward).
+
+\begin{table}[htbp]
+\centering\small
+\caption[The three performance measures]{The three measures (\file{docs/performance-report.md} \S1.1).}
+\label{tab:measures}
+\begin{tabularx}{\linewidth}{@{}P{2.6cm} P{2.0cm} Y P{4.0cm}@{}}
+\toprule
+measure & binary & one repetition executes & corresponds to\\
+\midrule
+\textbf{kernel} (\code{x2c}) & \code{c16\_*} & \code{plan->exec(buf, 1, fwd)} in place on a cached \code{pocketfft\_c<T>} plan & NumPy's per-row path after \code{get\_plan}; isolates the passes\\
+\textbf{API, no cache} & \code{c0\_*} & \code{pocketfft::c2c/r2c/c2r} out of place: plan construction (twiddles), \code{copy\_input}, passes, \code{copy\_output} (+ repacking for r2c/c2r) & NumPy and PyTorch today (neither defines \code{POCKETFFT\_CACHE\_SIZE})\\
+\textbf{API, plan reused} & \code{c16\_*} & the same call with the plan found in pocketfft's cache & SciPy-style callers, or NumPy/PyTorch after the cache follow-up\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Builds.} The baseline is the same header built for \code{rv64gc} with \code{-DPOCKETFFT\_NO\_RVV} -- no V in the
+ISA string, the lowest-count scalar build available (clang with \code{-march=rv64gcv} and its auto-vectoriser executes
+13\,\% \emph{more} instructions: 335,771 vs 297,934 for the $n=4096$ kernel). The RVV build is
+\code{-O3 -std=c++17 -march=rv64gcv\_zba\_zbb\_zbs -static}; one binary runs at every \VLEN{}. Compilers: clang 23.1.6
+(recommended) and GCC 15.3 (bootlin 2026.08-1). The x86-64 (GCC 13, \code{-march=x86-64-v3}) and aarch64 (GCC 13,
+\code{armv8.2-a}) builds of the same driver select AVX/NEON \code{VLEN} for batched lines only; their 1-D path is scalar.
+
+\subsection{Kernel results}
+
+\Cref{fig:kernel} shows the kernel -- the passes on a cached plan, NumPy's per-row path. With clang the RVV build
+executes 2.2\tms{} / 4.3\tms{} / 8.3\tms{} fewer instructions than the scalar build at \VLEN{} 128 / 256 / 512 for
+$n=4096$ (297,934 $\rightarrow$ 136,819 / 69,501 / 35,842), 2.4\tms{} / 4.8\tms{} / 9.6\tms{} for $n=65{,}536$
+(6,896,666 $\rightarrow$ 2,832,190 / 1,424,978 / 721,372) and 2.1\tms{} / 3.8\tms{} / 6.5\tms{} for $n=2^{20}$
+(143.6\,M $\rightarrow$ 66.9\,M / 37.5\,M / 22.0\,M). The conclusion does not depend on the baseline: against GCC's
+leaner scalar build (283,411 for $n=4096$) the clang RVV build is still 4.1\tms{} at \VLEN{} 256.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-kernel}
+\caption[Kernel: instructions and speed-up vs $n$]{Kernel measure, double c2c forward: (a) instructions per transform, clang 23; (b) reduction against the same
+compiler's scalar build for clang (solid; \file{results/kernel\_insns.txt}) and GCC 15.3 after the no-schedule fix
+(dashed; \file{results/final\_insns.csv}). Lines connect the powers of two; hollow circles mark the mixed-radix length
+$n=1000=2^3\cdot5^3$.}
+\label{fig:kernel}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption[Kernel instruction counts (clang 23)]{Kernel, double c2c forward, clang 23: instructions per transform and reduction (\file{results/kernel\_insns.txt}).}
+\label{tab:kernel}
+\begin{tabular}{@{}r r r r r r r r@{}}
+\toprule
+$n$ & scalar (rv64gc) & RVV @128 & @256 & @512 & \multicolumn{3}{c}{scalar / RVV}\\
+\cmidrule(l){6-8}
+ & & & & & @128 & @256 & @512\\
+\midrule
+256 & 15,731 & 8,417 & 5,691 & 4,223 & 1.87\tms & 2.76\tms & 3.73\tms\\
+1,000 & 73,112 & 34,114 & 17,838 & 11,549 & 2.14\tms & 4.10\tms & 6.33\tms\\
+1,024 & 68,293 & 27,554 & 14,454 & 7,904 & 2.48\tms & 4.72\tms & 8.64\tms\\
+4,096 & 297,934 & 136,819 & 69,501 & 35,842 & 2.18\tms & 4.29\tms & 8.31\tms\\
+65,536 & 6,896,666 & 2,832,190 & 1,424,978 & 721,372 & 2.44\tms & 4.84\tms & 9.56\tms\\
+1,048,576 & 143,581,675 & 66,867,038 & 37,497,576 & 22,046,975 & 2.15\tms & 3.83\tms & 6.51\tms\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The final measurement matrix}
+
+The final matrix (\file{results/final\_insns.csv}, 93 RVV rows per compiler, code state \code{d1a003c}) covers kernel,
+\code{c2c}, \code{r2c} and \code{c2r}, with and without plan cache, float and double, $n\in\{1024, 4096, 65536,
+2^{20}\}$, both compilers and three \VLEN{}s. \Cref{fig:heatmap} condenses it into geometric means; \cref{fig:api} shows
+the size dependence. Every cell is a reduction by at least 1.6\tms{}; the public \code{c2c} without plan cache -- the call
+NumPy and PyTorch make -- reaches 2.4\tms{} / 4.2\tms{} / 6.8\tms{} (clang, double) and 3.8\tms{} / 6.4\tms{} / 9.9\tms{}
+(float), and the real transforms reach up to 20\tms{} on average with the plan reused.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{data/summary_heatmap}}
+\caption[Geometric-mean reduction over the final matrix]{Geometric mean of the instruction-count reduction (scalar / RVV) over $n\in\{1024,4096,65536,2^{20}\}$ (the
+sizes available per cell), for every measure, type, compiler and \VLEN{} of the final matrix. Recomputed by
+\file{report/tools/prepare\_data.py}; it reproduces the generated summary table of the performance report.}
+\label{fig:heatmap}
+\figsrc{\file{results/final\_insns.csv}.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-api}
+\caption[Public API speed-up vs $n$]{Public API: instruction-count reduction against the same compiler's scalar build as a function of $n$, for
+\code{c2c}, \code{r2c} and \code{c2r}, without plan cache (the NumPy/PyTorch default) unless marked. Solid: clang 23; dashed:
+GCC 15.3.}
+\label{fig:api}
+\figsrc{\file{results/final\_insns.csv}.}
+\end{figure}
+
+\subsection{Where the instructions of a NumPy-style call go}
+\label{sec:perf-overhead}
+
+Without plan cache, a call also builds the plan and copies the data. \Cref{fig:overhead} splits the public \code{c2c}
+call into the kernel (measured on the cached plan), plan lookup plus copies (API with cache minus kernel) and plan
+construction (API without cache minus API with cache). In the scalar build plan construction is 15--33\,\% of the call;
+in the RVV build -- after vectorising twiddles and copies -- it is 9--49\,\%: the passes shrank more than the
+plan-construction code, so for small $n$ plan construction becomes the largest part of an RVV call. This is the
+quantitative case for the \code{POCKETFFT\_CACHE\_SIZE} recommendation to NumPy and PyTorch (\cref{sec:adoption}): with
+the plan reused, the $n=4096$ call costs 74,013 instead of 111,348 instructions with RVV, and 329,034 instead of 453,387 in
+the scalar build.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-overhead}
+\caption[Decomposition of a NumPy-style call]{Decomposition of one \code{pocketfft::c2c} call without plan cache (double, clang 23, RVV at \VLEN{} 256), as
+shares of the call's instructions. Totals: scalar 116,625 / 457,479 / 9,143,039 / 178,502,010; RVV 33,976 / 111,346 /
+1,772,174 / 42,010,933.}
+\label{fig:overhead}
+\figsrc{\file{results/final\_insns.csv} (kernel, cache 16 and cache 0 rows).}
+\end{figure}
+
+\subsection{\VLEN{} scaling and where the gain stops}
+\label{sec:perf-vlen}
+
+The same binary halves its instruction count each time \VLEN{} doubles, with no \VLEN{}-specific code, no
+\code{-mrvv-vector-bits} and no recompilation (\cref{fig:vlen}a; $n=65{,}536$: 2.83\,M $\rightarrow$ 1.42\,M
+$\rightarrow$ 0.72\,M). Scaling is close to ideal for mid-size powers of two and weaker at the ends:
+
+\begin{itemize}
+\item \textbf{Small $n$ gains less.} $n=256$ reaches 2.8\tms{} at \VLEN{} 256 and 3.7\tms{} at 512: the last passes have
+  \code{ido} and $l_1$ smaller than the vector, and per-pass fixed costs (address set-up, the $i=0$ column) are not
+  amortised. Below $n\approx64$ the scalar path is competitive; a length threshold in the dispatch is an open item.
+\item \textbf{$n=2^{20}$ gains less than $n=2^{16}$} (3.8\tms{} vs 4.8\tms{} at \VLEN{} 256). Per element and pass the
+  RVV path spends 3.6 instructions at $2^{16}$ and 5.1 at $2^{20}$, while the scalar path spends 17.5 and 19.6
+  (\cref{fig:vlen}b). The cause has not been isolated; candidates named in the design document are the extra radix-8 pass
+  of $2^{20} = 8^6\cdot4$ running at LMUL 1 and the mode-A twiddle vectors being re-loaded for every $k$. The pass map
+  (\cref{fig:passmap-complex}) adds one observation: at \VLEN{} 512 the sixth pass of $2^{20}$ ($\mathtt{ido}=4$) falls
+  back to mode B in double precision. On hardware this size is memory-bound anyway.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-vlen}
+\caption[VLEN scaling and instructions per element and pass]{(a) Kernel instruction count relative to \VLEN{} 128 for four lengths, against the ideal halving per doubling;
+(b) instructions per element and pass ($n\times$ number of passes in the plan) for the scalar and RVV builds, clang 23 (hollow circles: $n=1000$).}
+\label{fig:vlen}
+\figsrc{\file{results/kernel\_insns.txt}; pass counts from the factorisation.}
+\end{figure}
+
+\paragraph{float versus double.} With half the element size a vector holds twice the lanes, so float should gain about
+twice as much at the same \VLEN{} when the scalar baseline costs the same per element -- which it does for pocketfft.
+Across all 126 matched configurations of the final matrix the float reduction is 1.09--2.10\tms{} the double reduction
+(median 1.66\tms{}; \cref{fig:fvd}); the ratio approaches 2 for large $n$ and for the kernel ($n=65{,}536$ at \VLEN{} 256:
+4.8\tms{} double, 9.6\tms{} float) and is smaller where fixed costs dominate.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-fvd}
+\caption[Float vs double reduction]{Float versus double reduction for every configuration (measure, cache, compiler, $n$, \VLEN{}) present in both
+precisions in the final matrix.}
+\label{fig:fvd}
+\figsrc{\file{results/final\_insns.csv}.}
+\end{figure}
+
+\subsection{GCC 15 versus clang 23}
+\label{sec:perf-compilers}
+
+Both compilers produce correct code; their code differs. After the no-schedule fix the two RVV builds execute the same
+vector floating-point work, and the remaining GCC excess on the complex kernel is \code{vsetvl} and register moves
+(\cref{fig:classes}). \Cref{fig:gccratio} shows the ratio at the public-API level: GCC is 1.34--1.39\tms{} clang on
+power-of-two complex kernels (1.14\tms{} at $2^{20}$) and 1.1--1.4\tms{} on \code{c2c} with the plan reused, but because
+GCC's scalar code (plan construction, copies) is 5--15\,\% leaner, its RVV binaries execute \emph{fewer} instructions
+than clang's for \code{r2c}/\code{c2r} and small $n$ (0.67--0.9\tms{}). On $n=1000 = 2^3\cdot5^3$, however, GCC's kernel is
+2.8\tms{} clang's and at \VLEN{} 128 it exceeds the scalar build (96,327 vs 73,106): the radix-5 butterfly (five inputs,
+LMUL 1) is where GCC's register allocation still spills, and the next target for a GCC-specific fix or bug report.
+Recommendation: clang $\ge$ 19 when complex transforms dominate; GCC 14/15 is supported, correct, and on par or better
+for real transforms and small sizes.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-gccratio}
+\caption[GCC / clang instruction ratio]{Instructions of the GCC 15.3 RVV build relative to the clang 23 RVV build at \VLEN{} 256. Above 1 GCC executes
+more instructions; the complex kernel and cached \code{c2c} are where clang leads, real transforms and small sizes are
+where GCC's leaner scalar code wins.}
+\label{fig:gccratio}
+\figsrc{\file{results/final\_insns.csv}.}
+\end{figure}
+
+\subsection{Real transforms}
+\label{sec:perf-real}
+
+With the real passes, the vectorised half-complex pack/unpack and the contiguous copy path, \code{r2c} double
+$n=65{,}536$ without plan cache drops from 5.51\,M to 1.30\,M / 0.70\,M / 0.39\,M instructions at \VLEN{} 128 / 256 / 512
+(4.2\tms{} / 7.9\tms{} / 14.2\tms{}); $n=4096$ reaches 3.4\tms{} / 5.2\tms{} / 7.1\tms{}. The real passes alone, before the
+framework fixes, had given 2.4--3.3\tms{} for the same call: half of the end-to-end gain comes from the code around the
+passes (\cref{fig:realgain}). Remaining scalar parts of the real path are the generic \code{radfg}/\code{radbg} passes,
+Bluestein's \code{exec\_r}, and the DCT/DST front-ends (which call \code{rfftp::exec} and inherit the radix 2/3/4/5 gains).
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-realgain}
+\caption[Real transforms: passes alone vs final]{Real transforms at $n=65{,}536$ (double, clang, no plan cache): the real passes alone (measured on the real-FFT
+branch before the framework fixes) versus the final code with half-complex pack/unpack and the copy fast path.}
+\label{fig:realgain}
+\figsrc{\file{docs/performance-report.md} \S7 (\file{work-real/build/bench\_final\_65536.txt}) and \S2.4/2.6
+(\file{results/final\_insns.csv}).}
+\end{figure}
+
+\subsection{Cross-ISA comparison}
+
+The identical \file{tests/fftdump.cpp} and header, compiled natively for x86-64 (GCC 13 \code{-O3 -march=x86-64-v3}) and
+aarch64 (GCC 13 \code{armv8.2-a}) and counted under \code{qemu-x86\_64 -cpu max} / \code{qemu-aarch64} with the same plugin
+and differencing, execute the same scalar 1-D code path -- pocketfft only vectorises batched lines -- so this compares
+``pocketfft as shipped'' per ISA (\cref{fig:xisa}). The scalar RISC-V build needs 10--50\,\% more instructions than
+x86-64 or aarch64 for the same code (RISC instruction density, and plan construction and copies are proportionally more
+expensive without V). The RVV build then needs 3.7--4.0\tms{} fewer instructions than the x86-64 AVX2 build in the kernel
+at \VLEN{} 256 and 2.7--3.5\tms{} fewer at the API level ($n=4096$ / $65{,}536$); \code{r2c} reaches 3.4--6.4\tms{}
+because the real passes and the repacking are vectorised while x86 and ARM run them scalar.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-xisa}
+\caption[Cross-ISA comparison]{Cross-ISA: (a) kernel instructions per double c2c transform for the same header on each ISA (log scale);
+(b) ratio of x86-64 AVX2-build instructions to riscv64 RVV instructions for the public API without plan cache.}
+\label{fig:xisa}
+\figsrc{\file{results/xisa\_insns.txt}, \file{results/xisa\_api\_insns.txt}, \file{results/kernel\_insns.txt},
+\file{results/final\_insns.csv}.}
+\end{figure}
+
+\paragraph{Native x86 context.} On the x86-64 build host (Intel Xeon 2.1\,GHz, 4 shared cores in a container, no PMU,
+\code{taskset -c 1}, minimum of 7 trials, plan cache 16) pocketfft's scalar 1-D path takes 35.6\,$\mu$s for $n=4096$ and
+1.16\,ms for $n=65{,}536$ double c2c (6.9 and 4.5 GFLOP/s by the $5n\log_2n$ convention). FFTW 3.3.11 with AVX2 and
+\code{FFTW\_MEASURE} plans is 3.5--3.6\tms{} faster for mid-size complex transforms (1.8\tms{} at $2^{20}$, 3.5--4.6\tms{}
+for r2c; \cref{fig:x86}) -- the gap a vectorised 1-D path closes. The RISC-V numbers of this project are instruction
+counts and must be measured as cycles on a board before they can be put next to these times.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-x86}
+\caption[Native x86: pocketfft vs FFTW]{Native wall time on the x86-64 build host: pocketfft's scalar 1-D path versus FFTW 3.3.11 (AVX2,
+\code{FFTW\_MEASURE}, planning excluded), double precision; labels give the pocketfft/FFTW ratio. Maximum absolute
+differences between the two libraries were \num{1.2e-13}..\num{2.3e-10}.}
+\label{fig:x86}
+\figsrc{\file{results/x86\_native\_fftw\_vs\_pocketfft.txt} (\file{bench/fftw\_vs\_pocketfft\_x86.cpp}).}
+\end{figure}
+
+\subsection{Reproducibility}
+
+To check that the numbers reproduce from source, every binary was rebuilt from a snapshot of commit \code{2e99710}
+(\file{docs/data/SNAPSHOT\_2e99710.txt} records the md5 sums) and the kernel and API measurements were re-run
+(\file{docs/data/kernel\_insns\_remeasured.txt}, \file{api\_insns\_remeasured.txt}). The clang kernel rows agree with
+\file{results/kernel\_insns.txt} to within 0.05\,\% and the c2c API rows with \file{results/final\_insns.csv} to within
+0.1\,\% (\cref{tab:remeasure}).
+
+\begin{table}[htbp]
+\centering\small
+\caption[Independent re-measurement]{Independent re-measurement (fresh build of \code{2e99710}) against the original files, clang 23, double kernel.}
+\label{tab:remeasure}
+\begin{tabular}{@{}r r r r r r r@{}}
+\toprule
+$n$ & \multicolumn{3}{c}{original (\file{kernel\_insns.txt})} & \multicolumn{3}{c}{re-measured}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & @128 & @256 & @512 & @128 & @256 & @512\\
+\midrule
+1,024 & 27,554 & 14,454 & 7,904 & 27,545 & 14,445 & 7,895\\
+4,096 & 136,819 & 69,501 & 35,842 & 136,783 & 69,525 & 35,866\\
+65,536 & 2,832,190 & 1,424,978 & 721,372 & 2,832,189 & 1,424,977 & 721,357\\
+1,048,576 & 66,867,038 & 37,497,576 & 22,046,975 & 66,867,035 & 37,497,581 & 22,046,973\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What an instruction count does and does not say}
+\label{sec:perf-caveats}
+
+\begin{notebox}[title={Interpreting QEMU instruction counts}]
+\begin{itemize}[leftmargin=1.2em]
+\item A vector instruction processes $\VLEN/\mathrm{SEW}\cdot\mathrm{LMUL}$ lanes. On a core whose datapath is as wide
+  as \VLEN{} (one 256-bit FMA per cycle on the X60) the cycle ratio can be \emph{higher} than the count ratio; on a core
+  that cracks LMUL\,>\,1 groups or wide \VLEN{} into several micro-ops it is lower.
+\item Segment and strided accesses are not single-cycle on current cores (X60: strided loads $\approx$4 cycles, about
+  2.5\tms{} a unit-stride load). The design confines strided segment accesses to the \code{ido}\,=\,1 and $i=0$ columns and
+  mode B (\cref{fig:bfly-access}), but their share must be measured on a board with \code{perf stat}.
+\item Large transforms become memory-bound (juFFTe reports this for SG2044 in particular); $n=2^{20}$ (16\,MB in + 16\,MB
+  temporary) will show a smaller cycle gain than count gain.
+\item QEMU wall-clock time is meaningless: TCG emulates each vector instruction with a per-element helper, so the RVV
+  binary is \emph{slower} in emulated wall time than the scalar one. No QEMU timing appears in this report.
+\end{itemize}
+The margins of 2--10\tms{} on every size from 256 to $2^{20}$ and every \VLEN{} are large enough that the hardware
+measurement is expected to clear the rubric's $\ge$10\,\% bar even if one vector instruction cost several
+scalar-instruction equivalents -- but only a board can show it (\cref{sec:hardware}).
+\end{notebox}

@@ -1,0 +1,44 @@
+% compile-time gates, toolchains and distributions
+\begin{tikzpicture}[font=\scriptsize, node distance=5mm]
+\node[term] (s) {\code{\#include "pocketfft\_hdronly.h"}};
+\node[decision,below=4mm of s] (d1) {\code{\_\_riscv\_vector}\\defined?};
+\node[decision,below=5mm of d1] (d2) {\code{\_\_riscv\_v\_intrinsic}\\$\ge$ 12000?};
+\node[decision,below=5mm of d2] (d3) {\code{POCKETFFT\_NO\_RVV}\\defined?};
+\node[newbox,below=5mm of d3,text width=3.4cm] (on) {\code{POCKETFFT\_RVV 1}\\RVV paths compiled in};
+\node[decision,below=5mm of on] (d4) {\code{enabled()}\\at run time?};
+\node[newbox,below left=5mm and -0.6cm of d4,text width=2.2cm] (rv) {RVV kernels};
+\node[box,below right=5mm and -0.6cm of d4,text width=2.2cm] (sc) {scalar passes};
+\node[box,right=1.6cm of d2,text width=3.0cm] (off) {header compiles to the \textbf{unchanged upstream code}};
+\draw[arr] (s) -- (d1);
+\draw[arr] (d1) -- node[left,lbl]{yes} (d2);
+\draw[arr] (d2) -- node[left,lbl]{yes} (d3);
+\draw[arr] (d3) -- node[left,lbl]{no} (on);
+\draw[arr] (on) -- (d4);
+\draw[rvvarr] (d4) -- node[left,lbl,text=series1]{yes} (rv);
+\draw[arr] (d4) -- node[right,lbl]{no} (sc);
+\draw[arr] (d1.east) -| node[above,lbl,pos=0.25]{no} (off.north);
+\draw[arr] (d2.east) -- node[above,lbl]{no} (off.west);
+\draw[arr] (d3.east) -| node[below,lbl,pos=0.25]{yes (A/B baseline)} (off.south);
+% toolchains
+\node[draw=gridc,fill=white,rounded corners=2pt,anchor=north west,text width=6.0cm,align=left] (tc) at ([xshift=6.7cm,yshift=0.3cm]s.north)
+{\textbf{\code{\_\_riscv\_v\_intrinsic} by toolchain} (\textbf{[V]})\\[2pt]
+\begin{tabular}{@{}ll@{}}
+GCC 13 & 11000 \textcolor{critical}{excluded}\\
+GCC 14, 15 & 12000 \textcolor{good}{ok}\\
+GCC 16+ & 1000000 \textcolor{good}{ok}\\
+clang 17--19 & 12000 \textcolor{good}{ok}\\
+clang 20+ & 1000000 \textcolor{good}{ok}
+\end{tabular}};
+\node[draw=gridc,fill=white,rounded corners=2pt,anchor=north west,text width=6.0cm,align=left] (ds) at ([yshift=-3mm]tc.south west)
+{\textbf{Does the default \code{-march} contain V?}\\[2pt]
+\begin{tabular}{@{}p{2.6cm}p{3.2cm}@{}}
+Ubuntu 25.10 / 26.04 & RVA23U64: \textcolor{good}{yes} -- RVV paths with no packaging change\\
+Debian, Fedora & rv64gc: \textcolor{critical}{no} -- needs build mode (b): \code{target("arch=+v")} + \code{enabled()}\\
+custom builds & \code{-march=rv64gcv} (VLA)
+\end{tabular}};
+\node[draw=gridc,fill=white,rounded corners=2pt,anchor=north west,text width=6.0cm,align=left] (bm) at ([yshift=-3mm]ds.south west)
+{\textbf{Build modes}\\[1pt]
+(a) whole program \code{-march=rv64gcv}: all numbers in this report;\\
+(b) \code{rv64gc} + \code{target("arch=+v")} on the \code{rvv::} functions, \code{enabled()} decides at run time (GCC 14+, clang 19+): planned, plumbing in place;\\
+(c) upstream generic-vector batched path: left as is.};
+\end{tikzpicture}

@@ -1,0 +1,39 @@
+% prior work on RVV FFTs; non-linear time axis (2022-2025 compressed, 2026 by month)
+\begin{tikzpicture}[font=\scriptsize]
+% axis
+\draw[axisc,line width=1.2pt] (0,0) -- (15.6,0);
+\foreach \x/\t in {0/2022,1.2/2023,2.4/2024,3.6/2025,4.8/2026} {
+  \draw[axisc,line width=0.8pt] (\x,-0.12) -- (\x,0.12);
+  \node[text=inksecondary,font=\scriptsize\bfseries] at (\x,-0.95) {\t};
+}
+% 2026 by month: Jan at 4.8, 0.98 cm per month
+\foreach \m/\t in {1/J,2/F,3/M,4/A,5/M,6/J,7/J,8/A,9/S,10/O,11/N} {
+  \pgfmathsetmacro\xx{4.8+(\m-1)*0.98}
+  \draw[axisc] (\xx,-0.07) -- (\xx,0.07);
+  \node[text=inkmuted,below=1pt] at (\xx,-0.07) {\t};
+}
+\node[text=inkmuted,anchor=west] at (5.2,-0.95) {(2026: one tick per month)};
+% event macro: x, level (+ above / - below), colour, text
+\newcommand{\ev}[4]{%
+  \fill[#3] (#1,0) circle (2.6pt);
+  \draw[#3,line width=0.6pt] (#1,0) -- (#1,#2);
+  \node[anchor=\ifdim #2pt>0pt south\else north\fi,text width=2.35cm,align=center,inner sep=1.5pt,
+        fill=white,draw=#3!60,rounded corners=1pt] at (#1,#2) {#4};}
+\ev{0.25}{1.15}{series2}{\textbf{FFTW PR\,\#279}\\first RVV 1.0 port (superseded)}
+\ev{3.32}{-1.25}{series7}{\textbf{FFTW issue \#371}\\LMUL-1 codelets; \code{vrgather} cost}
+\ev{3.75}{1.15}{series2}{\textbf{FFTW PR\,\#377 ``r5v''}\\per-VLEN packs; open}
+\ev{8.72}{-1.25}{series6}{\textbf{pocketfft PR\,\#31} merged\\batched lines only, 256-bit}
+\ev{9.70}{1.15}{series7}{\textbf{camel-cdr review}\\segment loads, no \code{vrgather}}
+\ev{10.45}{2.65}{series2}{\textbf{FFTW PR\,\#408}\\one header per VLEN; QEMU only}
+\ev{12.50}{-1.25}{series7}{\textbf{juFFTe}\\SPIRAL VLA kernels (Fortran)}
+\ev{13.00}{1.15}{series2}{\textbf{rdolbeau/fftw3\#1}\\\code{--enable-r5v}}
+\ev{14.38}{-2.75}{series6}{\textbf{PFFFT PR\,\#110} merged\\\code{SIMD\_SZ}\,=\,4}
+\ev{14.86}{2.65}{series1}{\textbf{pocketfft-RVV}\\(this work) VLA, 1-D, dispatch}
+% legend
+\begin{scope}[shift={(0.0,-3.75)}]
+\fill[series6] (0,0) circle (2.6pt); \node[anchor=west] at (0.12,0) {merged upstream};
+\fill[series2] (2.8,0) circle (2.6pt); \node[anchor=west] at (2.92,0) {open / unmerged PR};
+\fill[series7] (5.9,0) circle (2.6pt); \node[anchor=west] at (6.02,0) {analysis, paper};
+\fill[series1] (8.6,0) circle (2.6pt); \node[anchor=west] at (8.72,0) {this work};
+\end{scope}
+\end{tikzpicture}

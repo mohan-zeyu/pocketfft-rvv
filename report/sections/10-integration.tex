@@ -1,0 +1,87 @@
+% ============================================================================================
+\section{Interface adaptation: NumPy, PyTorch and ITK}
+\label{sec:integration}
+% ============================================================================================
+
+The backend is consumed by updating the vendored header; no framework code changes. This section documents why that
+is sufficient (\file{docs/integration.md}, sources checked on the \code{main} branches: NumPy \code{80049a0}, PyTorch
+\code{cba4a42}, ITK \code{468408e}, pocketfft \code{cpp} \code{4d865cb}).
+
+\subsection{Inside pocketfft: from the public API to the passes}
+
+The public entry points \code{c2c}, \code{r2c}, \code{c2r} (byte strides, \code{size\_t nthreads=1} last) call the per-axis
+drivers \code{general\_nd}/\code{general\_r2c}/\code{general\_c2r}. For each transformed axis these walk all 1-D lines:
+groups of \code{VLEN<T0>::val} lines are transposed into a \code{cmplx<vtype\_t<T0>>} buffer and transformed in lock-step
+by the same pass code instantiated for the vector type; the remaining lines -- and \emph{all} lines when there is only one,
+i.e.\ a 1-D transform -- take the scalar branch, which is where the RVV kernels live. The functor \code{ExecC2C} is
+\code{copy\_input; plan.exec; copy\_output}. \code{pocketfft\_c<T0>::exec} and \code{pocketfft\_r<T0>::exec} are the only
+places consumers' data enters the kernels.
+
+\subsection{NumPy}
+
+NumPy compiles \code{numpy/fft/\_pocketfft\_umath.cpp} with \code{POCKETFFT\_NO\_MULTITHREADING} and no SIMD flags. Its
+complex gufunc loop takes the batched branch -- \code{pocketfft::c2c} on a \code{\{n\_outer, nout\}} array -- only when
+\code{VLEN<T>::val}\,>\,1, the batch is at least \code{VLEN}, there is no zero-padding and the scale factor is broadcast;
+otherwise it calls \code{get\_plan<pocketfft\_c<T>>(nout)} and \code{plan->exec} per row (\cref{fig:routes}). Real
+transforms follow the same pattern with \code{pocketfft\_r<T>} and FFTPACK-ordered buffers. With the pinned header
+(\code{33ae5dc}) there is no RISC-V \code{VLEN} entry, the header defines \code{POCKETFFT\_NO\_VECTORS}, and \textbf{every NumPy
+FFT on RISC-V is the per-row path} -- after a header update, 100\,\% of a 1-D call runs on the RVV kernels. NumPy depends on
+internal names (\code{detail::VLEN<T>::val}, \code{get\_plan}, \code{pocketfft\_c/r<T>}, \code{arr<T>}, \code{cmplx<T>}, the
+half-complex layout of \code{pocketfft\_r<T>::exec}); the backend preserves all of them. NumPy's own scalar
+\code{copy\_input}/\code{copy\_output} for non-contiguous rows sit in front of the kernels and are a NumPy-side follow-up.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-routes}}
+\caption[Call routes from NumPy and PyTorch]{Call routes from NumPy (left) and PyTorch (right) into pocketfft. Blue marks where the RVV kernels execute: every
+per-row call, every 1-D tensor, and every residual line of a batched call.}
+\label{fig:routes}
+\end{figure}
+
+\subsection{PyTorch}
+
+MKL exists only for x86, so every riscv64 (and aarch64) CPU build has \code{AT\_POCKETFFT\_ENABLED()} = 1. The glue in
+\code{aten/src/ATen/native/mkl/SpectralOps.cpp} hands the \emph{whole tensor} to \code{pocketfft::c2c/r2c/c2r} (shape = all
+sizes, \code{axes = dim}, byte strides from \code{stride\_from\_tensor}), always out of place into a fresh tensor, with the
+normalisation folded into \code{fct}. \code{nthreads} is not passed, so pocketfft runs single-threaded regardless of
+\code{torch.get\_num\_threads()}, and no plan cache is configured. Only the public API is used -- a submodule bump is
+sufficient.
+
+\subsection{ITK and SciPy}
+
+ITK vendors upstream \code{c90e55b} (post-PR\,\#31, namespace rewritten to \code{itk::detail::pocketfft}); its filters call
+the public API over all image dimensions, in place and multi-threaded, and its 1-D filters call per line -- scalar passes
+today. SciPy no longer uses pocketfft: \code{scipy.fft} calls ducc0, whose SIMD layer selects
+\code{std::experimental::simd}, which has width 1 on RISC-V (verified under QEMU) -- SciPy's FFT is scalar there. Porting
+the backend means a \code{vtp<T,len>} specialisation over RVV plus the 1-D passes in ducc0's \code{cfftp}/\code{rfftp},
+estimated at 2--3 weeks.
+
+\begin{table}[htbp]
+\centering\small
+\caption[Where the RVV kernels are reached]{Where the RVV 1-D kernels are reached (\file{docs/integration.md} \S7).}
+\label{tab:reached}
+\begin{tabularx}{\linewidth}{@{}P{4.4cm} Y P{2.9cm}@{}}
+\toprule
+user call & pocketfft path & RVV kernels hit?\\
+\midrule
+\code{np.fft.fft/ifft/rfft/irfft} on 1-D input, padded, or batch $<$ \code{VLEN} & NumPy per-row \code{plan->exec} on scalar \code{cmplx<T>} / \code{T} & \textbf{yes, 100\,\%}\\
+\code{np.fft.*} on \code{[B$\ge$VLEN, N]} contiguous & \code{pocketfft::c2c/r2c/c2r} $\rightarrow$ \code{general\_*}: vector lines + scalar remainder & residual rows\\
+\code{torch.fft.fft(x)}, 1-D & \code{c2c(shape=\{N\}, axes=\{0\})}, one line & \textbf{yes}\\
+\code{torch.fft.fft(X)} \code{[B,N]}, \code{torch.stft}-style batches & \code{general\_nd}, $B$ lines & residual rows\\
+\code{torch.fft.fft2/fftn}, ITK N-D filters & \code{general\_nd} per axis & residual rows; copies\\
+\code{np.fft.rfft} / \code{torch.fft.rfft} & \code{rfftp::exec} + half-complex repacking & \textbf{yes} for 1-D (both vectorised)\\
+sizes with a large prime factor & \code{fftblue} & embedded power-of-two FFTs only\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Getting V into downstream builds}
+
+\code{\_\_riscv\_vector} is defined iff the toolchain's default \code{-march} contains V. Ubuntu 25.10 and 26.04 LTS use the
+RVA23U64 baseline -- the RVV paths are compiled into \code{python3-numpy}, PyTorch and ITK with no packaging change. Debian
+(and Fedora) use \code{rv64gc}; there the header compiles to scalar code unless the kernels carry
+\code{\_\_attribute\_\_((target("arch=+v")))} with the run-time \code{enabled()} check -- build mode (b), supported by GCC
+14+ and clang 19+ (verified negative for GCC 13.3 and clang 18, whose \code{riscv\_vector.h} refuses to compile) and
+planned as a mechanical change confined to the two RVV headers (\cref{fig:gates}). Per-TU flags work with older compilers
+but let the auto-vectoriser use V anywhere in the translation unit; function multi-versioning (\code{target\_clones}) is
+attractive later.

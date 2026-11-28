@@ -1,0 +1,23 @@
+% error vs FFTW for all 1080 cases of the clang 23 RVV build at VLEN 256 (results/correctness_*.csv)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.0cm,y descriptions at=edge left},
+  width=0.53\linewidth, height=6.0cm, xmode=log, ymode=log, log basis x=2,
+  xmin=0.7, xmax=3e6, ymin=1e-19, ymax=1e-3,
+  xtick={1,16,256,4096,65536,1048576}, xticklabels={1,16,256,4096,$2^{16}$,$2^{20}$},
+  ytick={1e-18,1e-15,1e-12,1e-9,1e-6,1e-3},
+  xlabel={transform length $n$}, ylabel={$\max|\mathrm{err}|/\max|\mathrm{ref}|$ vs FFTW},
+  ymajorgrids, xmajorgrids, axis x line*=bottom, axis y line*=left,
+  every axis plot/.append style={only marks,line width=0.3pt}]
+\nextgroupplot[title={double}, legend style={at={(0.03,0.97)},anchor=north west,font=\scriptsize}]
+\addplot[mark=*,mark size=1.3pt,color=series1,mark options={fill=series1,fill opacity=0.55,draw opacity=0.9}] table[x=n,y=err] {data/cerr_double_c2c.dat};
+\addplot[mark=square*,mark size=1.2pt,color=series2,mark options={fill=series2,fill opacity=0.55}] table[x=n,y=err] {data/cerr_double_r2c.dat};
+\addplot[mark=triangle*,mark size=1.6pt,color=series3,mark options={fill=series3,fill opacity=0.55}] table[x=n,y=err] {data/cerr_double_c2r.dat};
+\addplot[thresh,only marks=false,sharp plot] coordinates {(0.7,1e-5) (3e6,1e-5)};
+\legend{\code{c2c},\code{r2c},\code{c2r},criterion $10^{-5}$}
+\nextgroupplot[title={float}]
+\addplot[mark=*,mark size=1.3pt,color=series1,mark options={fill=series1,fill opacity=0.55}] table[x=n,y=err] {data/cerr_float_c2c.dat};
+\addplot[mark=square*,mark size=1.2pt,color=series2,mark options={fill=series2,fill opacity=0.55}] table[x=n,y=err] {data/cerr_float_r2c.dat};
+\addplot[mark=triangle*,mark size=1.6pt,color=series3,mark options={fill=series3,fill opacity=0.55}] table[x=n,y=err] {data/cerr_float_c2r.dat};
+\addplot[thresh,only marks=false,sharp plot] coordinates {(0.7,1e-5) (3e6,1e-5)};
+\end{groupplot}
+\end{tikzpicture}

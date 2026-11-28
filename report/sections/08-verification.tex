@@ -1,0 +1,167 @@
+% ============================================================================================
+\section{Verification}
+\label{sec:verif}
+% ============================================================================================
+
+\begin{keybox}[title={Verdict}]
+Every configuration passes the competition criterion $\max|\mathrm{out}-\mathrm{ref}|/\max|\mathrm{ref}|\le10^{-5}$ with a
+margin of ten orders of magnitude in double precision and two in single precision: the worst double-precision error
+of the RVV build is \num{1.4e-15} against FFTW 3.3.11 and \num{2.7e-16} against NumPy 2.5.3; the worst single-precision
+error \num{3.7e-7} / \num{1.2e-7} -- the same values the unmodified scalar build produces. RVV and scalar builds differ by
+at most \num{8.8e-16} (double) / \num{4.0e-7} (float) relative to the output scale (the pathological Bluestein length
+65537), typically \num{1e-17} / \num{1e-8}, and the RVV results are \textbf{bit-identical across \VLEN{} 128, 256 and
+512} in every case. No failure, crash or non-finite output occurred in any of the \num{24266} comparisons.
+\end{keybox}
+
+\subsection{Method}
+
+\paragraph{Oracles.} Four independent references are used (\cref{fig:oracles}): (a) \textbf{NumPy 2.5.3}
+\code{numpy.fft} on the x86 host, applied to binary dumps written by \file{tests/fftdump.cpp} under QEMU and compared
+by \file{tests/compare\_numpy.py} -- the rubric's ``mainstream library''; (b) \textbf{FFTW 3.3.11} in double
+precision, built scalar for riscv64 (\code{-march=rv64gc\_zba\_zbb\_zbs}, no V) and linked statically into
+\file{tests/fft\_check.cpp}, a second reference that runs on a board and contains none of the code under test; (c) the
+\textbf{scalar build of the same header} (\code{-DPOCKETFFT\_NO\_RVV}), compared element-wise on bit-identical inputs,
+which isolates what the RVV code changes; (d) an \textbf{exact reference} (naive $O(n^2)$ DFT in long double for
+$n\le4096$, long-double pocketfft above, stored as double-double) for the real passes (\file{tests/test\_real.cpp}).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-oracles}}
+\caption[Verification architecture]{Verification architecture: the same deterministic inputs feed every build; each RVV output is compared with
+up to four references.}
+\label{fig:oracles}
+\end{figure}
+
+\paragraph{Metrics and thresholds.} Per transform: $\max_i|\mathrm{out}_i-\mathrm{ref}_i|/\max_i|\mathrm{ref}_i|$ (the
+rubric's quantity; pass iff $\le10^{-5}$), the relative $L_2$ error, and for the scalar comparison
+$\max_i|\mathrm{out}_i-\mathrm{out}^\mathrm{scalar}_i|/\max_i|\mathrm{ref}_i|$ with pass thresholds $10^{-12}$ (double)
+and $10^{-4}$ (float) -- four orders of magnitude above the expected rounding differences, so a wrong lane, stride,
+twiddle or sign fails loudly instead of hiding in the tolerance. Scaling: \code{fct}\,=\,1 forward and $1/n$ backward in
+\code{fft\_check} (both scaled and unscaled paths are exercised).
+
+\paragraph{Inputs and reproducibility.} All inputs are pseudo-random in $[-1,1)$ from 64-bit integer LCGs seeded from
+the case parameters (seed, type, kind, direction, $n$, batch, strides) and generated in integer arithmetic, so the same
+values appear on every machine, compiler and ISA; float inputs are the double samples rounded to float and the
+reference is computed from exactly those values. c2r inputs have the imaginary parts of the DC and Nyquist bins zeroed so
+that every library interprets the Hermitian input identically.
+
+\paragraph{\VLEN{} sweep and compilers.} One RVV binary per compiler runs under \code{qemu-riscv64 -cpu
+rv64,v=true,vlen=V,elen=64,zba=true,zbb=true,zbs=true} with $V\in\{128,256,512\}$ (QEMU 11.1.3). Because every loop is
+strip-mined with \code{vsetvl}, a \VLEN{} change alters the chunking of every pass and the mode-A/B decision
+(\cref{fig:passmap-complex}); identical results across \VLEN{}s are therefore a strong check of the VLA code paths. Both
+toolchains are tested because their code generation differs substantially (\cref{sec:perf-compilers}).
+
+\paragraph{What a failure would catch.} Wrong mode selection or stride (every length between 1 and 65,536 with every
+factor mix exercises \code{ido}/$l_1$ combinations around \code{vlmax} at three \VLEN{}s), wrong twiddle index or
+conjugation (forward and backward, float and double), wrong tail handling (\code{vsetvl} with lengths that are not
+multiples of any \VLEN{}), wrong dispatch (\code{long double} and the batched type compile and run the scalar code), wrong
+half-complex pairing (odd and even \code{ido}, the Nyquist term), and scaling.
+
+\subsection{Test matrix}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption[Correctness test matrices]{Correctness test matrices (\file{docs/correctness-report.md} \S3). Code states: \code{3b58513} complex passes,
+\code{2e99710} real passes and framework fixes, \code{d1a003c} half-complex pack/unpack (HEAD).}
+\label{tab:matrix}
+\begin{tabularx}{\linewidth}{@{}c P{1.6cm} P{2.5cm} Y P{1.7cm} P{1.9cm} r@{}}
+\toprule
+id & code state & oracle & kinds, types, lengths & \VLEN{} & compilers & cases\\
+\midrule
+A & 11:22 header & \code{fftdump} vs NumPy + scalar dump & c2c fwd/bwd, float/double, 29 lengths 2..65536 incl.\ 10007 (Bluestein) & 128/256/512 & GCC 15 & 348\\
+B & \code{2e99710} & \code{fft\_check} vs FFTW (+ scalar dump) & c2c fwd/bwd, r2c, c2r; 1-D, batched \{5,$n$\} \{9,$n$\}, strided 3/2, in place; 85 lengths 1..$2^{20}$: powers of two, $2^a3^b5^c$, radix 7/11/13 and generic factors, primes to 65537, odd lengths & 128/256/512 + scalar & clang 23, GCC 15 & $8\times1080$\\
+C & \code{2e99710} & \code{fftdump} vs NumPy + scalar dump & c2c fwd/bwd, r2c, c2r, float/double, 37 lengths 1..65536 & 128/256/512 + scalar & clang 23, GCC 15 & 2,072\\
+D & real-FFT branch & \code{test\_real} vs exact reference + cross-build + multi-D & r2c, c2r, float/double, 226 lengths 1..65536 & 128/256/512 & clang 23, GCC 15 (also \code{-O0}) & $6\times904$\\
+E & \code{d1a003c} & \code{fftdump} vs NumPy + scalar dump & r2c, c2r, c2c fwd, the 37 lengths of C & 128/256/512 & clang 23, GCC 15 & 1,554\\
+F & \code{13bfcab+} & NumPy sweep (\file{scripts/numpy\_sweep.sh}) & c2c, r2c, c2r, float/double, 23 lengths & 128/256/512 & clang 23, GCC 15 & 828\\
+G & \code{d1a003c} & committed \code{run\_correctness.sh} run vs FFTW & as B & 128/256/512 + scalar + x86-64 & clang 23 (+ GCC 13 x86) & $5\times1080$\\
+H & \code{d1a003c} & \file{tests/\allowbreak framework\_\allowbreak callsites.cpp} & NumPy per-row route vs NumPy-batched / PyTorch whole-tensor route & 128/256/512 & clang 23 & routes\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-cases}
+\caption[Comparisons per test matrix]{Number of comparisons per test matrix; every one passes. B and G count both scalar and RVV configurations;
+C counts the scalar build against NumPy as well as each RVV build against NumPy and against the scalar build.}
+\label{fig:cases}
+\end{figure}
+
+\subsection{Results}
+\label{sec:verif-results}
+
+\Cref{fig:errscatter} plots the rubric metric of all 1080 FFTW cases of the clang 23 RVV build at \VLEN{} 256
+(\file{results/correctness\_riscv64\_clang23-rvv-vlen256.csv}): double-precision errors lie between $10^{-17}$ and
+\num{1.36e-15}, single-precision errors between $10^{-8}$ and \num{3.65e-7}; the worst case in both precisions is the
+prime length 65537 (Bluestein: a chirp multiplication, a $2^{17}$-point FFT pair and a second multiplication, in which
+both libraries accumulate the most rounding). \corrErrZeroDouble{} double and \corrErrZeroFloat{} float cases have an
+error of exactly zero and cannot be drawn on the logarithmic axis.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-errscatter}
+\caption[Error vs FFTW for all 1080 cases]{Error against FFTW 3.3.11 for every case of the clang 23 RVV build at \VLEN{} 256 (1-D, batched, strided and
+in-place cases; c2c includes both directions). The dashed line is the rubric criterion. The identical plot results at
+\VLEN{} 128 and 512.}
+\label{fig:errscatter}
+\figsrc{\file{results/correctness\_riscv64\_clang23-rvv-vlen256.csv}.}
+\end{figure}
+
+\paragraph{Vectorisation does not degrade accuracy.} Against both references the RVV builds show the same worst cases and
+magnitudes as the scalar build of the same compiler (worst vs FFTW: RVV \corrWorstRvvDouble{} / \corrWorstRvvFloat{},
+scalar \corrWorstScalarDouble{} / \corrWorstScalarFloat{}, x86-64 GCC 13 native \corrWorstXsixDouble{} /
+\corrWorstXsixFloat{}). \Cref{fig:vsscalar}(b) compares the two builds case by case: of the 513 double cases whose error
+is non-zero in both builds, 195 have exactly the scalar build's error, 175 a slightly larger and 143 a slightly smaller
+one (float: 237 / 157 / 140 of 534) -- the points straddle the diagonal. The RVV-vs-scalar differences
+(\cref{fig:vsscalar}a) are $10^{-17}$..$10^{-16}$ (double) and $10^{-9}$..$5\cdot10^{-8}$ (float) for ordinary lengths and
+reach \corrWorstDumpDouble{} / \corrWorstDumpFloat{} only for the 65537-point Bluestein transform. They come from FMA
+contraction and summation order (\code{twmul} evaluates $a\cdot w$ as \code{vfmul} + \code{vfmacc}/\code{vfnmsac}, the
+scalar code lets the compiler contract differently), not from an algorithmic change; \corrBitIdDouble{} of 540 double and
+\corrBitIdFloat{} of 540 float cases are bit-identical to the scalar output (short lengths and passes without contracted
+products).
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-vsscalar}
+\caption[RVV vs scalar build: differences and errors]{(a) Element-wise difference between the RVV and the scalar build on bit-identical inputs, with the pass thresholds
+of \code{--compare-scalar}; cases that are bit-identical (difference 0) are not drawn. (b) Error against FFTW of the RVV
+build versus the scalar build, case by case: the cloud lies on the diagonal, i.e.\ the RVV code is as accurate as the
+scalar code.}
+\label{fig:vsscalar}
+\figsrc{\file{results/correctness\_riscv64\_clang23-\{rvv-vlen256,scalar\}.csv}.}
+\end{figure}
+
+\paragraph{Bit-identical across \VLEN{}.} The three per-case CSVs of the clang 23 RVV build at \VLEN{} 128, 256 and 512
+agree in every error column for all \corrIdentical{} of \corrTotal{} cases (checked by
+\file{report/tools/prepare\_data.py}). Each lane executes the same operation sequence irrespective of how many lanes a
+chunk has, so the \VLEN{}-dependent mode selection produces the same arithmetic per element.
+
+\paragraph{Margins.} \Cref{fig:margin} collects the worst error of each oracle. The single-precision errors are the
+float32 rounding of pocketfft's own arithmetic (identical for the scalar build) measured against double-precision
+references, still two orders of magnitude inside the criterion.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-margin}
+\caption[Worst error per oracle vs the criterion]{Worst error of the RVV builds per oracle over all matrices, against the $10^{-5}$ criterion: NumPy (matrices C, E),
+FFTW (B, G), scalar build (B), exact reference (D, worst $\max|\mathrm{err}|/\max|\mathrm{ref}|$ of the clang build).}
+\label{fig:margin}
+\figsrc{\file{docs/correctness-report.md} \S\S0, 4.2--4.5.}
+\end{figure}
+
+\paragraph{Other observations.} Both compilers are correct; their RVV outputs differ slightly from each other (92 vs 79
+of 540 double cases bit-identical to their respective scalar builds). The \code{long double} instantiations that NumPy
+builds compile to the scalar code through the \code{real\_t<T>} guard; the batched \{5,$n$\}/\{9,$n$\} cases exercise the
+generic-vector path plus residual RVV lines; strided and in-place cases take the scalar \code{copy\_input/copy\_output}
+paths around the RVV kernels. The framework call-site test (matrix H) runs NumPy's per-row route (\code{get\_plan} +
+\code{exec}) and the batched/PyTorch whole-tensor route (\code{pocketfft::c2c} with byte strides, axes \{1\}) on the same
+data and cross-checks them against each other and against a direct 1-D call.
+
+\subsection{Open items}
+
+NumPy's own \code{test\_pocketfft.py} and PyTorch's \code{test\_spectral\_ops.py} on a RISC-V Python stack (needs a
+system-mode QEMU image or a board); an explicit \code{-cpu rv64,v=false} run demonstrating the \code{enabled()}
+fallback (belongs to build mode (b), since a \code{-march=rv64gcv} binary may use V outside the dispatched kernels);
+sanitizer builds under QEMU (valgrind has no RVV support); and the hardware run of \code{fft\_check} on a board, the
+correctness gate of the hardware protocol (\cref{sec:hardware}).

@@ -1,0 +1,19 @@
+% share of complex butterflies by memory-access pattern (derived from the loop structure, data/bfly_access.dat)
+\begin{tikzpicture}
+\begin{axis}[
+  ybar stacked, width=\linewidth, height=5.4cm, bar width=8pt,
+  ymin=0, ymax=100, ylabel={share of butterflies (\%)},
+  xtick=data, xticklabels from table={data/bfly_access.dat}{vlen},
+  x tick label style={font=\tiny,text=inksecondary},
+  enlarge x limits=0.03, ymajorgrids, axis x line*=bottom, axis y line*=left,
+  legend style={at={(0.5,1.02)},anchor=south,legend columns=3},
+  every axis plot/.append style={line width=0.4pt,draw=white},
+  extra x ticks={1,4,7,10,13,16}, extra x tick labels={$n=256$,$n=1000$,$n=1024$,$n=4096$,$n=65{,}536$,$n=2^{20}$},
+  extra x tick style={tick label style={yshift=-11pt,font=\scriptsize,text=inkprimary},major tick length=0pt,grid=none},
+]
+\addplot[fill=series3] table[x expr=\coordindex, y=unit] {data/bfly_access.dat};
+\addplot[fill=series2] table[x expr=\coordindex, y=strided] {data/bfly_access.dat};
+\addplot[fill=series1] table[x expr=\coordindex, y=wpass] {data/bfly_access.dat};
+\legend{mode A: unit-stride in and out, $i=0$ column and mode B: strided, \code{ido}\,=\,1 pass: strided in / unit out}
+\end{axis}
+\end{tikzpicture}

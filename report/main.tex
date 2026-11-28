@@ -1,0 +1,112 @@
+% pocketfft-RVV technical report.  Build:  ./build.sh   (python3 tools/prepare_data.py && tectonic main.tex)
+\documentclass[11pt,a4paper]{article}
+\input{preamble}
+\input{data/corr_macros}
+
+\title{pocketfft-RVV}
+\begin{document}
+
+% ================================================================ title page
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \coordinate (O) at (current page.north west);
+  % header band
+  \fill[blue700] (O) rectangle ([yshift=-8.9cm]current page.north east);
+  \fill[series1!85!black] (O) rectangle ([xshift=0.55cm,yshift=-8.9cm]O);
+  % decorative "vector lanes": strip-mined chunks of a long vector (vl = 4, 4, 4, 3)
+  \foreach \i in {0,...,14} {
+    \pgfmathsetmacro\op{\i<4 ? 0.55 : (\i<8 ? 0.38 : (\i<12 ? 0.24 : 0.14))}
+    \fill[white,opacity=\op,rounded corners=1pt] ([xshift=13.15cm+\i*0.48cm,yshift=-7.65cm]O) rectangle ++(0.38cm,0.38cm);
+  }
+  \foreach \i/\h in {0/0.55,1/0.9,2/0.35,3/1.25,4/0.7,5/1.6,6/0.5,7/1.05,8/0.3,9/1.4,10/0.8,11/0.45,12/1.15,13/0.6,14/0.95}
+    \fill[white,opacity=0.12] ([xshift=13.15cm+\i*0.48cm,yshift=-7.05cm]O) rectangle ++(0.38cm,\h*2.3cm);
+  % kicker
+  \node[anchor=west,text=series4,font=\small\bfseries] at ([xshift=2.3cm,yshift=-1.75cm]O)
+    {\addfontfeatures{LetterSpace=12}RISC-V VECTOR 1.0 \textperiodcentered{} TECHNICAL REPORT};
+  % title: pocketfft + RVV badge
+  \node[anchor=base west,text=white,font=\fontsize{40}{44}\selectfont\bfseries,inner sep=0pt] (pf) at ([xshift=2.3cm,yshift=-3.55cm]O) {pocketfft};
+  \node[anchor=base west,fill=series4,text=blue700,font=\fontsize{52}{56}\selectfont\bfseries,
+        rounded corners=5pt,inner xsep=9pt,inner ysep=7pt] (rvv) at ([xshift=0.35cm]pf.base east) {RVV};
+  % subtitle
+  \node[anchor=north west,text=white,font=\Large,align=left,text width=10.4cm] at ([xshift=2.3cm,yshift=-4.75cm]O)
+    {A vector-length-agnostic \textcolor{series4}{\textbf{RVV 1.0}} backend for the FFT inside NumPy, PyTorch and ITK};
+  % chips
+  \begin{scope}[every node/.style={draw=white!70,text=white,rounded corners=7pt,font=\small,inner xsep=7pt,inner ysep=3pt,anchor=west}]
+    \node (c1) at ([xshift=2.3cm,yshift=-8.05cm]O) {one binary for \VLEN{} 128 / 256 / 512};
+    \node (c2) at ([xshift=2mm]c1.east) {up to 9.6\tms{} fewer instructions};
+    \node (c3) at ([xshift=2mm]c2.east) {no API change};
+  \end{scope}
+\end{tikzpicture}
+
+\vspace*{7.7cm}
+
+\begin{keybox}[title={Abstract}]
+\small
+pocketfft is the header-only C++ FFT that \code{numpy.fft}, \code{torch.fft} on CPU (every build without MKL, i.e.\ all of
+RISC-V) and ITK vendor. On RISC-V every single 1-D transform it executes is scalar: upstream only vectorises batched
+lines through a fixed 256-bit compiler-generated vector type, and NumPy and PyTorch pin commits that predate even that.
+This report documents a \emph{vector-length-agnostic, runtime-dispatched RVV~1.0 intrinsics backend} for the single
+1-D transforms: complex radix-2/3/4/5/8 passes, real (half-complex) radix-2/3/4/5 passes, vectorised twiddle
+generation, contiguous copies and half-complex repacking. It changes no API, compiles to the unchanged scalar code on
+every other ISA, and one binary serves every \VLEN{}. Under QEMU the kernel NumPy executes per row retires
+\textbf{2.2\tms{} / 4.3\tms{} / 8.3\tms{}} fewer instructions at \VLEN{} 128 / 256 / 512 for $n=4096$, the public
+\code{pocketfft::r2c} up to \textbf{7.9\tms{}} fewer at \VLEN{} 256, and the RVV build retires 3.7--4\tms{} fewer
+instructions than the x86-64 AVX2 build of the same library. Accuracy is unchanged: worst error
+\num{1.4e-15} (double) / \num{3.7e-7} (float) against FFTW 3.3.11, \num{2.7e-16} / \num{1.2e-7} against NumPy
+2.5.3, bit-identical across \VLEN{} 128/256/512. Hardware timing on a board is the remaining step of the three-tier
+evaluation protocol.
+\end{keybox}
+\end{titlepage}
+
+% ================================================================ headline panel
+\section*{Results at a glance}
+\addcontentsline{toc}{section}{Results at a glance}
+\markboth{Results at a glance}{}
+\begin{center}
+\begin{minipage}[t]{0.32\linewidth}\stattile{Kernel, $n=4096$, double}{4.3\tms{}}{fewer instructions at \VLEN{} 256 (8.3\tms{} at 512, 2.2\tms{} at 128)}\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\stattile{Kernel, $n=65{,}536$}{9.6\tms{}}{fewer instructions at \VLEN{} 512; halves per \VLEN{} doubling}\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\stattile{\code{r2c}, $n=65{,}536$, no cache}{7.9\tms{}}{fewer instructions at \VLEN{} 256 (14.2\tms{} at 512)}\end{minipage}\\[6pt]
+\begin{minipage}[t]{0.32\linewidth}\stattile{Worst error vs FFTW}{\num{1.4e-15}}{double; float \num{3.7e-7}; criterion $\le 10^{-5}$}\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\stattile{Correctness cases}{\num{24266}}{FFTW, NumPy and exact-reference comparisons, 0 failures}\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}\stattile{vs x86-64 AVX2 build}{3.9\tms{}}{fewer instructions, kernel $n=4096$ at \VLEN{} 256}\end{minipage}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\input{figures/fig-glance}
+\caption[Kernel instructions per transform on each ISA ($n=4096$)]{The headline in one picture: dynamic instructions per $n=4096$ double complex transform on the cached
+plan (the path NumPy runs per row), for the same \code{pocketfft\_hdronly.h} compiled for each ISA. pocketfft's 1-D path is
+scalar on x86-64 and aarch64 as shipped; only the RISC-V build has a vectorised 1-D path. QEMU instruction counts are
+a trend indicator, not time (\cref{sec:perf-caveats}).}
+\label{fig:glance}
+\figsrc{\file{results/kernel\_insns.txt}, \file{results/xisa\_insns.txt}.}
+\end{figure}
+
+\vspace{-4pt}
+{\small\color{inksecondary}The \num{24266} correctness cases are the sum of the matrices of \cref{tab:matrix}:
+$8\times1080 + 5\times1080$ FFTW cases, $348 + 2072 + 1554 + 828$ NumPy comparisons and $6\times904$ exact-reference
+real-transform cases.}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\input{sections/01-introduction}
+\input{sections/02-background}
+\input{sections/03-architecture}
+\input{sections/04-complex}
+\input{sections/05-real}
+\input{sections/06-plan}
+\input{sections/07-optimisation}
+\input{sections/08-verification}
+\input{sections/09-performance}
+\input{sections/10-integration}
+\input{sections/11-hardware}
+\input{sections/12-risks}
+\input{sections/13-conclusion}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

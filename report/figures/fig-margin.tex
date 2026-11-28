@@ -1,0 +1,21 @@
+% worst error per oracle against the 1e-5 criterion (docs/correctness-report.md verdict, matrices B-E)
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.8\linewidth, height=6.4cm, bar width=6pt, xmode=log, log basis x=10, xmin=1e-17, xmax=1e-3,
+  log origin=infty,
+  symbolic y coords={exf,dpf,fwf,npf,exd,dpd,fwd,npd}, ytick={exf,dpf,fwf,npf,exd,dpd,fwd,npd},
+  yticklabels={{float: exact reference (real)},{float: RVV vs scalar},{float: vs FFTW 3.3.11},{float: vs NumPy 2.5.3},{double: exact reference (real)},{double: RVV vs scalar},{double: vs FFTW 3.3.11},{double: vs NumPy 2.5.3}},
+  y tick label style={font=\scriptsize,text=inkprimary},
+  xtick={1e-16,1e-14,1e-12,1e-10,1e-8,1e-6,1e-4},
+  xlabel={worst $\max|\mathrm{err}|/\max|\mathrm{ref}|$ over all cases},
+  xmajorgrids, axis x line*=bottom, axis y line*=left, enlarge y limits=0.07,
+  nodes near coords={\pgfmathprintnumber[sci,precision=1]{\pgfplotspointmeta}},
+  nodes near coords style={font=\scriptsize,text=inkprimary,anchor=west},
+  point meta=explicit, every axis plot/.append style={bar shift=0pt,draw=white,line width=0.3pt}]
+\addplot[fill=series1] coordinates {(2.7e-16,npd) [2.7e-16] (1.36e-15,fwd) [1.36e-15] (8.76e-16,dpd) [8.76e-16] (9.99e-16,exd) [9.99e-16]};
+\addplot[fill=series2] coordinates {(1.16e-7,npf) [1.16e-7] (3.65e-7,fwf) [3.65e-7] (4.05e-7,dpf) [4.05e-7] (4.77e-7,exf) [4.77e-7]};
+\draw[critical,dashed,line width=1pt] (rel axis cs:0.857143,0) -- (rel axis cs:0.857143,1);
+\node[text=critical,font=\scriptsize,anchor=south west,rotate=90] at (axis cs:1.25e-5,exf) {criterion $10^{-5}$};
+\draw[<->,inksecondary,line width=0.6pt] ([yshift=7pt]axis cs:1.36e-15,fwd) -- node[above,font=\scriptsize,text=inksecondary,fill=white,inner sep=1pt]{$\approx$\,10 orders of magnitude} ([yshift=7pt]axis cs:1e-5,fwd);
+\end{axis}
+\end{tikzpicture}

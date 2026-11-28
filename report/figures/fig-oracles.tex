@@ -1,0 +1,21 @@
+% verification architecture: deterministic inputs, builds, oracles and metrics
+\begin{tikzpicture}[font=\scriptsize, node distance=4mm and 5mm]
+\node[box,text width=3.0cm,fill=series4!12,draw=series4!80!black] (in) {\textbf{deterministic inputs}\\ 64-bit integer LCG seeded from the case parameters; floats = rounded doubles; c2r: DC/Nyquist imaginary parts zeroed};
+\node[box,right=9mm of in,yshift=1.55cm,text width=3.3cm] (sc) {\textbf{scalar build}\\ \code{-march=rv64gc}, \code{-DPOCKETFFT\_NO\_RVV}\\ (clang 23 / GCC 15.3)};
+\node[newbox,right=9mm of in,text width=3.3cm] (rv) {\textbf{RVV build} \code{-march=rv64gcv}\\ one binary under QEMU at \VLEN{} 128 / 256 / 512};
+\node[box,right=9mm of in,yshift=-1.55cm,text width=3.3cm] (x86) {x86-64 (GCC 13, native) and aarch64 builds of the same tests};
+\foreach \b in {sc,rv,x86} \draw[arr] (in.east) -- (\b.west);
+\node[userbox,right=10mm of sc,yshift=0.55cm,text width=3.6cm] (fftw) {\textbf{FFTW 3.3.11} (double, scalar \code{rv64gc} build linked into \code{fft\_check}) -- 1080 cases per configuration};
+\node[userbox,below=2.5mm of fftw,text width=3.6cm] (np) {\textbf{NumPy 2.5.3} on the x86 host, on binary dumps written under QEMU (\code{fftdump} + \code{compare\_numpy.py})};
+\node[userbox,below=2.5mm of np,text width=3.6cm] (dump) {\textbf{scalar dump} of the same header on bit-identical inputs (\code{--dump} / \code{--compare-scalar})};
+\node[userbox,below=2.5mm of dump,text width=3.6cm] (ex) {\textbf{exact reference}: long-double naive DFT ($n\le4096$) / long-double pocketfft, stored as double-double (\code{test\_real.cpp})};
+\draw[arr] (sc.east) -- (dump.west);
+\draw[arr] (rv.east) -- (fftw.west); \draw[arr] (rv.east) -- (np.west); \draw[arr] (rv.east) -- (dump.west); \draw[arr] (rv.east) -- (ex.west);
+\draw[arr] (sc.east) -- (fftw.west); \draw[arr] (x86.east) -- (fftw.west);
+\node[draw=critical!70,fill=white,rounded corners=2pt,right=6mm of np,yshift=-0.6cm,text width=3.5cm,align=left] (met)
+ {\textbf{metrics per transform}\\[2pt]
+ $\displaystyle\frac{\max_i|\mathrm{out}_i-\mathrm{ref}_i|}{\max_i|\mathrm{ref}_i|}\le 10^{-5}$ \;(rubric)\\[3pt]
+ $\|\mathrm{out}-\mathrm{ref}\|_2/\|\mathrm{ref}\|_2$\\[3pt]
+ RVV vs scalar: $\le 10^{-12}$ (double), $\le10^{-4}$ (float) -- four orders above rounding, so a wrong lane, stride or twiddle fails loudly};
+\draw[arr] (fftw.east) -- (met); \draw[arr] (np.east) -- (met); \draw[arr] (dump.east) -- (met); \draw[arr] (ex.east) -- (met);
+\end{tikzpicture}

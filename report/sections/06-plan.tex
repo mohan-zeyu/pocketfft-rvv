@@ -1,0 +1,60 @@
+% ============================================================================================
+\section{Plan construction and data movement}
+\label{sec:plan}
+% ============================================================================================
+
+NumPy and PyTorch build a plan per call (\cref{tab:consumers}), so for them twiddle computation, buffer copies and the
+half-complex repacking are part of every transform. With only the passes vectorised, these parts would cap the speed-up
+of the public API well below that of the kernel (\cref{sec:opt}, steps 6, 7 and 10). Four helpers address them.
+
+\subsection{Vectorised twiddle generation}
+
+pocketfft's \code{sincos\_2pibyn} computes $e^{2\pi\mathrm{i}\,\mathrm{idx}/N}$ from two tables (\code{v1[idx\,\&\,mask]},
+\code{v2[idx\,>>\,shift]}) as the product $v_1 v_2$, with the symmetry $\mathrm{idx}\rightarrow N-\mathrm{idx}$ and a
+conjugated result for $2\,\mathrm{idx}>N$. The plan constructors fill the per-pass arrays
+$\mathtt{fact[k].tw}[(j{-}1)(\mathtt{ido}{-}1) + i{-}1] = \mathtt{twiddle}[j\,l_1\,i]$ -- arithmetic index sequences
+$\mathrm{start} + t\cdot\mathrm{step}$. The new method \code{fill(dst, count, start, step)} hands such a sequence to
+\code{rvv::fill\_twiddles} (\cref{fig:twiddle}), which computes indices with \code{vid}, the symmetry mask with a vector
+compare, gathers the (re, im) pairs of both tables with \textbf{indexed segment loads} \code{vluxseg2ei64}, forms the
+four-instruction complex product, restores the imaginary sign with a masked \code{vmerge}, and writes interleaved
+results with a segment store (after \code{vfncvt} narrowing for float plans). The effect at the API level without plan
+cache (clang, \VLEN{} 256) is 216,793 $\rightarrow$ 129,748 instructions for $n=4096$ ($-40\,\%$) and 23,017
+$\rightarrow$ 18,230 for $n=256$. The scalar \code{operator[]} is still used for the \code{tws} extra twiddles of
+generic-radix factors ($ip>11$), which are few.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-twiddle}}
+\caption[Vectorised twiddle generation]{The vectorised twiddle generator \code{rvv::fill\_twiddles}. Blue: vector integer/FP arithmetic; yellow: mask
+operations implementing the conjugate symmetry; orange: memory operations (indexed segment gathers from the two
+precomputed tables, interleaving segment store).}
+\label{fig:twiddle}
+\end{figure}
+
+\subsection{Copies, scaling and half-complex repacking}
+
+\begin{itemize}
+\item \code{copy\_input}/\code{copy\_output} are scalar gather/scatter loops over iterator offsets in upstream. For a
+  contiguous line (\code{stride\_in == sizeof(T)}) they now call \code{rvv::copy\_bytes}, an \code{e8m8} byte copy
+  strip-mined with \code{vsetvl}. Strided and in-place cases keep the scalar paths, around the RVV kernels.
+\item \code{scale\_copy} (complex) and \code{real\_scale\_copy} (real) apply the scale factor \code{fct} at the end of
+  \code{pass\_all} / \code{rfftp::exec} at LMUL 4 instead of element-wise loops; they run only when $\mathtt{fct}\neq1$.
+\item The public \code{r2c}/\code{c2r} functions repack between the half-complex array and the interleaved complex
+  output/input (\code{general\_r2c}, \code{general\_c2r}). For contiguous lines of length $>2$ this is now one
+  \code{rvv::unpack\_halfcomplex} / \code{pack\_halfcomplex} -- a unit-stride segment copy with an optional sign flip of
+  the imaginary parts for the conjugate direction (\cref{fig:r2cpath}).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-r2cpath}}
+\caption[Data path of a contiguous \code{r2c} call]{Data path of a contiguous 1-D \code{pocketfft::r2c} call ($n=10$) and the RVV component at each step. The
+interior of the half-complex array already has the memory layout of interleaved complex numbers, shifted by one
+element, so the repacking is a straight segment copy.}
+\label{fig:r2cpath}
+\end{figure}
+
+\paragraph{Effect.} Together these steps bring the public-API path close to the kernel: with the plan reused, the
+$n=4096$ \code{c2c} call costs 74,013 instructions against 69,501 for the bare kernel, and the half-complex
+pack/unpack cut the $n=65{,}536$ \code{r2c} call without plan cache from 2.06\,M to 0.70\,M instructions at \VLEN{} 256
+(\cref{sec:perf-overhead,sec:perf-real}).

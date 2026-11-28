@@ -1,0 +1,30 @@
+% (a) VLEN scaling of the kernel, normalised to VLEN 128; (b) instructions per element and pass
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.7cm},
+  width=0.5\linewidth, height=6.0cm, ymajorgrids, xmajorgrids, axis x line*=bottom, axis y line*=left]
+\nextgroupplot[title={(a) kernel instructions vs \VLEN{}}, xmode=log, log basis x=2, ymode=log, log basis y=2,
+  xmin=110, xmax=600, xtick={128,256,512}, xticklabels={128,256,512}, ymin=0.2, ymax=1.2,
+  ytick={0.25,0.5,1}, yticklabels={$\frac14$,$\frac12$,1},
+  xlabel={\VLEN{} (bits)}, ylabel={relative to \VLEN{} 128},
+  legend style={at={(0.03,0.03)},anchor=south west,font=\scriptsize}]
+\addplot[inksecondary,dashed,line width=0.9pt] table[x=vlen,y=ideal] {data/vlen_scaling.dat};
+\addplot[color=series7,mark=*,mark size=1.6pt] table[x=vlen,y=n1k] {data/vlen_scaling.dat};
+\addplot[color=series1,mark=square*,mark size=1.6pt] table[x=vlen,y=n4k] {data/vlen_scaling.dat};
+\addplot[color=series3,mark=triangle*,mark size=2pt] table[x=vlen,y=n64k] {data/vlen_scaling.dat};
+\addplot[color=series2,mark=diamond*,mark size=2pt] table[x=vlen,y=n1m] {data/vlen_scaling.dat};
+\legend{ideal halving,$n=1024$,$n=4096$,$n=65{,}536$,$n=2^{20}$}
+\nextgroupplot[title={(b) instructions per element and pass}, xmode=log, log basis x=2,
+  xmin=180, xmax=1.5e6, xtick={256,1024,4096,65536,1048576}, xticklabels={256,1024,4096,$2^{16}$,$2^{20}$},
+  ymin=0, ymax=22, xlabel={$n$}, ylabel={instructions / ($n\cdot$passes)},
+  legend style={at={(0.97,0.55)},anchor=east,font=\scriptsize}]
+\addplot[base] table[x=n,y=scalar] {data/per_elem_pass_pow2.dat};
+\addplot[vlA] table[x=n,y=r128] {data/per_elem_pass_pow2.dat};
+\addplot[vlB] table[x=n,y=r256] {data/per_elem_pass_pow2.dat};
+\addplot[vlC] table[x=n,y=r512] {data/per_elem_pass_pow2.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=inksecondary,forget plot] table[x=n,y=scalar] {data/per_elem_pass_1000.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=series1,forget plot] table[x=n,y=r128] {data/per_elem_pass_1000.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=series2,forget plot] table[x=n,y=r256] {data/per_elem_pass_1000.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=series3,forget plot] table[x=n,y=r512] {data/per_elem_pass_1000.dat};
+\legend{scalar,RVV 128,RVV 256,RVV 512}
+\end{groupplot}
+\end{tikzpicture}

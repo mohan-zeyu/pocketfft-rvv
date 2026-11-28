@@ -1,0 +1,36 @@
+% RVV register model: VLEN, SEW, LMUL and strip-mining with vsetvl
+\begin{tikzpicture}[font=\scriptsize]
+% (a) one register at VLEN=256
+\node[anchor=west,font=\footnotesize\bfseries] at (0,2.35) {(a) one vector register, \VLEN{} = 256 bits};
+\foreach \e in {0,...,3} { \node[vreg,fill=series1!35,minimum width=1.0cm,anchor=south west] at (\e*1.0,1.55) {f64[\e]}; }
+\node[anchor=west,text=inksecondary] at (4.1,1.79) {SEW 64: 4 doubles};
+\foreach \e in {0,...,7} { \node[vreg,fill=series2!35,minimum width=0.5cm,anchor=south west] at (\e*0.5,0.85) {\e}; }
+\node[anchor=west,text=inksecondary] at (4.1,1.09) {SEW 32: 8 floats};
+% (b) LMUL grouping
+\node[anchor=west,font=\footnotesize\bfseries] at (7.3,2.35) {(b) register groups (32 architectural registers)};
+\foreach \r in {0,...,15} {
+  \pgfmathsetmacro\xx{7.3+\r*0.52}
+  \node[vreg,fill=gridc!60,minimum width=0.48cm,anchor=south west,font=\tiny] at (\xx,1.55) {v\r};
+}
+\node[anchor=west,text=inkmuted] at (15.65,1.79) {\dots v31};
+\draw[series1,line width=1pt,rounded corners=1pt] (7.3+2*0.52-0.02,1.52) rectangle (7.3+4*0.52-0.02,2.06);
+\node[text=series1,anchor=north] at (7.3+3*0.52-0.02,1.5) {LMUL 2};
+\draw[series2,line width=1pt,rounded corners=1pt] (7.3+4*0.52-0.02,1.52) rectangle (7.3+8*0.52-0.02,2.06);
+\node[text=series2,anchor=north] at (7.3+6*0.52-0.02,1.5) {LMUL 4};
+\draw[series3,line width=1pt,rounded corners=1pt] (7.3+8*0.52-0.02,1.52) rectangle (7.3+16*0.52-0.02,2.06);
+\node[text=series3!80!black,anchor=north] at (7.3+12*0.52-0.02,1.5) {LMUL 8: one operand = 8 registers};
+\node[anchor=west,text=inksecondary,align=left] at (7.3,0.75) {$\mathrm{VLMAX} = \VLEN/\mathrm{SEW}\times\mathrm{LMUL}$:\quad
+  e.g.\ double, LMUL 2: 4 / 8 / 16 lanes at \VLEN{} 128 / 256 / 512};
+% (c) strip-mining
+\node[anchor=west,font=\footnotesize\bfseries] at (0,-0.2) {(c) strip-mining a loop of 11 elements with \code{vl = vsetvl(remaining)} (VLMAX = 4)};
+\foreach \e in {0,...,10} {
+  \pgfmathtruncatemacro\c{\e<4 ? 1 : (\e<8 ? 2 : 3)}
+  \ifnum\c=1 \def\cc{series1!40}\fi \ifnum\c=2 \def\cc{series2!40}\fi \ifnum\c=3 \def\cc{series3!45}\fi
+  \node[vreg,fill=\cc,minimum width=0.62cm,anchor=south west] at (\e*0.65,-1.15) {\e};
+}
+\draw[decorate,decoration={brace,amplitude=3pt,mirror},inksecondary] (0,-1.22) -- (4*0.65-0.05,-1.22) node[midway,below=3pt,text=inksecondary] {\code{vl}=4};
+\draw[decorate,decoration={brace,amplitude=3pt,mirror},inksecondary] (4*0.65,-1.22) -- (8*0.65-0.05,-1.22) node[midway,below=3pt,text=inksecondary] {\code{vl}=4};
+\draw[decorate,decoration={brace,amplitude=3pt,mirror},inksecondary] (8*0.65,-1.22) -- (11*0.65-0.05,-1.22) node[midway,below=3pt,text=inksecondary] {\code{vl}=3 (tail)};
+\node[anchor=north west,text=inksecondary,align=left,text width=8.3cm] at (7.6,-0.55) {The last chunk simply runs with a shorter \code{vl}: no
+scalar remainder loop and no \VLEN{} constant in the code. The same binary runs 3 chunks at \VLEN{} 256 and 2 at \VLEN{} 512.};
+\end{tikzpicture}

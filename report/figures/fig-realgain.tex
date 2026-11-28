@@ -1,0 +1,19 @@
+% real transforms n=65536 double, clang: before the framework fixes vs final (docs/performance-report.md sections 2.4, 2.6, 7)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.3cm,y descriptions at=edge left},
+  ybar, width=0.5\linewidth, height=5.2cm, /pgf/bar width=9pt, ymin=0, ymax=17,
+  symbolic x coords={128,256,512}, xtick={128,256,512}, xticklabels={\VLEN{} 128,\VLEN{} 256,\VLEN{} 512},
+  x tick label style={font=\scriptsize,text=inkprimary},
+  ylabel={speed-up vs scalar (no plan cache)}, ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.25,
+  nodes near coords={\pgfmathprintnumber[fixed,precision=1]{\pgfplotspointmeta}\tms},
+  nodes near coords style={font=\tiny,text=inksecondary},
+  every axis plot/.append style={line width=0.4pt,draw=white}]
+\nextgroupplot[title={\code{r2c}, $n=65{,}536$, double, clang}, legend style={at={(0.03,0.97)},anchor=north west,font=\scriptsize}]
+\addplot[fill=blue200] coordinates {(128,2.36) (256,2.88) (512,3.26)};
+\addplot[fill=series1] coordinates {(128,4.24) (256,7.89) (512,14.17)};
+\legend{real passes only,+ pack/unpack and copy fast path (final)}
+\nextgroupplot[title={\code{c2r}, $n=65{,}536$, double, clang}]
+\addplot[fill=blue200] coordinates {(128,2.45) (256,3.01) (512,3.42)};
+\addplot[fill=series1] coordinates {(128,4.33) (256,8.05) (512,14.48)};
+\end{groupplot}
+\end{tikzpicture}

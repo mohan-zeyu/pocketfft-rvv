@@ -1,0 +1,14 @@
+% float speed-up vs double speed-up for every matched configuration of the final matrix
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth, height=6.2cm, xmin=1, xmax=20, ymin=1, ymax=38,
+  xlabel={double: scalar / RVV}, ylabel={float: scalar / RVV},
+  ymajorgrids, xmajorgrids, axis x line*=bottom, axis y line*=left,
+  legend style={at={(0.03,0.97)},anchor=north west,font=\scriptsize}]
+\addplot[only marks,mark=*,mark size=1.6pt,color=series1,mark options={fill=series1,fill opacity=0.6}] table[x=sdouble,y=sfloat] {data/fvd_128.dat};
+\addplot[only marks,mark=square*,mark size=1.5pt,color=series2,mark options={fill=series2,fill opacity=0.6}] table[x=sdouble,y=sfloat] {data/fvd_256.dat};
+\addplot[only marks,mark=triangle*,mark size=2pt,color=series3,mark options={fill=series3,fill opacity=0.6}] table[x=sdouble,y=sfloat] {data/fvd_512.dat};
+\addplot[inksecondary,dashed,line width=0.7pt,domain=1:20,samples=2] {x};
+\addplot[inksecondary,dotted,line width=0.9pt,domain=1:19,samples=2] {2*x};
+\legend{\VLEN{} 128,\VLEN{} 256,\VLEN{} 512,$y=x$,$y=2x$}
+\end{axis}
+\end{tikzpicture}

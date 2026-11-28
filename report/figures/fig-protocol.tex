@@ -1,0 +1,18 @@
+% three-tier evaluation protocol
+\begin{tikzpicture}[font=\scriptsize, node distance=6mm]
+\tikzset{tier/.style={draw=#1,fill=#1!8,rounded corners=3pt,text width=4.6cm,align=left,inner sep=5pt,line width=0.8pt,minimum height=4.3cm,anchor=north}}
+\node[tier=good] (t1) at (0,0) {\textbf{Tier 1 -- QEMU trend}\hfill\textcolor{good}{\textbf{done}}\\[3pt]
+ dynamic instruction counts per transform (\code{libinsn}, $(11-1)/10$ differencing); instruction classes (\code{librvvclass});
+ \VLEN{} 128 / 256 / 512 with one binary; clang 23 and GCC 15.3; correctness matrices at every \VLEN{}.\\[3pt]
+ \textit{Answers:} correctness, optimisation trend, \VLEN{} scaling. \textit{Cannot answer:} time.};
+\node[tier=series2] (t2) at (5.4,0) {\textbf{Tier 2 -- RISC-V hardware}\hfill\textcolor{series2!80!black}{\textbf{procedure ready}}\\[3pt]
+ \code{fft\_bench} ns/transform (median of $\ge$5 launches of $\ge$0.5\,s), pinned core, \code{performance} governor, thermal log;
+ \code{perf stat} cycles/instructions on $N$ and $2N$ repetitions; K1 (X60, \VLEN{} 256) and SG2044 (C920v2, \VLEN{} 128) or K3 (X100).\\[3pt]
+ \textit{Answers:} the real speed-up (cycle ratio); validates the QEMU counts.};
+\node[tier=series7] (t3) at (10.8,0) {\textbf{Tier 3 -- x86 / ARM counterparts}\hfill\textcolor{series7}{\textbf{counts done}}\\[3pt]
+ the same driver and header built for x86-64 (AVX2) and aarch64 (NEON), counted under QEMU; native x86 wall time and
+ FFTW 3.3.11 for context; on hardware: cycles per point and flop/cycle so the comparison is per-core efficiency.\\[3pt]
+ \textit{Answers:} ``pocketfft as shipped'' per ISA.};
+\draw[arr,line width=1pt] (t1.east) -- (t2.west);
+\draw[arr,line width=1pt] (t2.east) -- (t3.west);
+\end{tikzpicture}

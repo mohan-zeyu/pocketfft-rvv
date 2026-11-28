@@ -1,0 +1,26 @@
+% register budget per radix out of 32 vector registers (counts from docs/design.md 2.6; assignment illustrative)
+\begin{tikzpicture}[font=\scriptsize]
+\def\rw{0.42}
+\newcommand{\regrow}[3]{% y, label, list of colour/count/text
+  \node[anchor=east,align=right] at (-0.15,#1+0.2) {#2};
+  \def\pos{0}
+  \foreach \c/\m/\t in {#3} {
+    \pgfmathsetmacro\xa{\pos*\rw}
+    \pgfmathsetmacro\xb{(\pos+\m)*\rw}
+    \fill[\c] (\xa,#1) rectangle (\xb-0.04,#1+0.4);
+    \foreach \r in {1,...,\m} \draw[white,line width=0.5pt] ({\xa+\r*\rw-0.02},#1) -- ++(0,0.08) ({\xa+\r*\rw-0.02},#1+0.4) -- ++(0,-0.08);
+    \node[font=\tiny,fill=white,fill opacity=0.75,text opacity=1,inner sep=1pt,rounded corners=1pt] at ({(\xa+\xb)/2},#1+0.2) {\t};
+    \pgfmathsetmacro\np{\pos+\m}
+    \global\let\pos\np
+  }
+}
+\regrow{0}{radix 2, LMUL 4}{series1!45/8/input a,series1!45/8/input b,series2!45/8/twiddle w,gridc/8/free}
+\regrow{-0.7}{radix 3, LMUL 2}{series1!45/12/3 inputs,series7!35/16/temporaries and twiddle ($\approx$\,7 tuples in total),gridc/4/free}
+\regrow{-1.4}{radix 5, LMUL 1}{series1!45/20/$\approx$\,20 live: 5 inputs{,} 4 sums/differences{,} 2 products{,} twiddle,gridc/12/free}
+\regrow{-2.1}{radix 8, LMUL 1}{series1!45/20/$\approx$\,20 live: inputs and partial sums of the 8-point butterfly,gridc/12/free}
+\foreach \r in {0,8,16,24,32} \node[lbl] at ({\r*\rw-0.02},0.62) {v\r};
+\node[lbl,anchor=north west,text width=13.3cm,align=left] at (0,-2.3) {Each complex value is a (re, im) pair, i.e.\ $2\times$LMUL registers.
+Larger LMUL means fewer instructions but LMUL-times the footprint; the defaults are the largest per-radix values that keep every
+instantiation spill-free in both compilers. Radix 4 at LMUL 2 (4 inputs + 4 temporaries + twiddle, $\approx$\,10 tuples) fits only through
+register reuse and is not drawn.};
+\end{tikzpicture}

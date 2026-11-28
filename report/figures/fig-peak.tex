@@ -1,0 +1,12 @@
+% per-core peak of the target cores (Nassyr et al., arXiv 2608.28097, via docs/related-work.md section 5)
+\begin{tikzpicture}
+\begin{axis}[xbar, width=0.62\linewidth, height=3.9cm, bar width=9pt, xmin=0, xmax=24,
+  symbolic y coords={sg,x100,x60}, ytick={x60,x100,sg},
+  yticklabels={{SpacemiT X60 (K1), 1.6\,GHz, \VLEN{} 256},{SpacemiT X100 (K3), 2.2\,GHz, \VLEN{} 256},{XuanTie C920v2 (SG2044), 2.6\,GHz, \VLEN{} 128}},
+  y tick label style={font=\scriptsize,text=inkprimary}, xlabel={peak FP64 GFLOP/s per core},
+  xmajorgrids, axis x line*=bottom, axis y line*=left, enlarge y limits=0.3,
+  nodes near coords, nodes near coords style={font=\scriptsize,text=inkprimary,anchor=west},
+  every axis plot/.append style={draw=white,line width=0.4pt}]
+\addplot[fill=series1] coordinates {(12.8,x60) (17.6,x100) (20.8,sg)};
+\end{axis}
+\end{tikzpicture}

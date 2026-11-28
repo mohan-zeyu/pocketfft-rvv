@@ -1,0 +1,53 @@
+% ============================================================================================
+\section{Upstreaming and adoption}
+\label{sec:adoption}
+% ============================================================================================
+
+pocketfft's \code{cpp} branch merges contributions within days (PR\,\#27 meson 2026-01-08, \#28 2026-02-26, \#30 namespace
+2026-04-10, \#31 RVV 2026-05-01, \#32 2026-06-30, \code{POCKETFFT\_NO\_EXCEPTIONS} 2026-10-18). Because PR\,\#31 was accepted
+as a three-line \code{VLEN} entry with the maintainer expecting no 1-D speed-up, this PR must come with hardware numbers for
+1-D and batched transforms. \Cref{fig:roadmap} shows the path from that PR to users.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-roadmap}}
+\caption[Upstreaming and adoption path]{Upstreaming and adoption path. Solid: the main path from the pocketfft PR through the consumers' submodule bumps
+to distribution packages; dashed: follow-up work.}
+\label{fig:roadmap}
+\end{figure}
+
+The plan-cache recommendation deserves emphasis because it is independent of RVV: with the plan reused, the $n=4096$
+\code{c2c} call costs 74,013 instead of 111,348 instructions with RVV and 329,034 instead of 453,387 in the scalar build --
+a 25--35\,\% saving, free for the repeated same-length calls that dominate real workloads.
+
+% ============================================================================================
+\section{Conclusions and future work}
+\label{sec:conclusion}
+% ============================================================================================
+
+pocketfft-RVV adds a vector-length-agnostic RVV~1.0 intrinsics backend to the FFT library that NumPy, PyTorch and ITK
+vendor, exactly where those frameworks spend their FFT time on RISC-V: the single 1-D transform and the residual lines of
+batched transforms. Its design follows directly from the hardware evidence -- nf=2 segment loads to split complex data,
+shuffle-free complex arithmetic, no \code{vrgather}, unit-stride access wherever the pass geometry allows it, LMUL chosen
+per radix against the 32-register budget -- and from the consumers' call patterns, which make plan construction, copies and
+half-complex repacking as important as the passes.
+
+\begin{keybox}[title={Summary of results (QEMU instruction counts; hardware timing pending)}]
+\begin{itemize}[leftmargin=1.2em]
+\item Kernel (NumPy per-row path), double c2c, clang 23: 2.2\tms{} / 4.3\tms{} / 8.3\tms{} fewer instructions at
+  \VLEN{} 128 / 256 / 512 for $n=4096$; 2.4\tms{} / 4.8\tms{} / 9.6\tms{} for $n=65{,}536$; float about twice the double gain.
+\item Public API without plan cache (NumPy/PyTorch): \code{c2c} 2.0--5.1\tms{} at \VLEN{} 256; \code{r2c}/\code{c2r} up
+  to 7.9\tms{} / 8.1\tms{} ($n=65{,}536$), 14\tms{} at \VLEN{} 512.
+\item One binary at every \VLEN{}; instruction count halves per \VLEN{} doubling; 3.7--4\tms{} fewer instructions than the
+  x86-64 AVX2 build of the same library.
+\item Accuracy unchanged: worst \num{1.4e-15} / \num{3.7e-7} vs FFTW and \num{2.7e-16} / \num{1.2e-7} vs NumPy; bit-identical
+  across \VLEN{}s; no API change; unchanged code on every other ISA.
+\end{itemize}
+\end{keybox}
+
+\paragraph{Future work.} (1) Hardware timing on K1 and SG2044/K3 following \cref{sec:hardware} -- the decisive remaining
+step. (2) A length threshold for tiny transforms and per-core LMUL tables (radix 5 at LMUL 2 is a measured candidate).
+(3) Build mode (b) for \code{rv64gc} distributions. (4) Radix-7/11 butterflies, vectorised Bluestein chirps and
+\code{radfg}/\code{radbg}. (5) Instantiating the intrinsics kernels for the batched lines, replacing the 256-bit generic
+vectors. (6) Isolating the $n=2^{20}$ efficiency gap. (7) A GCC bug report on RVV tuple register allocation. (8) The ducc0
+port that would bring the same gains to SciPy.

@@ -1,0 +1,68 @@
+% public API without plan cache: speed-up vs n, per type and compiler (results/final_insns.csv)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=4 by 2,horizontal sep=0.55cm,vertical sep=1.5cm,y descriptions at=edge left},
+  width=0.31\linewidth, height=4.8cm, xmode=log, log basis x=2,
+  xmin=700, xmax=1.6e6, xtick={1024,4096,65536,1048576}, xticklabels={$2^{10}$,$2^{12}$,$2^{16}$,$2^{20}$},
+  ymin=0, ymax=29, ymajorgrids, axis x line*=bottom, axis y line*=left,
+  title style={font=\scriptsize\bfseries}, tick label style={font=\tiny}]
+\nextgroupplot[title={\code{c2c} double}, ylabel={speed-up (instructions)},
+  legend to name=apileg, legend columns=6, legend style={font=\scriptsize}]
+\addplot[vlA] table[x=n,y=s128] {data/final_c2c_c0_double_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_c2c_c0_double_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_c2c_c0_double_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_c2c_c0_double_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_c2c_c0_double_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_c2c_c0_double_gcc.dat};
+\legend{clang \VLEN{} 128,GCC 128,clang 256,GCC 256,clang 512,GCC 512}
+\nextgroupplot[title={\code{c2c} float}]
+\addplot[vlA] table[x=n,y=s128] {data/final_c2c_c0_float_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_c2c_c0_float_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_c2c_c0_float_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_c2c_c0_float_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_c2c_c0_float_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_c2c_c0_float_gcc.dat};
+\nextgroupplot[title={\code{r2c} double}]
+\addplot[vlA] table[x=n,y=s128] {data/final_r2c_c0_double_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_r2c_c0_double_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_r2c_c0_double_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_r2c_c0_double_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_r2c_c0_double_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_r2c_c0_double_gcc.dat};
+\nextgroupplot[title={\code{r2c} float}]
+\addplot[vlA] table[x=n,y=s128] {data/final_r2c_c0_float_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_r2c_c0_float_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_r2c_c0_float_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_r2c_c0_float_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_r2c_c0_float_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_r2c_c0_float_gcc.dat};
+\nextgroupplot[title={\code{c2c} double, plan reused}, ylabel={speed-up (instructions)}]
+\addplot[vlA] table[x=n,y=s128] {data/final_c2c_c16_double_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_c2c_c16_double_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_c2c_c16_double_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_c2c_c16_double_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_c2c_c16_double_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_c2c_c16_double_gcc.dat};
+\nextgroupplot[title={\code{c2c} float, plan reused}]
+\addplot[vlA] table[x=n,y=s128] {data/final_c2c_c16_float_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_c2c_c16_float_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_c2c_c16_float_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_c2c_c16_float_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_c2c_c16_float_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_c2c_c16_float_gcc.dat};
+\nextgroupplot[title={\code{c2r} double}]
+\addplot[vlA] table[x=n,y=s128] {data/final_c2r_c0_double_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_c2r_c0_double_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_c2r_c0_double_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_c2r_c0_double_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_c2r_c0_double_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_c2r_c0_double_gcc.dat};
+\nextgroupplot[title={\code{c2r} float}]
+\addplot[vlA] table[x=n,y=s128] {data/final_c2r_c0_float_clang.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_c2r_c0_float_gcc.dat};
+\addplot[vlB] table[x=n,y=s256] {data/final_c2r_c0_float_clang.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_c2r_c0_float_gcc.dat};
+\addplot[vlC] table[x=n,y=s512] {data/final_c2r_c0_float_clang.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_c2r_c0_float_gcc.dat};
+\end{groupplot}
+\node[anchor=north] at ($(group c1r2.south)!0.5!(group c4r2.south)+(0,-0.75)$) {\pgfplotslegendfromname{apileg}};
+\end{tikzpicture}

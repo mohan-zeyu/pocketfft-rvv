@@ -1,0 +1,180 @@
+% ============================================================================================
+\section{The complex passes}
+\label{sec:complex}
+% ============================================================================================
+
+The RVV passes vectorise \emph{across butterflies}: the lanes of a vector are different $(i,k)$ pairs that execute the
+same arithmetic. This section describes the register representation, the butterflies, the four loop shapes that map
+butterflies to lanes, and how LMUL is chosen.
+
+\subsection{Split real/imaginary in registers, interleaved in memory}
+
+The register representation is planar -- one vector of real parts and one of imaginary parts per complex vector --
+produced by the nf=2 segment loads and consumed by nf=2 segment stores (\cref{fig:segload}). Consequently a complex
+addition or subtraction is two vector instructions and a complex multiplication is four; multiplication by
+$\pm\mathrm{i}$ is a register swap plus one \code{vfneg}; multiplication by $e^{\pm\mathrm{i}\pi/4}$ in the radix-8
+butterfly is two additions and two \code{.vf} multiplications; and conjugation needs no instruction at all, because
+\code{twmul} selects the \code{vfmacc}/\code{vfnmsac} arrangement at compile time from the template parameter
+\code{fwd} (\cref{fig:cmul}). There is no \code{vrgather}, no \code{vslide} and no mask-controlled permutation in any
+pass; the instruction stream of a pass is 77\,\% vector instructions, of which 78\,\% are floating-point arithmetic
+(\cref{sec:perf-compilers}).
+
+\begin{lstlisting}
+// pocketfft's special_mul<fwd>: fwd -> a*conj(w), bwd -> a*w  (pocketfft_rvv.h, ops<T,L>)
+static POCKETFFT_RVV_INLINE cvec twmul(bool fwd, cvec a, cvec w, size_t vl)
+  {
+  vec ar = re(a), ai = im(a), wr = re(w), wi = im(w);
+  return fwd ? mk(R::fmacc (R::mul(ar, wr, vl), ai, wi, vl),    //  a.r*w.r + a.i*w.i
+                  R::fnmsac(R::mul(ai, wr, vl), ar, wi, vl))    //  a.i*w.r - a.r*w.i
+             : mk(R::fnmsac(R::mul(ar, wr, vl), ai, wi, vl),    //  a.r*w.r - a.i*w.i
+                  R::fmacc (R::mul(ar, wi, vl), ai, wr, vl));   //  a.r*w.i + a.i*w.r
+  }
+\end{lstlisting}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-cmul}}
+\caption[Complex arithmetic on split registers]{Complex arithmetic on split registers: (a) twiddle multiplication as \code{vfmul}\,+\,\code{vfmacc} and
+\code{vfmul}\,+\,\code{vfnmsac}, the shuffle-free form recommended in FFTW issue \#371; (b) multiplication by
+$-\mathrm{i}$ is a renaming plus one negation; (c) the resulting instruction costs.}
+\label{fig:cmul}
+\end{figure}
+
+\subsection{Butterflies}
+
+Each butterfly (\code{bf2}, \code{bf3}, \code{bf4}, \code{bf5}, \code{bf8}) is one \code{always\_inline} static function
+that processes \code{vl} lanes. It receives base pointers and $j$-strides --
+\code{cc0}\,=\,$\&\mathrm{CC}(i,0,k)$, \code{ccj}\,=\,\code{ido}, \code{ch0}\,=\,$\&\mathrm{CH}(i,k,0)$,
+\code{chj}\,=\,$\mathtt{ido}\cdot l_1$ -- instead of $(i,k,\mathtt{ido},l_1)$, so no address arithmetic is repeated per
+call. The bodies are direct transcriptions of pocketfft's scalar \code{pass2}...\code{pass8} onto \code{ops<T0,LMUL>}:
+\code{bf3} and \code{bf5} use the constant rotations ($\cos 2\pi/3$, $\sin 2\pi/3$, $\cos 2\pi/5$, \dots) as \code{.vf}
+scalar operands, \code{bf8} implements pocketfft's \code{ROTX45}/\code{ROTX135}. \Cref{fig:bf4} shows the radix-4
+butterfly exactly as written.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.9\linewidth}{!}{\input{figures/fig-bf4}}
+\caption[The radix-4 butterfly \code{bf4}]{The radix-4 butterfly \code{bf4} (\code{pocketfft\_rvv.h} lines 280--292) as a signal-flow graph. Output 0
+needs no twiddle; outputs 1--3 are multiplied by $\mathrm{WA}(0..2,i)$ through \code{twm}, which compiles to nothing
+when the context carries no twiddles (the $i=0$ column and the \code{ido}\,=\,1 pass).}
+\label{fig:bf4}
+\end{figure}
+
+\subsection{Loop shapes: which index runs across the lanes}
+\label{sec:loopshapes}
+
+The driver \code{drive<fwd,T0,LMUL,BF>} (\code{pocketfft\_rvv.h} lines 360--424) chooses, per pass, which index runs
+across the lanes (\cref{fig:loopshapes,tab:loopshapes}). Each chunk is \code{vl = vsetvl(remaining)} lanes long, so
+partial vectors at the end of every row are handled by the hardware's vector-length register: there is no scalar
+remainder loop and no \VLEN{} constant anywhere.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-loopshapes}}
+\caption[The four loop shapes of \code{drive}]{The four loop shapes of \code{drive} on the $(i,k)$ grid of one pass (columns $i<\mathtt{ido}$, rows
+$k<l_1$). Coloured runs are vector chunks of \code{vl} lanes. Mode A is preferred because unit-stride segment loads are
+the cheapest way to de-interleave complex data and its twiddle vectors come straight from memory; mode B accepts strided
+accesses when \code{ido} is too small for a vector but then pays nothing for twiddles.}
+\label{fig:loopshapes}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption[Loop shapes of the complex passes]{Loop shapes of the complex passes (\file{docs/design.md} \S2.4).}
+\label{tab:loopshapes}
+\begin{tabularx}{\linewidth}{@{}P{2.3cm} P{3.4cm} P{2.0cm} Y Y P{2.4cm}@{}}
+\toprule
+shape & when & lanes & input & output & twiddles\\
+\midrule
+W: \code{ido}\,=\,1 & last pass of a power-of-two plan & consecutive $k$ & strided segment load, stride $ip$ & \textbf{unit-stride} segment store & none\\
+$i=0$ column & always, before the twiddled columns & consecutive $k$ & strided, stride $\mathtt{ido}\cdot ip$ & strided, stride \code{ido} & none\\
+mode A & $\mathtt{ido}-1 \ge (\mathrm{vlmax}+1)/2$ & consecutive $i$, fixed $k$ & \textbf{unit-stride} segment loads & unit-stride segment stores & \textbf{vectors} from memory\\
+mode B & otherwise (small \code{ido}: last two or three passes) & consecutive $k$, fixed $i$ & strided, stride $\mathtt{ido}\cdot ip$ & strided, stride \code{ido} & \textbf{broadcast} \code{vfmv.v.f}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The access policy is a compile-time template parameter of the context \code{ctx<T0,LM,TWM,SI,SO>} (strided or unit
+input \code{SI}, output \code{SO}; twiddles none / vectors / broadcast \code{TWM}), so the butterfly bodies contain no
+run-time stride tests. \Cref{fig:modeflow} shows the control flow; the only \VLEN{}-dependent decision, mode A versus B,
+reads \code{vsetvlmax} at run time.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\linewidth}{!}{\input{figures/fig-modeflow}}
+\caption[Control flow of \code{drive}]{Control flow of \code{drive}. One binary takes different branches at different \VLEN{}s, yet produces
+bit-identical results because every lane executes the same operation sequence (\cref{sec:verif-results}).}
+\label{fig:modeflow}
+\end{figure}
+
+\paragraph{Which shapes run in practice.} Applying the factorisation rule of \cref{sec:bg-fft} and the test of
+\cref{fig:modeflow} to representative lengths gives the \emph{pass maps} of \cref{fig:passmap-complex}, computed by
+\file{report/tools/prepare\_data.py} with the same arithmetic as the code. Almost every twiddled pass runs in mode A;
+mode B appears only where \code{ido} is small relative to \code{vlmax} -- for example the radix-8 pass with
+$\mathtt{ido}=4$ of $n=2^{20}$ at \VLEN{} 512 (double), or the $\mathtt{ido}=5$ radix-5 pass of $n=1000$ in float at
+\VLEN{} 512. Counting butterflies instead of passes (\cref{fig:bfly-access}) shows that 62--87\,\% of all butterflies of
+$n\ge 1000$ use unit-stride loads and stores; the strided remainder is dominated by the final \code{ido}\,=\,1 pass,
+whose stores are unit-stride.
+
+\begin{figure}[htbp]
+\centering
+{\scriptsize\setlength{\tabcolsep}{3.2pt}\input{data/passmap_complex}}
+\caption[Pass maps of complex plans]{Pass maps of complex plans: factor order, pass geometry and the loop shape \code{drive} selects for each
+pass at each \VLEN{} (W = whole \code{ido}\,=\,1 pass, A = mode A, B = mode B; every pass with $\mathtt{ido}>1$ also runs
+its $i=0$ column first). Generated from the factorisation and mode rules of the code, not measured.}
+\label{fig:passmap-complex}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig-bfly-access}
+\caption[Share of butterflies by memory-access pattern]{Share of butterflies by memory-access pattern for double complex transforms at \VLEN{} 128 / 256 / 512 (one bar
+each), derived from the loop structure of \code{drive} and the factorisation. A butterfly in mode A uses unit-stride
+segment loads and stores; the $i=0$ column and mode B use strided segment accesses; the \code{ido}\,=\,1 pass loads
+strided and stores unit-stride. This is an analytic count of butterflies, not a cycle measurement.}
+\label{fig:bfly-access}
+\end{figure}
+
+\subsection{Vector-length agnosticism}
+
+Every loop is strip-mined with \code{vsetvl}; mode selection reads \code{vsetvlmax} at run time; twiddle generation and
+the copy helpers are strip-mined the same way; and no code depends on \code{\_\_riscv\_v\_fixed\_vlen} or
+\code{-mrvv-vector-bits}. The evidence is twofold: one binary passes the complete correctness matrix at \VLEN{} 128,
+256 and 512 with bit-identical results (\cref{sec:verif}), and its instruction count halves each time \VLEN{} doubles
+(\cref{sec:perf-vlen}: $n=65{,}536$ kernel 2.83\,M $\rightarrow$ 1.42\,M $\rightarrow$ 0.72\,M). \VLEN{} 1024 (the
+SpacemiT K3's AI cores) is covered by construction but was not run.
+
+\subsection{LMUL choice and register budget}
+\label{sec:lmul}
+
+A larger LMUL means fewer instructions -- each instruction does LMUL times the work, there are fewer loop iterations
+and fewer \code{vsetvl} -- but LMUL times the register footprint. The per-radix defaults are the largest values that
+keep every instantiation spill-free in both compilers (\cref{tab:lmul,fig:regbudget}). On the X60, LMUL\,>\,1 is
+executed as LMUL m1-sized pieces (no throughput gain, only fewer instructions); on the C920v2 (\VLEN{} 128) LMUL 2 is the
+natural way to get 256-bit work items. The measured LMUL sweep is in \cref{sec:opt-lmul}.
+
+\begin{table}[htbp]
+\centering\small
+\caption[LMUL per radix and register budget]{LMUL per radix and the register budget behind it (\file{docs/design.md} \S2.6).}
+\label{tab:lmul}
+\begin{tabular}{@{}l c l@{}}
+\toprule
+radix & LMUL (\code{POCKETFFT\_RVV\_LMUL*}) & register budget (32 vector registers)\\
+\midrule
+2 & 4 & 2 inputs + 1 twiddle = 3 complex tuples = 24 registers; outputs reuse inputs\\
+3 & 2 & 3 inputs + temporaries + twiddle $\approx$ 7 tuples = 28 registers\\
+4 & 2 & 4 inputs + 4 temporaries + twiddle $\approx$ 10 tuples; fits with reuse\\
+5 & 1 & 5 inputs, 4 sums/differences, 2 partial products, twiddle: $\approx$ 20 registers\\
+8 & 1 & $\approx$ 20 registers live\\
+real passes & 4 / 2 / 2 / 1 & radix 2/3/4/5; the edge loops run at LMUL 4 (no twiddles, little state)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.95\linewidth}{!}{\input{figures/fig-regbudget}}
+\caption[Register budget of the complex butterflies]{Register budget of the complex butterflies at their default LMUL (register counts from the design document;
+the placement within v0--v31 is illustrative -- the compiler assigns registers).}
+\label{fig:regbudget}
+\end{figure}

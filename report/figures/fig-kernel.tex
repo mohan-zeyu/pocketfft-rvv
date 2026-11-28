@@ -1,0 +1,32 @@
+% kernel (plan cached, in place): instructions and speed-up vs n
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.7cm},
+  width=0.5\linewidth, height=6.2cm, xmode=log, log basis x=2,
+  xmin=180, xmax=1.5e6, xtick={256,1024,4096,65536,1048576}, xticklabels={256,1024,4096,$2^{16}$,$2^{20}$},
+  xlabel={$n$}, ymajorgrids, xmajorgrids, axis x line*=bottom, axis y line*=left]
+\nextgroupplot[title={(a) instructions per transform (clang 23)}, ymode=log, ymin=2000, ymax=3e8,
+  ylabel={dynamic instructions},
+  legend style={at={(0.03,0.97)},anchor=north west,font=\scriptsize}]
+\addplot[base] table[x=n,y=scalar] {data/kernel_clang_pow2.dat};
+\addplot[vlA] table[x=n,y=r128] {data/kernel_clang_pow2.dat};
+\addplot[vlB] table[x=n,y=r256] {data/kernel_clang_pow2.dat};
+\addplot[vlC] table[x=n,y=r512] {data/kernel_clang_pow2.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=inksecondary,forget plot] table[x=n,y=scalar] {data/kernel_clang_1000.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=series1,forget plot] table[x=n,y=r128] {data/kernel_clang_1000.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=series2,forget plot] table[x=n,y=r256] {data/kernel_clang_1000.dat};
+\addplot[only marks,mark=o,mark size=2.2pt,color=series3,forget plot] table[x=n,y=r512] {data/kernel_clang_1000.dat};
+\legend{scalar (rv64gc),RVV \VLEN{} 128,RVV \VLEN{} 256,RVV \VLEN{} 512}
+\nextgroupplot[title={(b) speed-up vs own scalar build}, ymin=0, ymax=14.5, ylabel={scalar / RVV (instructions)},
+  legend style={at={(0.03,0.97)},anchor=north west,font=\scriptsize,legend columns=3}]
+\addplot[vlA] table[x=n,y=s128] {data/kernel_clang_pow2.dat};
+\addplot[vlB] table[x=n,y=s256] {data/kernel_clang_pow2.dat};
+\addplot[vlC] table[x=n,y=s512] {data/kernel_clang_pow2.dat};
+\addplot[gccA] table[x=n,y=s128] {data/final_x2c_c16_double_gcc.dat};
+\addplot[gccB] table[x=n,y=s256] {data/final_x2c_c16_double_gcc.dat};
+\addplot[gccC] table[x=n,y=s512] {data/final_x2c_c16_double_gcc.dat};
+\addplot[only marks,mark=o,mark size=2.4pt,color=series1,forget plot] table[x=n,y=s128] {data/kernel_clang_1000.dat};
+\addplot[only marks,mark=o,mark size=2.4pt,color=series2,forget plot] table[x=n,y=s256] {data/kernel_clang_1000.dat};
+\addplot[only marks,mark=o,mark size=2.4pt,color=series3,forget plot] table[x=n,y=s512] {data/kernel_clang_1000.dat};
+\legend{clang 128,clang 256,clang 512,GCC 128,GCC 256,GCC 512}
+\end{groupplot}
+\end{tikzpicture}

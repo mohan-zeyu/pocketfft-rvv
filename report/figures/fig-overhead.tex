@@ -1,0 +1,18 @@
+% decomposition of a NumPy-style call (pocketfft::c2c without plan cache), clang 23, double, VLEN 256
+\begin{tikzpicture}
+\begin{axis}[
+  ybar stacked, width=0.9\linewidth, height=5.6cm, bar width=15pt, ymin=0, ymax=100,
+  symbolic x coords={s1024,r1024,s4096,r4096,s65536,r65536,s1048576,r1048576}, xtick=data,
+  xticklabels={scalar,RVV,scalar,RVV,scalar,RVV,scalar,RVV}, x tick label style={font=\scriptsize,text=inkprimary},
+  ylabel={share of the call's instructions (\%)},
+  ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.08,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=3,font=\scriptsize},
+  every axis plot/.append style={line width=0.4pt,draw=white},
+  extra x ticks={s1024,s4096,s65536,s1048576}, extra x tick labels={{$n=1024$},{$n=4096$},{$n=65{,}536$},{$n=2^{20}$}},
+  extra x tick style={tick label style={yshift=-12pt,xshift=21pt,font=\scriptsize,text=inkprimary},major tick length=0pt,grid=none}]
+\addplot[fill=series1] table[x=key,y=kern] {data/overhead_bars.dat};
+\addplot[fill=series4] table[x=key,y=copy] {data/overhead_bars.dat};
+\addplot[fill=series2] table[x=key,y=plan] {data/overhead_bars.dat};
+\legend{transform (kernel on cached plan),plan lookup + \code{copy\_input/output},plan construction (twiddles)}
+\end{axis}
+\end{tikzpicture}

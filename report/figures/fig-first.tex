@@ -1,0 +1,22 @@
+% step 0: first RVV version vs GCC auto-vectorised scalar build (results/c2c_insns.txt)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.3cm},
+  ybar, width=0.52\linewidth, height=5.0cm, /pgf/bar width=4pt, ymin=0, ymax=2.6,
+  xtick=data, symbolic x coords={64,256,1000,1024,4096,65536,1048576},
+  xticklabels={64,256,1000,1024,4096,$2^{16}$,$2^{20}$}, x tick label style={font=\scriptsize},
+  ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.09,
+  ylabel={scalar / RVV v0 (instructions)}, xlabel={$n$},
+  every axis plot/.append style={line width=0.4pt,draw=white}]
+\nextgroupplot[title={double, \code{c2c} API (GCC 15, no cache)},legend style={at={(0.02,0.98)},anchor=north west,legend columns=3}]
+\addplot[fill=series1] table[x=n,y=x128] {data/first_double.dat};
+\addplot[fill=series2] table[x=n,y=x256] {data/first_double.dat};
+\addplot[fill=series3] table[x=n,y=x512] {data/first_double.dat};
+\draw[critical,dashed,line width=0.8pt] (rel axis cs:0,0.3846) -- (rel axis cs:1,0.3846);
+\legend{\VLEN{} 128,256,512}
+\nextgroupplot[title={float},ylabel={}]
+\addplot[fill=series1] table[x=n,y=x128] {data/first_float.dat};
+\addplot[fill=series2] table[x=n,y=x256] {data/first_float.dat};
+\addplot[fill=series3] table[x=n,y=x512] {data/first_float.dat};
+\draw[critical,dashed,line width=0.8pt] (rel axis cs:0,0.3846) -- (rel axis cs:1,0.3846);
+\end{groupplot}
+\end{tikzpicture}

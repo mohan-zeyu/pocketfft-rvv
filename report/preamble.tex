@@ -1,0 +1,163 @@
+% preamble.tex - packages, colours and styles of the pocketfft-RVV technical report (XeLaTeX / tectonic)
+\usepackage[a4paper,top=2.4cm,bottom=2.6cm,left=2.3cm,right=2.3cm,headheight=16pt]{geometry}
+\usepackage{fontspec}
+\usepackage{libertinus-otf}
+\setmonofont{inconsolata.otf}[Scale=MatchLowercase]
+\usepackage[table]{xcolor}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,makecell,multirow,colortbl,array,longtable}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont={bf,color=inkprimary},textfont={color=inkprimary},skip=6pt,justification=raggedright,singlelinecheck=true]{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage{forest}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{placeins}
+\usepackage{needspace}
+
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,shapes.misc,fit,calc,matrix,
+  decorations.pathreplacing,backgrounds,patterns,chains,shadows}
+\usepgfplotslibrary{groupplots,fillbetween}
+\pgfplotsset{compat=1.18}
+
+% ---------------------------------------------------------------- colours (reference palette, light mode)
+\definecolor{series1}{HTML}{2A78D6}   % blue    - VLEN 128 / RVV
+\definecolor{series2}{HTML}{EB6834}   % orange  - VLEN 256
+\definecolor{series3}{HTML}{1BAF7A}   % aqua    - VLEN 512
+\definecolor{series4}{HTML}{EDA100}   % yellow
+\definecolor{series5}{HTML}{E87BA4}   % magenta
+\definecolor{series6}{HTML}{008300}   % green
+\definecolor{series7}{HTML}{6250D6}   % violet
+\definecolor{series8}{HTML}{E34948}   % red
+\definecolor{inkprimary}{HTML}{0B0B0B}
+\definecolor{inksecondary}{HTML}{52514E}
+\definecolor{inkmuted}{HTML}{898781}
+\definecolor{gridc}{HTML}{E1E0D9}
+\definecolor{axisc}{HTML}{C3C2B7}
+\definecolor{surface}{HTML}{FCFCFB}
+\definecolor{plane}{HTML}{F4F3EF}
+\definecolor{good}{HTML}{0CA30C}
+\definecolor{critical}{HTML}{D03B3B}
+\definecolor{blue100}{HTML}{CDE2FB}
+\definecolor{blue200}{HTML}{9EC5F4}
+\definecolor{blue550}{HTML}{1C5CAB}
+\definecolor{blue700}{HTML}{0D366B}
+\colorlet{newfill}{series1!10}
+\colorlet{newdraw}{series1}
+\colorlet{oldfill}{inkmuted!12}
+\colorlet{olddraw}{inkmuted}
+\colorlet{userfill}{series3!12}
+\colorlet{userdraw}{series3!80!black}
+
+\hypersetup{colorlinks=true,linkcolor=blue550,urlcolor=blue550,citecolor=blue550}
+
+% ---------------------------------------------------------------- page style
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{inksecondary}pocketfft-RVV \textperiodcentered{} Technical report}
+\fancyhead[R]{\small\color{inksecondary}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\color{inksecondary}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{gridc}\leaders\hrule height \headrulewidth\hfill}}
+\titleformat{\section}{\Large\bfseries\color{inkprimary}}{\color{series1}\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{inkprimary}}{\color{series1}\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{inkprimary}}{\thesubsubsection}{0.6em}{}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\topfraction}{0.88}\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.1}\renewcommand{\floatpagefraction}{0.72}
+\setcounter{topnumber}{3}\setcounter{totalnumber}{5}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\sisetup{group-separator={,},group-minimum-digits=4}
+
+% ---------------------------------------------------------------- code listings
+\lstdefinestyle{cpp}{language=C++,basicstyle=\ttfamily\small,keywordstyle=\color{series7}\bfseries,
+  commentstyle=\color{inkmuted}\itshape,stringstyle=\color{series2!80!black},
+  backgroundcolor=\color{plane},frame=single,rulecolor=\color{gridc},framesep=4pt,
+  xleftmargin=6pt,xrightmargin=6pt,columns=fullflexible,keepspaces=true,showstringspaces=false,
+  breaklines=true,morekeywords={size_t,ptrdiff_t,constexpr,static,inline,template,typename,using,auto}}
+\lstdefinestyle{sh}{language=bash,basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{plane},
+  frame=single,rulecolor=\color{gridc},framesep=4pt,xleftmargin=6pt,xrightmargin=6pt,
+  columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false,
+  commentstyle=\color{inkmuted},keywordstyle=\color{inkprimary}}
+\lstset{style=cpp}
+
+% ---------------------------------------------------------------- boxes
+\newtcolorbox{keybox}[1][]{enhanced,colback=series1!5,colframe=series1!70,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,coltitle=white,colbacktitle=series1!85,#1}
+\newtcolorbox{rulebox}[1][]{enhanced,colback=plane,colframe=axisc,boxrule=0.5pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,coltitle=inkprimary,colbacktitle=gridc,#1}
+\newtcolorbox{notebox}[1][]{enhanced,colback=series4!8,colframe=series4!80!black,boxrule=0.5pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,coltitle=inkprimary,colbacktitle=series4!35,#1}
+
+% stat tile for the headline panel
+\newcommand{\stattile}[3]{%
+  \begin{tcolorbox}[enhanced,width=\linewidth,colback=white,colframe=gridc,boxrule=0.5pt,arc=2pt,
+    left=5pt,right=5pt,top=4pt,bottom=4pt,height=2.45cm,valign=top]
+  {\color{inksecondary}\scriptsize\MakeUppercase{#1}}\\[2pt]
+  {\fontsize{20}{22}\selectfont\bfseries\color{inkprimary}#2}\\[2pt]
+  {\color{inksecondary}\scriptsize #3}
+  \end{tcolorbox}}
+
+% ---------------------------------------------------------------- pgfplots look
+\pgfplotsset{
+  every axis/.append style={
+    font=\footnotesize,
+    axis line style={draw=axisc},
+    tick style={draw=axisc},
+    major tick length=2pt,
+    grid style={draw=gridc,line width=0.35pt},
+    label style={text=inksecondary},
+    tick label style={text=inksecondary},
+    title style={text=inkprimary,font=\small\bfseries},
+    legend style={draw=none,fill=white,fill opacity=0.9,text opacity=1,font=\footnotesize,text=inkprimary},
+    legend cell align=left,
+    every axis plot/.append style={line width=1.1pt},
+  },
+  log basis x=2,
+  vlA/.style={color=series1,mark=*,mark size=1.8pt,mark options={draw=white,line width=0.4pt}},
+  vlB/.style={color=series2,mark=square*,mark size=1.7pt,mark options={draw=white,line width=0.4pt}},
+  vlC/.style={color=series3,mark=triangle*,mark size=2.1pt,mark options={draw=white,line width=0.4pt}},
+  base/.style={color=inksecondary,mark=diamond*,mark size=2pt,mark options={draw=white,line width=0.4pt}},
+  gccA/.style={color=series1,dashed,mark=o,mark size=1.8pt,mark options={solid}},
+  gccB/.style={color=series2,dashed,mark=square,mark size=1.7pt,mark options={solid}},
+  gccC/.style={color=series3,dashed,mark=triangle,mark size=2.1pt,mark options={solid}},
+  thresh/.style={color=critical,dashed,line width=0.9pt,mark=none},
+}
+
+% ---------------------------------------------------------------- TikZ diagram styles
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  box/.style={draw=olddraw,fill=oldfill,rounded corners=2pt,align=center,inner sep=4pt,font=\footnotesize,line width=0.6pt},
+  newbox/.style={box,draw=newdraw,fill=newfill,line width=0.8pt},
+  userbox/.style={box,draw=userdraw,fill=userfill},
+  plainbox/.style={box,draw=axisc,fill=white},
+  arr/.style={->,draw=inksecondary,line width=0.7pt},
+  rvvarr/.style={->,draw=series1,line width=1pt},
+  lbl/.style={font=\scriptsize,text=inksecondary,align=center},
+  cell/.style={draw=white,line width=0.6pt,minimum width=0.62cm,minimum height=0.5cm,font=\scriptsize\ttfamily,inner sep=0pt},
+  vreg/.style={draw=white,line width=0.8pt,minimum height=0.48cm,inner sep=0pt,font=\scriptsize},
+  decision/.style={diamond,aspect=2.2,draw=series4!80!black,fill=series4!12,font=\scriptsize,align=center,inner sep=1pt,line width=0.6pt},
+  term/.style={rounded rectangle,draw=inksecondary,fill=white,font=\scriptsize,align=center,inner sep=3pt},
+}
+
+% ---------------------------------------------------------------- shorthands
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\texttt{\color{inksecondary}#1}}
+\newcommand{\tms}{\ensuremath{\times}}
+\newcommand{\VLEN}{\textsc{vlen}}
+\newcommand{\figsrc}[1]{\par\vspace{2pt}{\scriptsize\color{inkmuted}Source: #1}}

@@ -1,0 +1,17 @@
+% API without plan cache: effect of the passes, the twiddle fill and the copy fast path (VLEN 256, clang, double c2c)
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=0.92\linewidth, height=5.2cm, bar width=11pt, ymin=0, ymax=5.9,
+  xtick=data, symbolic x coords={256,1024,4096,65536}, xticklabels={256,1024,4096,{65,536}},
+  xlabel={$n$}, ylabel={speed-up vs scalar (instructions)},
+  ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.18,
+  legend style={at={(0.02,0.98)},anchor=north west,legend columns=1},
+  nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}\tms},
+  nodes near coords style={font=\tiny,text=inksecondary,rotate=90,anchor=west},
+  every axis plot/.append style={line width=0.4pt,draw=white}]
+\addplot[fill=blue200] table[x=n,y=x1] {data/trend_api.dat};
+\addplot[fill=series1] table[x=n,y=x2] {data/trend_api.dat};
+\addplot[fill=blue700] table[x=n,y=x3] {data/trend_api.dat};
+\legend{RVV passes (inlined), + vectorised twiddle fill, + RVV \code{copy\_input/output}}
+\end{axis}
+\end{tikzpicture}

@@ -1,0 +1,21 @@
+% GCC no-schedule attribute: kernel double c2c at VLEN 256 (results/kernel_insns.txt, docs/data/kernel_insns_remeasured.txt)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.6cm},
+  ybar, width=0.47\linewidth, height=4.8cm, /pgf/bar width=16pt, ymin=0,
+  symbolic x coords={gb,ga,cl}, xtick={gb,ga,cl},
+  xticklabels={{GCC before},{GCC after},{clang}}, x tick label style={font=\scriptsize,text=inkprimary},
+  ymajorgrids, axis x line*=bottom, axis y line*=left, enlarge x limits=0.3,
+  scaled y ticks=false, yticklabel={\pgfmathprintnumber[fixed,precision=0,1000 sep={,}]{\tick}},
+  nodes near coords={\pgfmathprintnumber[fixed,precision=0,1000 sep={,}]{\pgfplotspointmeta}},
+  nodes near coords style={font=\tiny,text=inkprimary},
+  every axis plot/.append style={line width=0.4pt,draw=white,bar shift=0pt}, point meta=explicit]
+\nextgroupplot[title={kernel, $n=4096$}, ylabel={instructions per transform}, ymax=165000]
+\addplot[fill=series2!55] coordinates {(gb,140544) [140544]};
+\addplot[fill=series2] coordinates {(ga,96171) [96171]};
+\addplot[fill=series1] coordinates {(cl,69501) [69501]};
+\nextgroupplot[title={kernel, $n=65{,}536$}, ymax=3200000]
+\addplot[fill=series2!55] coordinates {(gb,2711954) [2711954]};
+\addplot[fill=series2] coordinates {(ga,1982263) [1982263]};
+\addplot[fill=series1] coordinates {(cl,1424978) [1424978]};
+\end{groupplot}
+\end{tikzpicture}
