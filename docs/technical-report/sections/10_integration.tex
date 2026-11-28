@@ -1,0 +1,170 @@
+\section{Interface adaptation: NumPy, PyTorch and ITK}\label{sec:integration}
+
+The backend is consumed by updating the vendored header; no framework code changes. This section documents why that
+is sufficient (\file{docs/integration.md}, sources checked on the \code{main} branches: NumPy \code{80049a0}, PyTorch
+\code{cba4a42}, ITK \code{468408e}, pocketfft \code{cpp} \code{4d865cb}) and, new in the second round, shows it in a real
+distribution's NumPy.
+
+\subsection{Inside pocketfft: from the public API to the passes}\label{sec:batched}
+
+The public entry points \code{c2c}, \code{r2c}, \code{c2r} (byte strides, \code{size\_t nthreads=1} last) call the
+per-axis drivers \code{general\_nd}/\code{general\_r2c}/\code{general\_c2r}. For each transformed axis these walk all
+1-D lines. Upstream transposes groups of \code{VLEN<T0>::val} lines into a \code{cmplx<vtype\_t<T0>>} buffer and
+transforms them in lock-step with the pass code instantiated for the vector type; the remaining lines -- and \emph{all}
+lines when there is only one, i.e.\ a 1-D transform -- take the scalar branch, which is where the RVV kernels live. The
+functor \code{ExecC2C} is \code{copy\_input; plan.exec; copy\_output}. \code{pocketfft\_c<T0>::exec} and
+\code{pocketfft\_r<T0>::exec} are the only places consumers' data enters the kernels.
+
+In the first round the generic-vector path was left as it was: with GCC 15/clang 23 in the default scalable mode the
+256-bit types lower to RVV safely at any \vlen{}. That meant that in a unit compiled with V, batched and
+multi-dimensional calls -- and NumPy's batched branch, which keys on the same \code{VLEN} constant -- bypassed the
+hand-written kernels except for the residual lines. The second round measured what that costs (1.5\x\ to 5.1\x\ more
+instructions than going line by line through the kernels in all 24 measured cases, \secref{sec:perf-batch}) and changed
+it: when the RVV kernels are compiled in, the header defines \code{POCKETFFT\_NO\_VECTORS} on RISC-V, so every line goes
+through the kernels (\figref{fig:batched}); \code{POCKETFFT\_RVV\_KEEP\_GENERIC\_VECTORS} restores the upstream
+behaviour. What is not done is a set of kernels that transform several lines in lock-step.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{batched}}
+\caption{Routes of a batched call in a unit compiled with V. First round: groups of four lines in upstream's generic
+vectors, the remainder through the RVV kernels. Second round: every line through the RVV kernels.}\label{fig:batched}
+\end{figure}
+
+\subsection{NumPy}
+
+NumPy compiles \file{numpy/fft/\_pocketfft\_umath.cpp} with \code{POCKETFFT\_NO\_MULTITHREADING} and no SIMD flags. Its
+complex gufunc loop takes the batched branch -- \code{pocketfft::c2c} on a \code{\{n\_outer, nout\}} array -- only when
+\code{VLEN<T>::val}\,>\,1, the batch is at least \code{VLEN}, there is no zero-padding and the scale factor is
+broadcast; otherwise it calls \code{get\_plan<pocketfft\_c<T>>(nout)} and \code{plan->exec} per row (\figref{fig:routes}).
+Real transforms follow the same pattern with \code{pocketfft\_r<T>} and FFTPACK-ordered buffers. With the pinned header
+(\code{33ae5dc}) there is no RISC-V \code{VLEN} entry, so every NumPy FFT on RISC-V is the per-row path; with this header
+\code{VLEN<T>::val} is 1 on RISC-V whenever the kernels are compiled in, so after a header update 100\,\% of a 1-D call
+and every row of a batched call run on the RVV kernels. NumPy depends on internal names (\code{detail::VLEN<T>::val},
+\code{get\_plan}, \code{pocketfft\_c/r<T>}, \code{arr<T>}, \code{cmplx<T>}, the half-complex layout of
+\code{pocketfft\_r<T>::exec}); the backend preserves all of them, and NumPy 2.2.3's \file{\_pocketfft\_umath.cpp}
+compiles unmodified against it (\secref{sec:numpy-distro}). NumPy's own scalar \code{copy\_input}/\code{copy\_output}
+for non-contiguous rows sit in front of the kernels and are a NumPy-side follow-up.
+
+\begin{figure}[!htbp]\centering
+\resizebox{0.96\textwidth}{!}{\diagram{routes}}
+\caption{Call routes from NumPy (left) and PyTorch (right) into pocketfft with the second-round header. Blue marks
+where the RVV kernels execute: every per-row call, every 1-D tensor, and every line of a batched call.}\label{fig:routes}
+\end{figure}
+
+\subsection{PyTorch}
+
+MKL exists only for x86, so every riscv64 (and aarch64) CPU build has \code{AT\_POCKETFFT\_ENABLED()} = 1. The glue in
+\file{aten/src/ATen/native/mkl/SpectralOps.cpp} hands the \emph{whole tensor} to \code{pocketfft::c2c/r2c/c2r} (shape =
+all sizes, \code{axes = dim}, byte strides from \code{stride\_from\_tensor}), always out of place into a fresh tensor,
+with the normalisation folded into \code{fct}. \code{nthreads} is not passed, so pocketfft runs single-threaded
+regardless of \code{torch.get\_num\_threads()}, and no plan cache is configured. Only the public API is used -- a
+submodule bump is sufficient. PyTorch was not built or tested end to end in this project: its FFT lives inside
+\code{libtorch\_cpu.so}, which could not be rebuilt in the available environment; the evidence for PyTorch's route is
+the call-site test of matrix H, which imitates its whole-tensor call.
+
+\subsection{ITK and SciPy}
+
+ITK vendors upstream \code{c90e55b} (post-PR\,\#31, namespace rewritten to \code{itk::detail::pocketfft}); its filters
+call the public API over all image dimensions, in place and multi-threaded, and its 1-D filters call per line. After an
+update its N-D images also go line by line through the kernels. SciPy no longer uses pocketfft: \code{scipy.fft} calls
+ducc0, whose SIMD layer selects \code{std::experimental::simd}, which has width 1 on RISC-V (verified under QEMU) --
+SciPy's FFT is scalar there. Porting the backend means a \code{vtp<T,len>} specialisation over RVV plus the 1-D passes
+in ducc0's \code{cfftp}/\code{rfftp}, estimated at 2--3 weeks.
+
+\begin{table}[!htbp]\centering\small
+\caption{Where the RVV kernels are reached after a header update (\file{docs/integration.md} \S7, updated for the
+second round).}\label{tab:reached}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}X>{\raggedright\arraybackslash}p{3.0cm}@{}}
+\toprule
+user call & pocketfft path & RVV kernels hit?\\\midrule
+\code{np.fft.fft/ifft/rfft/irfft}, any input & NumPy per-row \code{plan->exec} on scalar \code{cmplx<T>} / \code{T} (\code{VLEN}\,=\,1) & \textbf{yes, every row}\\
+\code{torch.fft.fft(x)}, 1-D & \code{c2c(shape=\{N\}, axes=\{0\})}, one line & \textbf{yes}\\
+\code{torch.fft.fft(X)} \code{[B,N]}, \code{torch.stft}-style batches & \code{general\_nd}, $B$ lines & \textbf{yes, every line} (round 2)\\
+\code{torch.fft.fft2/fftn}, ITK N-D filters & \code{general\_nd} per axis & \textbf{yes}; strided lines copied by scalar code\\
+\code{np.fft.rfft} / \code{torch.fft.rfft} & \code{rfftp::exec} + half-complex repacking & \textbf{yes} (both vectorised)\\
+lengths with factors 7, 11 or larger primes & \code{pass7/11}, \code{passg}, \code{radfg/radbg} & \textbf{yes} (round 2)\\
+sizes with a large prime factor & \code{fftblue}: multiplications + inner FFTs; plan constructor & \textbf{yes}, except the plan constructor\\
+DCT/DST & \code{rfftp::exec} inside the front end & passes only; not separately measured\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{The header inside a distribution's NumPy}\label{sec:numpy-distro}
+
+\file{tests/framework\_callsites.cpp} imitates NumPy's call sites. The second round tested the real thing
+(\file{docs/numpy-distro.md}, \file{scripts/numpy\_distro/}): the riscv64 NumPy that Ubuntu 25.04 ships
+(\code{python3-numpy 1:2.2.3+ds-5}, CPython 3.13.3), with only its FFT extension module rebuilt against the header of
+this repository, running NumPy's own FFT tests and real \code{numpy.fft} calls under QEMU 11.1.3 user mode
+(\figref{fig:numpy-distro}). Ubuntu 25.04's baseline ISA is \code{rv64gc}, without V -- the case the dispatch mode was
+built for.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{numpydistro}}
+\caption{Setup of the distribution-NumPy experiment: an unmodified, hash-verified sysroot; an overlay in which one file,
+the FFT extension, is replaced; five module variants; tests, counts and output comparisons under QEMU.}
+\label{fig:numpy-distro}
+\end{figure}
+
+Nothing is installed on the host: \file{fetch\_sysroot.sh} downloads the packages, compares each SHA256 with the value
+pinned in the script and unpacks them with \code{dpkg-deb -x}; with \code{--check-index} it also verifies the chain
+InRelease (gpgv, Ubuntu archive keyring) $\rightarrow$ \code{Packages.xz} / \code{Sources.xz} $\rightarrow$ pinned hashes.
+The module source is \file{numpy/fft/\_pocketfft\_umath.cpp} from the orig tarball of the same upload, compiled
+unmodified with the cross GCC 14.2 of Ubuntu 24.04 and a reconstruction of the distribution's flags (\code{-O2}, frame
+pointers, stack protector, \code{\_FORTIFY\_SOURCE=3}; \tabref{tab:numpy-builds}). Is the shipped module built from the
+same file? Its \code{.note.package} names the same upload, none of the Debian patches touches \file{numpy/fft}, the
+control rebuild \code{stock-rebuild} has the same dynamic symbol interface, returns bit-identical arrays and needs the
+same number of instructions per call to within 1\,\% (\file{docs/numpy-distro.md} \S3).
+
+\begin{table}[!htbp]\centering\small
+\caption{The five module variants of the experiment; ``vector insns (static)'' counts vector instructions in the file.}
+\label{tab:numpy-builds}
+\tabin{t_numpy_builds}
+\src{\file{results/numpy\_distro\_builds.csv}}
+\end{table}
+
+\paragraph{What it shows} The header is a drop-in replacement in a real NumPy: the module loads into the distribution's
+CPython 3.13 / NumPy 2.2.3 and passes NumPy's own FFT test suite at \vlen{} 128, 256, 512 and 1024 (\tabref{tab:numpy-tests},
+\secref{sec:verif2}). One module, compiled for the distribution's \code{rv64gc} baseline, serves CPUs with and without
+V; the module compiled with V everywhere dies with SIGILL on the CPU without V. The numerical results agree with the
+distribution's module to rounding, and a complete \code{numpy.fft} call needs 1.69\x\ / 2.42\x\ / 3.23\x\ fewer
+instructions at \vlen{} 128 / 256 / 512 (geometric mean of 19 calls; \secref{sec:perf-numpy}).
+
+\paragraph{What it found} The first run of this experiment, on the headers of commit \code{0305346}, showed the module
+compiled with V everywhere \emph{losing} on the batched call \code{np.fft.fft(x, axis=-1)} on a (64, 1024) array: 5,776,306
+instructions at \vlen{} 256 against the distribution module's 4,733,229, i.e.\ 0.82\x\ (\file{docs/numpy-distro.md}
+\S5.2; the figures of that run are in the git history of \file{results/numpy\_distro\_counts.csv} at \code{b14e204}).
+With V in the unit, upstream's \code{VLEN<double>::val}\,=\,4 made NumPy hand the batch to the generic-vector path. That
+finding led to \file{scripts/check\_batch.py} and to routing batches through the kernels (\secref{sec:batched}); on the
+header of \code{1b61131} the same call needs 2.04\x\ fewer instructions than the distribution's module, in both build
+modes.
+
+\paragraph{What it does not show} No timing. Not a distribution package build: only the FFT extension was compiled,
+outside NumPy's meson build, with reconstructed flags, linked against the host's cross glibc 2.39 / libstdc++ 14 and run
+against the sysroot's glibc 2.41 / libstdc++ 15 (one private NumPy header, \file{npy\_config.h}, is replaced by a shim).
+The V implementation and \code{AT\_HWCAP} are QEMU's. One compiler (GCC 14.2) is behind every number; with clang 20 the
+modules build and import (smoke test only). The counts cover six lengths, three \vlen{}s and double precision; single
+precision was compared for correctness but not counted.
+
+\subsection{Getting V into downstream builds}\label{sec:downstream}
+
+\code{\_\_riscv\_vector} is defined iff the toolchain's default \code{-march} contains V. In the first round that
+decided everything: distributions with an \code{rv64gc} baseline would have compiled the header to scalar code. Since
+the second round the header takes mode (b) there (\tabref{tab:distros}).
+
+\begin{table}[!htbp]\centering\small
+\caption{What a distribution build of NumPy, PyTorch or ITK gets from the header (\file{docs/integration.md} \S6(d),
+\file{docs/design.md} \S8).}\label{tab:distros}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.6cm}X@{}}
+\toprule
+build environment & default ISA & what happens with the RVV header\\\midrule
+Ubuntu 25.10 / 26.04 LTS riscv64 & RVA23U64 (V on) & mode (a): kernels compiled in with no packaging change; the binary needs V, which RVA23 guarantees\\
+Debian riscv64, Fedora, Ubuntu 25.04 and older & \code{rv64gc} (no V) & mode (b) with GCC\,$\ge$\,14 or clang\,$\ge$\,19: kernels with \code{target("arch=+v")}, selected at run time; shown with Ubuntu 25.04's NumPy (\secref{sec:numpy-distro})\\
+the same with GCC 13 / clang 18 & \code{rv64gc} & scalar code, as upstream (their \code{riscv\_vector.h} refuses intrinsics without global V; verified negative)\\
+custom builds & per \code{CXXFLAGS} & \code{-march=rv64gcv} (VLA, mode (a)); \code{-march=rv64gc} (mode (b)); \code{zvl256b} builds must not run on \vlen{} 128\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Alternatives considered and not taken: per-TU \code{-march=rv64gcv} flags work with older compilers but let the
+auto-vectoriser use V anywhere in the translation unit, which for header-only pocketfft means the whole NumPy extension
+or ATen unit; function multi-versioning (\code{target\_clones}) is attractive later but not required.

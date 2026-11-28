@@ -1,0 +1,15 @@
+% upstreaming and adoption path (docs/design.md section 8, docs/integration.md section 6)
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=5mm and 6mm]
+\node[newbox,text width=3.5cm] (pr) {\textbf{1. pocketfft \code{cpp} PR}\\ three-file or single-file form; QEMU CI as in this repository (\VLEN{} 128--1024, \code{v=false}); hardware numbers; companion fix: RISC-V \code{VLEN} entry conditional on \code{\_\_riscv\_v\_fixed\_vlen}};
+\node[okbox,right=9mm of pr,yshift=2.7cm,text width=3.3cm] (np) {\textbf{2. NumPy}: submodule bump \code{33ae5dc} $\rightarrow$ merged commit; no glue change; recommend \code{POCKETFFT\_CACHE\_SIZE} (e.g.\ 16)};
+\node[okbox,right=9mm of pr,text width=3.3cm] (pt) {\textbf{3. PyTorch}: \code{third\_party/pocketfft} \code{0fa0ef5} bump; same cache recommendation; pass \code{at::get\_num\_threads()}};
+\node[okbox,right=9mm of pr,yshift=-2.25cm,text width=3.3cm] (itk) {\textbf{4. ITK}: \code{UpdateFromUpstream.sh} to the merged commit};
+\node[oldbox,right=9mm of pt,yshift=1.15cm,text width=3.4cm] (ub) {\textbf{5a. Ubuntu 25.10+/26.04} (RVA23): RVV paths at the next NumPy/PyTorch rebuild};
+\node[oldbox,right=9mm of pt,yshift=-1.15cm,text width=3.4cm] (deb) {\textbf{5b. Debian / Fedora} (\code{rv64gc}), Ubuntu 25.04: build mode (b), implemented in the second round, no flag change};
+\foreach \b in {np,pt,itk} \draw[flow] (pr.east) -- (\b.west);
+\draw[flow] (np.east) -- (ub.west); \draw[flow] (pt.east) -- (ub.west); \draw[flow] (pt.east) -- (deb.west); \draw[flow] (np.east) -- (deb.west);
+\node[oldbox,below=26mm of pr,text width=3.5cm,dashed] (ducc) {\textbf{6. ducc0 / SciPy}: port \code{ops<T,LMUL>} into \code{vtp<T,len>} and the 1-D passes; 2--3 weeks};
+\node[oldbox,right=9mm of ducc,yshift=-0.3cm,text width=3.3cm,dashed] (tc) {\textbf{7. toolchains}: GCC bug report (tuple register allocation); \code{-mcpu=spacemit-x60/x100} tuning};
+\node[oldbox,right=9mm of tc,text width=3.4cm,dashed] (mt) {\textbf{8. maintenance}: self-contained gated headers; per-core LMUL tables and lock-step batched kernels are additive};
+\draw[flow,dashed] (pr.south) -- (ducc.north);
+\end{tikzpicture}

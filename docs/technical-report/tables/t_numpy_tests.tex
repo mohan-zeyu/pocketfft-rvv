@@ -1,0 +1,22 @@
+\begin{tabular}{@{}llllrrr@{}}
+\toprule
+module & emulated CPU & outcome & passed & failed & exit & \code{vset*} executed \\
+\midrule
+distro & no V & pass & 156 & 0 & 0 & 0 \\
+stock-rebuild & no V & pass & 156 & 0 & 0 & 0 \\
+norvv & no V & pass & 156 & 0 & 0 & 0 \\
+rvv & no V & pass & 156 & 0 & 0 & 0 \\
+rvv & VLEN 128 & pass & 156 & 0 & 0 & 9,005,829 \\
+rvv & VLEN 256 & pass & 156 & 0 & 0 & 7,341,593 \\
+rvv & VLEN 512 & pass & 156 & 0 & 0 & 6,754,769 \\
+rvv & VLEN 1024 & pass & 156 & 0 & 0 & 6,332,705 \\
+distro & VLEN 256 & pass & 156 & 0 & 0 & 0 \\
+stock-rebuild & VLEN 256 & pass & 156 & 0 & 0 & 0 \\
+norvv & VLEN 256 & pass & 156 & 0 & 0 & 0 \\
+rvv-march-v & no V & SIGILL & 7 & 0 & 132 & 1 \\
+rvv-march-v & VLEN 128 & pass & 156 & 0 & 0 & 9,646,446 \\
+rvv-march-v & VLEN 256 & pass & 156 & 0 & 0 & 7,949,958 \\
+rvv-march-v & VLEN 512 & pass & 156 & 0 & 0 & 7,350,947 \\
+rvv-march-v & VLEN 1024 & pass & 156 & 0 & 0 & 6,918,846 \\
+\bottomrule
+\end{tabular}

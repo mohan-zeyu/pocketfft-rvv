@@ -1,0 +1,28 @@
+% optimisation iterations as a vertical timeline (docs/design.md section 3)
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+\tikzset{stp/.style={circle,draw=white,line width=0.8pt,fill=#1,text=white,font=\sffamily\scriptsize\bfseries,minimum size=0.55cm,inner sep=0pt}}
+\def\dy{1.2}
+\draw[rvaxis,line width=1.4pt] (0,0.2) -- (0,-14.4*\dy);
+\draw[rvblue!60,line width=0.6pt,dashed] (-0.4,-10.55*\dy) -- (14.4,-10.55*\dy) node[pos=0.0,anchor=south west,font=\sffamily\tiny,text=rvblue]{first round (clang 23, GCC 15.3) above \quad second round (clang 19.1, GCC 14.2) below};
+\newcommand{\st}[5]{% index, colour, title, change, effect
+  \node[stp=#2] at (0,-#1*\dy) {#1};
+  \node[anchor=west,text width=6.1cm,align=left] at (0.45,-#1*\dy) {\textbf{#3}\\[-1pt]{\color{rvgrey}#4}};
+  \node[anchor=west,text width=7.4cm,align=left] at (6.95,-#1*\dy) {#5};}
+\node[anchor=west,font=\sffamily\footnotesize\bfseries,text=rvgrey] at (0.45,0.62) {step and change};
+\node[anchor=west,font=\sffamily\footnotesize\bfseries,text=rvgrey] at (6.95,0.62) {evidence and effect (QEMU instructions per transform)};
+\st{0}{rvred}{First version (GCC 15 only)}{ordinary \code{inline} helpers; butterflies recompute all addresses; run-time stride tests}{\textcolor{rvred}{RVV slower than scalar}: 451,291 vs 413,313 at \VLEN{} 256 (API, $n=4096$); GCC left helpers out of line ($\approx$400 instr.\ per \code{bf4} call, 19 \code{vsetvli})}
+\st{1}{rvviolet}{Second compiler: clang 23}{same source}{clang inlined everything: 164,861 vs 358,692 (2.2\tms{}) -- the problem was GCC code generation, not the algorithm}
+\st{2}{rvgreen}{Forced inlining, precomputed pointers, static access selection}{\code{always\_inline}; \code{ctx<\dots,SI,SO>}; unit-stride stores for \code{ido}\,=\,1}{kernel roughly halved for both compilers: clang 69,501, GCC 140,544}
+\st{3}{rvorange}{Split-store experiment}{two strided \code{vsse} instead of one \code{vsseg2e}}{\textcolor{rvred}{negative}: +5\,\% GCC, +2.5\,\% clang; segment stores kept}
+\st{4}{rvmuted}{LMUL experiments}{lower LMUL per radix; later a full sweep}{early neutral; sweep: all-LMUL-1 +10\,\%, radix 8 at LMUL 2 +21--24\,\% (spills); defaults kept}
+\st{5}{rvmuted}{GCC flags}{\code{-O2}, \code{-fno-schedule-insns}, \code{-fno-tree-vectorize}}{all within 1\,\% of the baseline}
+\st{6}{rvgreen}{Vectorised twiddle generation}{\code{sincos\_2pibyn::fill} $\rightarrow$ \code{rvv::fill\_twiddles}}{API without cache: 216,793 $\rightarrow$ 129,748 ($-40\,\%$); $n=65{,}536$: 3.47\,M $\rightarrow$ 2.07\,M}
+\st{7}{rvgreen}{RVV \code{copy\_input/copy\_output}}{contiguous lines via \code{copy\_bytes}}{129,748 $\rightarrow$ 111,348; with plan cache the API converges to the kernel (74,013 vs 69,501)}
+\st{8}{rvgreen}{Real passes radix 2/3/4/5}{merged from the real-FFT branch}{r2c $n=65{,}536$ (GCC, cache): 4.45\,M $\rightarrow$ 1.55 / 1.02 / 0.76\,M at \VLEN{} 128/256/512; \code{radf4} 508\,k $\rightarrow$ 62\,k}
+\st{9}{rvgreen}{GCC \code{optimize("no-schedule-insns")} per entry point}{stops pre-RA scheduler hoisting all loads and spilling}{GCC kernel 140,544 $\rightarrow$ 96,171 ($-32\,\%$); both compilers now execute the same 42,081 vector FP instructions}
+\st{10}{rvgreen}{RVV pack/unpack of the half-complex layout}{\code{general\_r2c/c2r}}{r2c without cache $n=65{,}536$ (clang): 5.51\,M $\rightarrow$ 0.70\,M at \VLEN{} 256 (end to end vs scalar)}
+\st{11}{rvblue}{Function-level dispatch build mode}{\code{rv64gc} unit, kernels with \code{target("arch=+v")}, \code{enabled()} guard}{a CPU without V runs the scalar code instead of SIGILL; with V unchanged: $n=4096$ kernel clang 69,560 $\rightarrow$ 69,564, GCC 118,523 $\rightarrow$ 118,504}
+\st{12}{rvgreen}{\code{always\_inline} on the kernel lambdas}{\code{bf5}'s two-use \code{step} lambda was an out-of-line call in GCC}{GCC 14 kernel: $5^5$ 246,505 $\rightarrow$ 100,812; $n=1000$ 50,754 $\rightarrow$ 22,901; clang unchanged}
+\st{13}{rvgreen}{Complex radix 7, 11, generic; Bluestein multiplications}{\code{bf7}, \code{bf11}, \code{drive\_g}, \code{mul\_arrays}}{kernel vs scalar, clang 19, \VLEN{} 256: $7^4$ 0.88\tms{} $\rightarrow$ 4.1\tms{}; $11^3$ 5.0\tms{}; $13{\cdot}17{\cdot}19$ 13.0\tms{}; 44,100 2.1\tms{} $\rightarrow$ 4.3\tms{}}
+\st{14}{rvgreen}{Real generic radix; \lmul{} 4 for both generic passes}{\code{rg<T0,LM>}}{r2c no cache, clang 19, \VLEN{} 256: 44,100 7.1\tms{}; LMUL 4 vs 2: $n=4199$ kernel 161,837 $\rightarrow$ 90,953}
+\end{tikzpicture}

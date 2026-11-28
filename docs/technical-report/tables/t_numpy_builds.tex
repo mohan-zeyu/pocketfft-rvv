@@ -1,0 +1,11 @@
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xllrr@{}}
+\toprule
+module & pocketfft header & \code{-march} & defines & vector insns & bytes \\
+\midrule
+distro & NumPy 2.2.3 vendored (shipped) & -- & -- & 0 & 285,504 \\
+stock-rebuild & NumPy 2.2.3 vendored & \code{rv64gc} & -DPOCKETFFT\_NO\_RVV & 0 & 310,536 \\
+norvv & this repository & \code{rv64gc} & -DPOCKETFFT\_NO\_RVV & 0 & 310,640 \\
+rvv & this repository & \code{rv64gc} & -- & 15,679 & 502,768 \\
+rvv-march-v & this repository & \code{rv64gcv\_zba\_zbb\_zbs} & -- & 19,343 & 498,720 \\
+\bottomrule
+\end{tabularx}

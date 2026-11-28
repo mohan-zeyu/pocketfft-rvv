@@ -1,0 +1,26 @@
+% Second-round verification: builds x emulated CPUs against numpy.fft, plus the batched check, NumPy's own tests and CI.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  b/.style={box,text width=3.1cm,align=left},
+  c/.style={box,text width=2.5cm,align=center,minimum height=0.55cm}]
+\node[font=\sffamily\footnotesize\bfseries,text=rvnavy] at (1.3,0.55) {builds (clang 19.1, GCC 14.2)};
+\node[b,newbox] (d) at (1.3,-0.2) {\textbf{dispatch}: \code{-march=rv64gc}, kernels via \code{target("arch=+v")}};
+\node[b,newbox] (w) at (1.3,-1.15) {\textbf{whole-program V}: \code{-march=rv64gcv}};
+\node[b,newbox] (g) at (1.3,-2.1) {\textbf{dispatch + guard pages} (\code{guard\_malloc.cpp}, two placements)};
+\node[b,oldbox] (s) at (1.3,-3.05) {\textbf{RVV compiled out}: \code{-DPOCKETFFT\_NO\_RVV}};
+\node[font=\sffamily\footnotesize\bfseries,text=rvnavy] at (5.6,0.55) {emulated CPU (QEMU)};
+\node[c,fill=vl128!35,draw=vl128] (v1) at (5.6,-0.05) {\vlen{} 128};
+\node[c,fill=vl256!30,draw=vl256] (v2) at (5.6,-0.7) {\vlen{} 256};
+\node[c,fill=vl512!25,draw=vl512] (v3) at (5.6,-1.35) {\vlen{} 512};
+\node[c,fill=vl1024!20,draw=vl1024] (v4) at (5.6,-2.0) {\vlen{} 1024 (new)};
+\node[c,oldbox] (v5) at (5.6,-2.65) {no V (new)};
+\node[c,inbox] (v6) at (5.6,-3.3) {\vlen{} 256 + \code{POCKETFFT\_DISABLE\_RVV}};
+\foreach \x in {d,w,g,s} \foreach \y in {v1,v2,v3,v4,v5,v6} \draw[rvlightgrey,line width=0.3pt] (\x.east) -- (\y.west);
+\node[okbox,text width=4.1cm,align=left] (np) at (10.4,-0.55) {\textbf{matrix I} \code{scripts/check\_numpy.py}: \code{tests/fftdump} under QEMU vs \code{numpy.fft} on the host; 86 lengths $\times$ (c2c fwd, c2c bwd, r2c, c2r) $\times$ (double, float) = 688 cases per configuration, 22 configurations};
+\node[okbox,text width=4.1cm,align=left] (bt) at (10.4,-2.25) {\textbf{matrix J} \code{scripts/check\_batch.py}: 6 (rows, $n$) shapes, c2c and r2c along the last axis vs \code{numpy.fft.fft(x, axis=-1)}; per-row and generic-vector routes; 144 configurations};
+\draw[decorate,decoration={brace,amplitude=4pt},rvgrey] (7.0,0.2) -- (7.0,-3.55);
+\draw[flow] (7.2,-1.65) -- (np.west);
+\draw[flow] (7.2,-1.65) -- (bt.west);
+\node[vbox,text width=4.1cm,align=left] (k) at (10.4,-3.75) {\textbf{matrix K}: Ubuntu 25.04 riscv64 NumPy 2.2.3, only the FFT module rebuilt on this header; NumPy's own 156 FFT tests (\secref{sec:numpy-distro})};
+\node[box,draw=rvlightblue,text width=7.4cm,align=left,anchor=north west] at (-0.3,-3.8)
+ {\textbf{CI} (\file{.github/workflows/ci.yml}, every push, Ubuntu 24.04 packages, QEMU 8.2): quick tier of matrix I (20 lengths, 2,240 cases), matrix J, the same test program on x86-64 and AArch64, and a check that \file{dist/} is the current single-file form.};
+\end{tikzpicture}

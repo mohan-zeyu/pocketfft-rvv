@@ -1,0 +1,36 @@
+% The two build modes of the gate (pocketfft_rvv.h lines 25-38) and the run-time decision (rvv::enabled()).
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  q/.style={decision,text width=2.7cm},
+  m/.style={box,text width=3.7cm,align=left,minimum height=1.2cm,anchor=west}]
+\node[inbox,text width=3.4cm] (tu) at (0,0) {translation unit that includes \code{pocketfft\_hdronly.h}\\{\tiny compile time}};
+\node[q] (q0) at (0,-1.9) {\code{POCKETFFT\_NO\_RVV}\\ or not RISC-V?};
+\node[q] (q1) at (0,-4.2) {\code{\_\_riscv\_vector} and\\ \code{\_\_riscv\_v\_intrinsic}\,$\ge$\,12000?};
+\node[q] (q2) at (0,-6.7) {Linux, rv64 with D,\\ GCC\,$\ge$\,14 or clang\,$\ge$\,19,\\ no \code{POCKETFFT\_RVV\_NO\_DISPATCH}?};
+\node[oldbox,text width=3.5cm,anchor=west] (none) at (2.9,-1.9) {\textbf{no RVV code}: the unchanged scalar header};
+\node[m,newbox] (a) at (2.9,-4.2) {\textbf{(a) whole-program V}\\ unit compiled with V (\code{-march=rv64gcv}, RVA23 default); the compiler may use V anywhere $\Rightarrow$ needs a CPU with V};
+\node[m,newbox] (b) at (2.9,-6.7) {\textbf{(b) function-level dispatch}\\ unit compiled for \code{rv64gc}; every function of \code{namespace rvv} carries \code{target("arch=+v")}; nothing else has a vector instruction};
+\node[oldbox,text width=3.5cm,anchor=west] (none2) at (2.9,-8.6) {\textbf{no RVV code} (older compiler, other OS)};
+\draw[flow] (tu) -- (q0);
+\draw[flow] (q0) -- node[lab,right]{no} (q1);
+\draw[flow] (q1) -- node[lab,right]{no} (q2);
+\draw[flow] (q0) -- node[lab,above,pos=0.35]{yes} (none);
+\draw[newflow] (q1) -- node[lab,above,pos=0.35]{yes} (a);
+\draw[newflow] (q2) -- node[lab,above,pos=0.35]{yes} (b);
+\draw[flow] (q2.south) |- node[lab,pos=0.25,left]{no} (none2.west);
+% run time
+\node[font=\sffamily\footnotesize\bfseries,text=rvnavy,anchor=west] at (8.0,0.25) {run time, at every hook};
+\node[inbox,text width=3.0cm] (call) at (9.9,-0.6) {hook in \code{pass\_all}, \code{rfftp::exec}, \code{fftblue}, copies, \code{fill}};
+\node[q,text width=2.2cm] (en) at (9.9,-2.5) {\code{rvv::enabled()}?};
+\node[newbox,text width=1.9cm] (rk) at (13.4,-1.6) {RVV kernel};
+\node[oldbox,text width=1.9cm] (sk) at (13.4,-3.4) {scalar pass of the same binary};
+\draw[flow] (call) -- (en);
+\draw[newflow] (en.east) -- node[lab,above,sloped,pos=0.55]{true} (rk.west);
+\draw[flow] (en.east) -- node[lab,below,sloped,pos=0.55]{false} (sk.west);
+\node[box,text width=5.4cm,align=left,draw=rvlightblue,anchor=north west] at (8.0,-4.25)
+  {\code{enabled()} is evaluated once into a function-local static: \code{POCKETFFT\_DISABLE\_RVV} set $\Rightarrow$ false; otherwise \code{getauxval(AT\_HWCAP)} bit \code{'V'-'A'} (\code{COMPAT\_HWCAP\_ISA\_V}, Linux $\ge$ 6.5)};
+\node[okbox,text width=5.4cm,align=left,anchor=north west] at (8.0,-5.75)
+  {\textbf{mode (b) in practice}: one \code{rv64gc} binary; CPU without V $\Rightarrow$ the scalar code (before the second round the RVV binary died with SIGILL, exit 132); CPU with V $\Rightarrow$ the same kernels as mode (a)};
+\draw[dashedflow] (a.east) -- (7.3,-4.2) |- (call.west);
+\draw[dashedflow] (b.east) -- (7.3,-6.7) -- (7.3,-4.2);
+\node[lab,rotate=90] at (7.1,-2.6) {same hooks in both modes};
+\end{tikzpicture}

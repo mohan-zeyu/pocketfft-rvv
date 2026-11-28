@@ -1,0 +1,28 @@
+% register budget per radix out of 32 vector registers (counts from docs/design.md 2.6 and 2.10; assignment illustrative)
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+\def\rw{0.42}
+\newcommand{\regrow}[3]{% y, label, list of colour/count/text
+  \node[anchor=east,align=right] at (-0.15,#1+0.2) {#2};
+  \def\pos{0}
+  \foreach \c/\m/\t in {#3} {
+    \pgfmathsetmacro\xa{\pos*\rw}
+    \pgfmathsetmacro\xb{(\pos+\m)*\rw}
+    \fill[\c] (\xa,#1) rectangle (\xb-0.04,#1+0.4);
+    \foreach \r in {1,...,\m} \draw[white,line width=0.5pt] ({\xa+\r*\rw-0.02},#1) -- ++(0,0.08) ({\xa+\r*\rw-0.02},#1+0.4) -- ++(0,-0.08);
+    \node[font=\sffamily\tiny,fill=white,fill opacity=0.75,text opacity=1,inner sep=1pt,rounded corners=1pt] at ({(\xa+\xb)/2},#1+0.2) {\t};
+    \pgfmathsetmacro\np{\pos+\m}
+    \global\let\pos\np
+  }
+}
+\regrow{0}{radix 2, LMUL 4}{rvblue!45/8/input a,rvblue!45/8/input b,rvorange!45/8/twiddle w,rvgrid/8/free}
+\regrow{-0.7}{radix 3, LMUL 2}{rvblue!45/12/3 inputs,rvviolet!35/16/temporaries and twiddle ($\approx$\,7 tuples in total),rvgrid/4/free}
+\regrow{-1.4}{radix 5, LMUL 1}{rvblue!45/20/$\approx$\,20 live: 5 inputs{,} 4 sums/differences{,} 2 products{,} twiddle,rvgrid/12/free}
+\regrow{-2.1}{radix 8, LMUL 1}{rvblue!45/20/$\approx$\,20 live: inputs and partial sums of the 8-point butterfly,rvgrid/12/free}
+\regrow{-2.8}{radix 7, LMUL 1}{rvaqua!45/14/14 sums and differences live,rvgrid/18/accumulators{,} twiddle{,} free}
+\regrow{-3.5}{radix 11, LMUL 1}{rvaqua!45/22/22 sums and differences live (GCC 14 spills here),rvgrid/10/rest}
+\foreach \r in {0,8,16,24,32} \node[lab] at ({\r*\rw-0.02},0.62) {v\r};
+\node[lab,anchor=north west,text width=13.3cm,align=left] at (0,-3.7) {Each complex value is a (re, im) pair, i.e.\ $2\times$LMUL registers.
+Larger LMUL means fewer instructions but LMUL-times the footprint; the defaults are the largest per-radix values that keep the first-round
+instantiations spill-free in both compilers; radix 11 (second round) fits for clang 19 but not for GCC 14. Radix 4 at LMUL 2 (4 inputs + 4 temporaries + twiddle, $\approx$\,10 tuples) fits only through
+register reuse and is not drawn.};
+\end{tikzpicture}

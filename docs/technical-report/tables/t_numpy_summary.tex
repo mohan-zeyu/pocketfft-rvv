@@ -1,0 +1,18 @@
+\begin{tabular}{@{}llrlrlr@{}}
+\toprule
+module & CPU & calls & smallest ratio & geo.\ mean & largest ratio & below 1.00\x \\
+\midrule
+rvv & no V & 19 & 0.96\x{} (fft, 4,096) & 1.00\x & 1.02\x{} (rfft, 65,536) & 9 \\
+\midrule
+rvv & VLEN 128 & 19 & 1.17\x{} (fft, 4,096) & 1.69\x & 3.05\x{} (irfft, 65,536) & 0 \\
+rvv & VLEN 256 & 19 & 1.52\x{} (rfft, 1,000) & 2.42\x & 5.27\x{} (irfft, 44,100) & 0 \\
+rvv & VLEN 512 & 19 & 1.67\x{} (rfft, 1,000) & 3.23\x & 8.50\x{} (irfft, 44,100) & 0 \\
+\midrule
+rvv-march-v & VLEN 128 & 19 & 1.17\x{} (fft, 4,096) & 1.71\x & 3.16\x{} (irfft, 65,536) & 0 \\
+rvv-march-v & VLEN 256 & 19 & 1.53\x{} (rfft, 1,000) & 2.45\x & 5.51\x{} (irfft, 44,100) & 0 \\
+rvv-march-v & VLEN 512 & 19 & 1.67\x{} (rfft, 1,000) & 3.26\x & 8.81\x{} (irfft, 44,100) & 0 \\
+\midrule
+stock-rebuild & VLEN 256 & 19 & 0.99\x{} (rfft, 1,024) & 1.00\x & 1.00\x{} (rfft, 65,536) & 10 \\
+norvv & VLEN 256 & 19 & 0.99\x{} (fft, 1,000) & 1.01\x & 1.02\x{} (rfft, 65,536) & 4 \\
+\bottomrule
+\end{tabular}

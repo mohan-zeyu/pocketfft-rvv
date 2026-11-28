@@ -1,0 +1,21 @@
+% control flow of drive<fwd,T0,LM,BF>(ido, l1, cc, ch, wa)
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=5mm]
+\node[term] (s) {\code{drive(ido, l1, cc, ch, wa)}};
+\node[decision,below=of s] (d1) {\code{ido == 1}?};
+\node[newbox,right=12mm of d1,text width=4.2cm] (w) {\textbf{W}: for $k$ in chunks of \code{vl = vsetvl(l1-k)}:\\ \code{ctx<0,SI=true,SO=false>}, no twiddles};
+\node[oldbox,below=6mm of d1,text width=4.3cm] (c0) {\textbf{$i=0$ column}: for $k$ in chunks:\\ \code{ctx<0,SI=true,SO=true>}, no twiddles};
+\node[oldbox,below=4mm of c0,text width=4.3cm] (vm) {\code{vlmax = vsetvlmax(SEW, LMUL)}\\ (read at run time)};
+\node[decision,below=5mm of vm] (d2) {\code{ido-1 >= (vlmax+1)/2}?};
+\node[newbox,below left=7mm and 0.2cm of d2,text width=3.7cm] (a) {\textbf{mode A}: for $k$; for $i$ in chunks of \code{vsetvl(ido-i)}: \code{ctx<1,false,false>}, twiddle vectors};
+\node[newbox,below right=7mm and 0.2cm of d2,text width=3.7cm] (b) {\textbf{mode B}: for $i$; for $k$ in chunks of \code{vsetvl(l1-k)}: \code{ctx<2,true,true>}, broadcast twiddles};
+\draw[flow] (s) -- (d1);
+\draw[flow] (d1) -- node[above,lab]{yes} (w);
+\draw[flow] (d1) -- node[left,lab]{no} (c0);
+\draw[flow] (c0) -- (vm); \draw[flow] (vm) -- (d2);
+\draw[flow] (d2) -- node[left,lab,pos=0.3]{yes: $\ge$ half a vector of $i$} (a);
+\draw[flow] (d2) -- node[right,lab,pos=0.3]{no} (b);
+\node[draw=rvgrid,fill=rvgreyfill,rounded corners=2pt,text width=4.2cm,align=left,anchor=north west] at ([xshift=0.6cm,yshift=-4mm]w.south west)
+  {The only \VLEN{}-dependent decision is the A/B test, and it reads \code{vlmax} at run time. Each chunk calls
+   \code{BF::run<fwd>(c, cc0, ccj, ch0, chj)} with precomputed base pointers and $j$-strides
+   (\code{ccj}\,=\,\code{ido}, \code{chj}\,=\,\code{ido}$\cdot l_1$).};
+\end{tikzpicture}

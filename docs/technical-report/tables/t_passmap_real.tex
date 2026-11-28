@@ -1,0 +1,66 @@
+\begin{tabular}[t]{@{}rrrrr*{6}{c}@{}}
+\multicolumn{11}{@{}l}{\textbf{real forward (\code{radf}), $n=1{,}000$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ \vlen} & \multicolumn{3}{c}{float @ \vlen}\\
+\cmidrule(lr){6-8}\cmidrule(l){9-11}
+\# & $ip$ & $l_1$ & ido & \lmul & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 5 & 200 & 1 & 1 & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E\\
+2 & 5 & 40 & 5 & 1 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvyellow}K & \cellcolor{rvgreenfill}M & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K\\
+3 & 5 & 8 & 25 & 1 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+4 & 4 & 2 & 125 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+5 & 2 & 1 & 500 & 4 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}[t]{@{}rrrrr*{6}{c}@{}}
+\multicolumn{11}{@{}l}{\textbf{real forward (\code{radf}), $n=4{,}096$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ \vlen} & \multicolumn{3}{c}{float @ \vlen}\\
+\cmidrule(lr){6-8}\cmidrule(l){9-11}
+\# & $ip$ & $l_1$ & ido & \lmul & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 4 & 1024 & 1 & 2 & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E\\
+2 & 4 & 256 & 4 & 2 & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K\\
+3 & 4 & 64 & 16 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvyellow}K & \cellcolor{rvgreenfill}M & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K\\
+4 & 4 & 16 & 64 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+5 & 4 & 4 & 256 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+6 & 4 & 1 & 1024 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+\bottomrule
+\end{tabular}
+
+\medskip
+
+\begin{tabular}[t]{@{}rrrrr*{6}{c}@{}}
+\multicolumn{11}{@{}l}{\textbf{real forward (\code{radf}), $n=65{,}536$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ \vlen} & \multicolumn{3}{c}{float @ \vlen}\\
+\cmidrule(lr){6-8}\cmidrule(l){9-11}
+\# & $ip$ & $l_1$ & ido & \lmul & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 4 & 16384 & 1 & 2 & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E & \cellcolor{rvgreyfill}E\\
+2 & 4 & 4096 & 4 & 2 & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K\\
+3 & 4 & 1024 & 16 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvyellow}K & \cellcolor{rvgreenfill}M & \cellcolor{rvyellow}K & \cellcolor{rvyellow}K\\
+4 & 4 & 256 & 64 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+5 & 4 & 64 & 256 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+6 & 4 & 16 & 1024 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+7 & 4 & 4 & 4096 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+8 & 4 & 1 & 16384 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}[t]{@{}rrrrr*{6}{c}@{}}
+\multicolumn{11}{@{}l}{\textbf{real forward (\code{radf}), $n=4{,}410$}}\\[1pt]
+\toprule
+ & & & & & \multicolumn{3}{c}{double @ \vlen} & \multicolumn{3}{c}{float @ \vlen}\\
+\cmidrule(lr){6-8}\cmidrule(l){9-11}
+\# & $ip$ & $l_1$ & ido & \lmul & 128 & 256 & 512 & 128 & 256 & 512\\
+\midrule
+1 & 7 & 630 & 1 & 4 & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G\\
+2 & 7 & 90 & 7 & 4 & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G & \cellcolor{rvvioletfill}G\\
+3 & 5 & 18 & 49 & 1 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+4 & 3 & 6 & 245 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+5 & 3 & 2 & 735 & 2 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+6 & 2 & 1 & 2205 & 4 & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M & \cellcolor{rvgreenfill}M\\
+\bottomrule
+\end{tabular}

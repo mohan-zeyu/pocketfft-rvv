@@ -1,0 +1,133 @@
+\section{Background}\label{sec:background}
+
+\subsection{The mixed-radix FFT in pocketfft}\label{sec:bg-fft}
+
+For a complex sequence $x_0,\dots,x_{n-1}$ the discrete Fourier transform is
+\begin{equation}
+X_k \;=\; \sum_{j=0}^{n-1} x_j\, e^{\mp 2\pi \mathrm{i}\, jk/n},\qquad k=0,\dots,n-1,
+\end{equation}
+with the negative sign for the forward and the positive sign for the backward transform (pocketfft applies an
+optional scale factor \code{fct}; NumPy's convention is $1$ forward and $1/n$ backward). pocketfft computes it with the
+FFTPACK formulation of the Cooley--Tukey algorithm: the length is factorised as $n=\prod_k ip_k$, and the transform is
+executed as one \emph{pass} per factor. The complex plan \code{cfftp} chooses the factors greedily: all factors 8
+first, then 4, then at most one 2, which is swapped to the \emph{front} of the list, then odd divisors in ascending
+order, and finally a remaining prime. The real plan \code{rfftp} does the same with 4 instead of 8.
+\tabref{tab:factors} applies the rule to the lengths used throughout this report. The lengths below the rule were the
+blind spot of the first round: every pass with a factor other than 2, 3, 4, 5 or 8 was scalar.
+
+\begin{table}[!htbp]\centering\small
+\caption{Factor lists of the plans (computed with the factorisation rule of \file{pocketfft\_hdronly.h}; the generator
+in \file{tools/data.py} mirrors it). Above the rule: first-round lengths; below: lengths that need radix 7 or a generic
+pass, added to the measurements in the second round.}\label{tab:factors}
+\tabin{t_factors}
+\end{table}
+
+\paragraph{Pass geometry} A pass with radix $ip$ operates on $l_1$ butterfly groups of \code{ido} elements each, with
+$n=ip\cdot l_1\cdot\mathtt{ido}$; $l_1$ is the product of the factors already processed and $\mathtt{ido}=n/(ip\,l_1)$
+shrinks from pass to pass until it reaches 1 in the last pass. With complex input \code{cc}, output \code{ch} and
+twiddles \code{wa}, FFTPACK indexes
+\begin{gather}
+\mathrm{CC}(i,j,k)=\mathtt{cc}[\,i+\mathtt{ido}\,(j+ip\,k)\,],\qquad
+\mathrm{CH}(i,k,j)=\mathtt{ch}[\,i+\mathtt{ido}\,(k+l_1 j)\,],\\
+\mathrm{WA}(x,i)=\mathtt{wa}[\,(i-1)+x\,(\mathtt{ido}-1)\,]
+\end{gather}
+for $i<\mathtt{ido}$, $j<ip$, $k<l_1$. A butterfly reads the $ip$ inputs $\mathrm{CC}(i,0..ip{-}1,k)$, which are
+\code{ido} elements apart, combines them with a small DFT of size $ip$, and writes $\mathrm{CH}(i,k,0..ip{-}1)$, which
+are $\mathtt{ido}\cdot l_1$ apart, multiplying output $x{+}1$ by $\mathrm{WA}(x,i)$ (conjugated for forward transforms;
+the column $i=0$ needs no twiddle). \figref{fig:passgeom} draws this for a small example. The driver \code{pass\_all}
+ping-pongs between the user's array and a temporary \code{ch} over the factor list and applies \code{fct} at the end.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{passgeom}}
+\caption{FFTPACK pass geometry for $ip=4$, $l_1=2$, $\mathtt{ido}=3$ ($n=24$). Cell labels are the index $i$; colours
+are the butterfly leg $j$. One butterfly $(i{=}1,k{=}1)$ is outlined: its four inputs are \code{ido}\,=\,3 elements
+apart in \code{cc}; its outputs are $\mathtt{ido}\cdot l_1=6$ apart in \code{ch}. Consecutive $i$ of the same $(j,k)$
+are adjacent in both arrays -- the property the RVV ``mode A'' exploits (\secref{sec:loopshapes}).}\label{fig:passgeom}
+\end{figure}
+
+\subsection{Real transforms and the half-complex layout}
+
+The real plan \code{rfftp} works on FFTPACK's packed half-complex layout: the real input of length $n$ is transformed
+in place into $r_0, r_1, i_1, r_2, i_2, \dots$ (and $r_{n/2}$ for even $n$). Inside a real pass, element 0 of every
+column is real, element $\mathtt{ido}-1$ (for even \code{ido}) is the Nyquist term, and the remaining elements form
+pairs $(i{-}1,i)$ with their \emph{mirror} pairs $(ic{-}1,ic)$, $ic=\mathtt{ido}-i$, stored in natural address order --
+so the mirror pairs run \emph{backwards} in memory as $i$ grows. The scalar \code{radf*} (forward) and \code{radb*}
+(backward) passes therefore have three parts: an ``edge'' loop over $k$ for element 0, a Nyquist loop for even
+\code{ido}, and the main loop over $k$ and $i=2,4,\dots,\mathtt{ido}-1$ (\secref{sec:real}). Factors other than 2, 3,
+4 and 5 go through the generic passes \code{radfg}/\code{radbg}. The public \code{r2c}/\code{c2r} functions
+additionally repack between the half-complex array and the interleaved complex output.
+
+\subsection{Plans, twiddles, Bluestein and the plan cache}
+
+\code{pocketfft\_c<T0>} holds either a \code{cfftp<T0>} (Cooley--Tukey with passes for factors 2, 3, 4, 5, 7, 8, 11 and
+a generic pass) or an \code{fftblue<T0>} (Bluestein's algorithm, chosen when the largest prime factor is large and the
+cost model prefers it); \code{pocketfft\_r<T0>} likewise holds an \code{rfftp<T0>} or a Bluestein plan. Their
+\code{exec} methods are the only place where a consumer's data enters the kernels. Bluestein turns a length-$n$
+transform into a convolution of length $n_2=$\,\code{good\_size\_cmplx}$(2n-1)$, an 11-smooth number: three
+element-wise multiplications by a chirp and two FFTs of length $n_2$ (\secref{sec:bluestein}). Twiddle factors
+$e^{2\pi\mathrm{i}\,\mathrm{idx}/N}$ are produced by \code{sincos\_2pibyn}, which multiplies two table entries
+\code{v1[idx\,\&\,mask]} and \code{v2[idx\,>>\,shift]} (both \code{cmplx<double>}) and uses the symmetry
+$\mathrm{idx}\to N-\mathrm{idx}$; the plan constructor (\code{comp\_twiddle}) fills the per-pass arrays $\mathrm{WA}$
+from it. \code{get\_plan} keeps an LRU cache of \code{POCKETFFT\_CACHE\_SIZE} plans, which is 0 by default -- so in NumPy
+and PyTorch \emph{every call recomputes the twiddles} (\secref{sec:plan}).
+
+\subsection{RISC-V Vector 1.0 in brief}
+
+RVV is a vector-length-agnostic (VLA) ISA extension. Each of the 32 architectural vector registers has \vlen{} bits, a
+property of the core: 128 on the XuanTie C920v2 (SG2044), 256 on SpacemiT X60/X100, 512 on SiFive X280, 1024 on the
+SpacemiT K3's AI cores. Software selects the element width SEW and a register-group multiplier LMUL
+($\in\{1,2,4,8\}$, plus fractions) and asks the hardware for an active vector length with \code{vsetvl}:
+\code{vl = vsetvl(remaining)} returns $\min(\mathrm{remaining},\mathrm{VLMAX})$ with
+$\mathrm{VLMAX}=\vlen/\mathrm{SEW}\cdot\mathrm{LMUL}$ (\figref{fig:rvvregs}). A loop written this way processes the
+tail with a short \code{vl} and never mentions \vlen{}; the same binary uses all lanes of any core.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{rvvregs}}
+\caption{The RVV programming model used throughout the backend: (a) elements per register depend on SEW, (b) LMUL
+groups registers so that one instruction operates on LMUL registers' worth of elements, at the price of fewer
+available operands, (c) strip-mining with \code{vsetvl} makes loops independent of \vlen{}.}\label{fig:rvvregs}
+\end{figure}
+
+Complex numbers are stored interleaved (\code{re, im, re, im, \dots}) by pocketfft. RVV's \emph{segment} loads and
+stores with $nf=2$ fields de-interleave such data in a single instruction: \code{vlseg2e64.v} loads \code{vl} pairs and
+returns a two-register tuple with all real parts in field 0 and all imaginary parts in field 1; \code{vsseg2e64.v}
+interleaves them back. Strided (\code{vlsseg2e64}) and indexed (\code{vluxseg2ei64}) variants exist
+(\figref{fig:segload}). The intrinsics API exposes the tuple as types such as \code{vfloat64m2x2\_t}.
+
+\begin{figure}[!htbp]\centering
+\resizebox{0.96\textwidth}{!}{\diagram{segload}}
+\caption{Segment loads split interleaved complex data into planar registers without any shuffle: (a) the unit-stride
+form used by mode A, (b) the strided form used when the lanes run across butterfly groups.}\label{fig:segload}
+\end{figure}
+
+A compiler may only emit vector instructions where the target includes V. Normally that is decided per translation
+unit by \code{-march}; GCC\,$\ge$\,14 and clang\,$\ge$\,19 also accept \code{\_\_attribute\_\_((target("arch=+v")))}
+on individual functions, including functions that use the intrinsics (\file{docs/related-work.md} \S6). That is the
+basis of the second round's dispatch build mode (\secref{sec:gates}).
+
+\subsection{What the hardware rewards}\label{sec:bg-x60}
+
+The best-documented RVV~1.0 microarchitecture is the SpacemiT X60 (K1 SoC, \vlen{} 256, 8-stage in-order
+dual-issue). camel-cdr's \code{rvv-bench} measurements (\tabref{tab:x60}) lead directly to the design rules of this
+backend: LMUL\,>\,1 instructions are executed as LMUL-many m1-sized pieces (they save instructions and loop overhead
+but add no throughput); strided loads cost about twice a unit-stride load; \code{vrgather} is quadratic in LMUL and
+must be avoided; only 32 architectural vector registers exist, so register pressure bounds the radix. The most
+concrete published RVV-FFT advice -- camel-cdr's review in FFTW issue \#371 (2026-06-03) -- recommends nf=2 segment
+loads/stores to split complex data, no \code{vrgather}, shuffle-free complex multiplication with
+\code{vfmul}\,+\,\code{vfnmsac} / \code{vfmul}\,+\,\code{vfmacc}, and conjugation by sign manipulation. All of this is
+what the backend adopts.
+
+\begin{table}[!htbp]\centering\small
+\caption{Cycles per instruction on the SpacemiT X60 by LMUL: camel-cdr's \code{rvv-bench} results for the Banana Pi
+BPI-F3, as quoted in \file{docs/related-work.md} \S7 (external measurements, not made by this project).}\label{tab:x60}
+\begin{tabularx}{\linewidth}{@{}lrrrr>{\raggedright\arraybackslash}X@{}}
+\toprule
+instruction & m1 & m2 & m4 & m8 & consequence for the design\\\midrule
+\code{vfmacc.vv} / \code{vfadd.vv} e32/e64 & 1.00 & 2 & 4 & 8 & LMUL\,>\,1 is ``cracked'': fewer instructions, no extra throughput\\
+\code{vle64.v} unit-stride & 2.1--2.4 & 4.2 & 8.5 & 16.5 & keep data in registers inside a butterfly\\
+\code{vlse64.v} strided & 4.00 & 8.00 & 16 & 32 & prefer unit-stride and segment accesses\\
+\code{vrgather.vv} e8 & 4 & 16 & 64 & 256 & quadratic in LMUL: never used\\
+\code{vslideup.vx} / \code{vslidedown.vx} e8 & 2 / 3 & 4 / 5 & 8 / 9 & 16 / 17 & cheap in-register permutation (not needed)\\
+\bottomrule
+\end{tabularx}
+\end{table}

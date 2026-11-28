@@ -1,0 +1,91 @@
+\section{Hardware evaluation protocol}\label{sec:hardware}
+
+QEMU numbers are trend indicators; every speed number in a final competition report must come from silicon. No RISC-V
+board was available to this project in either round. The repository therefore contains a complete board procedure
+(\file{docs/hardware-run-guide.md}) as the second tier of a three-tier protocol (\figref{fig:protocol}).
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{protocol}}
+\caption{The three-tier evaluation protocol and its status.}\label{fig:protocol}
+\end{figure}
+
+\subsection{Candidate machines}
+
+\begin{table}[!htbp]\centering\small
+\caption{Candidate machines (\file{docs/hardware-run-guide.md} \S1).}\label{tab:machines}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{1.1cm}
+  >{\raggedright\arraybackslash}p{1.2cm}X@{}}
+\toprule
+SoC / core & RVV & \vlen{} & notes\\\midrule
+SpacemiT K1/M1, 8\x\ X60 @ 1.6\,GHz & 1.0 & 256 & mass-market boards (Banana Pi BPI-F3, Milk-V Jupiter, Orange Pi RV2); best-documented RVV microarchitecture; Sscofpmf, so \code{perf} counters are possible\\
+SpacemiT K3, 8\x\ X100 + 8 A100 AI cores & 1.0 & 256 (X100) & RVA23 boards (2026); core of the pocketfft PR\,\#31 and PFFFT numbers; pin to an X100 core -- the A100 cores have \vlen{} 1024 and a different pipeline\\
+Sophgo SG2044, 64\x\ C920v2 (OoO) & 1.0 & 128 & data-centre part, 2\,MB L2 per 4-core cluster, 64\,MB L3; mainline Linux since 6.16; LMUL 2 natural\\
+SG2042, TH1520 & 0.7.1 & 128 & \textbf{not usable}: \code{xtheadvector} encodings, RVV 1.0 binaries trap; a dispatch build runs its scalar code there, since \code{AT\_HWCAP} does not report V for 0.7.1\\
+P550, U74, UR-DP1000 & none & -- & the negative test of the dispatch build: \code{enabled()} false, scalar code, no SIGILL\\
+SiFive X280 & 1.0 & 512 & partner systems only; \vlen{} 512/1024 covered by QEMU\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Recommended minimum: one K1 board (cheap, best-known microarchitecture, \vlen{} 256) and one SG2044 or K3 system (\vlen{}
+128 versus 256; SG2044 adds the data-centre angle). Per-core FP64 peaks for flop/cycle efficiency, from Nassyr et al.\
+(arXiv 2608.28097, Table 1, via \file{docs/related-work.md}): X60 12.8 GFLOP/s at 1.6\,GHz (25.6 in FP32), X100 17.6
+at 2.2\,GHz, C920v2 20.8 at 2.6\,GHz.
+
+\subsection{Prerequisites and stable measurement}
+
+\begin{itemize}
+\item \textbf{Kernel} $\ge$ 6.5 for user-space V (vector context switch), $\ge$ 6.4 for \code{riscv\_hwprobe}; V must be
+  allowed (\code{/proc/sys/abi/riscv\_v\_default\_allow}); the ISA string must contain \code{v}. hwprobe
+  (\code{RISCV\_HWPROBE\_IMA\_V}, \code{MISALIGNED\_VECTOR\_PERF}) is authoritative; \vlen{} is read in-process from
+  \code{vlenb}. The guide contains a minimal probe program.
+\item \textbf{Toolchain}: GCC\,$\ge$\,14 or clang\,$\ge$\,17 for the frozen intrinsics (clang\,$\ge$\,19 for the dispatch
+  build); \code{-O3 -march=rv64gcv} gives one VLA binary in mode (a), \code{-O3 -march=rv64gc} one in mode (b); keep
+  \code{-ffp-contract} consistent between builds.
+\item \textbf{Stability}: \code{performance} governor with min = max frequency, thermal logging, \code{taskset} on a core
+  other than 0, $\ge$0.5\,s per measurement, $\ge$5 launches, report the median and spread, warm up once.
+\item \textbf{Counters}: \code{perf stat -e cycles,instructions,task-clock} through the SBI PMU; with the default
+  \code{kernel.perf\_user\_access}\,=\,1 direct \code{rdcycle} traps, so time with \code{clock\_gettime} and take cycles
+  from \code{perf}. Instructions per transform are $(\mathrm{insns}(2N)-\mathrm{insns}(N))/N$ and must match the QEMU
+  counts within libc/kernel noise; the cycle ratio is the real speed-up.
+\item \textbf{Correctness gate}: run \code{fft\_check} and \code{scripts/check\_numpy.py --native --quick} on the board
+  before timing; a timing without a passing check is not reportable.
+\end{itemize}
+
+\subsection{A/B with one binary (second round)}
+
+The dispatch build makes the A/B comparison simpler (\figref{fig:hw-ab}): build for the board's baseline without V
+(\code{-march=rv64gc}, GCC\,$\ge$\,14 or clang\,$\ge$\,19) so that the kernels are selected at run time, and switch them
+off with \code{POCKETFFT\_DISABLE\_RVV=1}. Both runs then execute the same file, the same loader layout and the same
+scalar code outside the kernels; the difference is the RVV kernels alone. The correctness gate is
+\code{RV\_GXX=g++ RV\_CLANGXX=clang++ python3 scripts/check\_numpy.py --native --quick} (needs NumPy on the board; it
+builds the dispatch and guard-page variants with the board's compilers and compares 160 transforms per variant with
+\code{numpy.fft}).
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{hw_ab}}
+\caption{The one-binary A/B procedure on a board (\file{docs/hardware-run-guide.md} \S3).}\label{fig:hw-ab}
+\end{figure}
+
+\begin{lstlisting}[style=sh]
+# one rv64gc binary, RVV selected at run time; correctness gate first
+RV_GXX=g++ RV_CLANGXX=clang++ python3 scripts/check_numpy.py --native --quick
+clang++ -O3 -std=c++17 -march=rv64gc -I. bench/fft_bench.cpp -o fft_bench
+# A: RVV kernels                       B: the same file, scalar passes
+taskset -c 2 ./fft_bench --type double --kind c2c-fwd --n 4096 --mode plan --trials 11
+POCKETFFT_DISABLE_RVV=1 taskset -c 2 ./fft_bench --type double --kind c2c-fwd --n 4096 --mode plan --trials 11
+# cycles and instructions on N and 2N repetitions (difference / N validates the QEMU counts)
+perf stat -e cycles,instructions -r 5 taskset -c 2 ./fft_bench --type double --kind c2c-fwd --n 4096 --reps 200 --trials 1
+perf stat -e cycles,instructions -r 5 taskset -c 2 ./fft_bench --type double --kind c2c-fwd --n 4096 --reps 400 --trials 1
+\end{lstlisting}
+
+The first round's two-binary procedure (RVV build and \code{-DPOCKETFFT\_NO\_RVV} build, \file{docs/performance-report.md}
+\S8) remains valid. Note that run B of the dispatch binary includes the \code{enabled()} guards, which cost up to a few
+percent on a CPU without V (\secref{sec:perf-dispatch}); for the speed-up of the kernels alone that baseline is the right
+one, for the cost of shipping the dispatch build the \code{-DPOCKETFFT\_NO\_RVV} build is.
+
+\paragraph{What to report per machine} Board/SoC, kernel, ISA line, \vlen{}, governor and frequency, compiler and flags;
+per (type, kind, $n$): ns/transform for scalar and RVV, speed-up, cycles and instructions per transform, IPC, and GFLOP/s
+by the $5n\log_2n$ (c2c) / $2.5n\log_2n$ (r2c, c2r) convention; for the cross-ISA comparison also cycles per point and
+flop/cycle against the core's peak. The lengths should include the second round's (factors 7, 11, generic, primes): the
+run skeleton in the guide sweeps powers of two, $2^a3^b5^c$, 7 and 11 mixes and a Bluestein prime.

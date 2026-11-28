@@ -1,0 +1,14 @@
+# LaTeX build files (latexmk -xelatex)
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.xdv
+*.toc
+*.out
+*.lof
+*.lot
+*.synctex.gz
+# generator caches
+tools/__pycache__/
+tools/.fontcache/

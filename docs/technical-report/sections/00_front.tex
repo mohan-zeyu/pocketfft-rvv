@@ -1,0 +1,102 @@
+% ------------------------------------------------------------------ title page
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[rvnavy] (current page.north west) rectangle ([yshift=-9.6cm]current page.north east);
+  \fill[rvblue] (current page.north west) rectangle ([xshift=0.32cm,yshift=-9.6cm]current page.north west);
+  % strip-mined "vector lanes" as decoration: chunks of vl = 4, 4, 4, 3 and a bar strip
+  \foreach \i/\h in {0/0.9,1/1.6,2/0.7,3/2.1,4/1.2,5/2.6,6/0.8,7/1.9,8/0.6,9/2.3,10/1.3,11/0.9,12/1.8,13/1.1,14/1.5}{
+    \fill[white,opacity=0.13] ([xshift=13.4cm+\i*0.405cm,yshift=-9.6cm]current page.north west) rectangle ++(0.3,\h);}
+  \foreach \i in {0,...,14}{
+    \pgfmathsetmacro\op{\i<4 ? 0.5 : (\i<8 ? 0.34 : (\i<12 ? 0.22 : 0.12))}
+    \fill[white,opacity=\op] ([xshift=13.4cm+\i*0.405cm,yshift=-6.35cm]current page.north west) rectangle ++(0.3,0.3);}
+  \node[anchor=north west,inner sep=0pt,text=rvlightblue,font=\sffamily\small\bfseries]
+    at ([xshift=2.25cm,yshift=-2.0cm]current page.north west)
+    {RISC-V VECTOR 1.0 \,$\cdot$\, FAST FOURIER TRANSFORM \,$\cdot$\, TECHNICAL REPORT};
+  \node[anchor=north west,inner sep=0pt] at ([xshift=2.25cm,yshift=-2.9cm]current page.north west)
+    {{\sffamily\color{white}\fontsize{34}{38}\selectfont\bfseries pocketfft\enspace}%
+     {\sffamily\colorbox{rvblue}{\color{white}\fontsize{30}{34}\selectfont\bfseries RVV}}};
+  \node[anchor=north west,inner sep=0pt,text=white,font=\sffamily\large,align=left,text width=10.6cm]
+    at ([xshift=2.25cm,yshift=-4.75cm]current page.north west)
+    {A vector-length-agnostic RISC-V Vector backend for the FFT inside NumPy, PyTorch and ITK};
+  \node[anchor=north west,inner sep=0pt,text=rvlightblue,font=\sffamily\footnotesize]
+    at ([xshift=2.25cm,yshift=-6.55cm]current page.north west)
+    {every pass vectorised \quad$\cdot$\quad one binary with and without V, \vlen{} 128--1024 \quad$\cdot$\quad
+     no API change};
+  \node[anchor=north west,inner sep=0pt,text=rvlightblue,font=\sffamily\scriptsize,align=left]
+    at ([xshift=2.25cm,yshift=-7.6cm]current page.north west)
+    {pocketfft \code{cpp} upstream 4d865cb $\cdot$ NumPy 33ae5dc / PyTorch 0fa0ef5 / ITK c90e55b vendored copies $\cdot$
+     second round, results as of commit 6b12aae\\ branch \code{claude/magical-lamport-poy2p4}, November 2026; supersedes the first-round report of 2026-11-08};
+\end{tikzpicture}
+\vspace*{8.2cm}
+
+\begin{keybox}[Abstract]
+\small
+pocketfft is the header-only C++ FFT that \code{numpy.fft}, \code{torch.fft} on CPU (every build without MKL, i.e.\ all
+of RISC-V) and ITK vendor. On RISC-V every transform it executes is scalar: upstream vectorises only batched lines,
+through a fixed 256-bit compiler-generated vector type, and NumPy and PyTorch pin commits that predate even that. This
+report documents a \emph{vector-length-agnostic, run-time dispatched RVV~1.0 intrinsics backend} that now covers
+\emph{every pass} a 1-D transform can execute: complex radix 2/3/4/5/7/8/11 and generic radix, real (half-complex)
+radix 2/3/4/5 and generic radix, Bluestein's multiplications, twiddle generation, copies and half-complex repacking.
+Batched and multi-dimensional calls go line by line through the same kernels. Two build modes are chosen
+automatically: a unit compiled with V uses the kernels directly, and a unit compiled for plain \code{rv64gc} (Debian,
+Fedora, Ubuntu before 25.10) carries them with \code{target("arch=+v")} and selects them at run time, so one binary
+runs with and without V. No API changes, other ISAs compile the unchanged code.
+
+Under QEMU (dynamic instruction counts, a trend and not a time; no RISC-V hardware was available) the kernel NumPy
+executes per row needs 2.2\x\,/\,4.3\x\,/\,8.3\x\ fewer instructions than the scalar build at \vlen{}
+128\,/\,256\,/\,512 for $n=4096$ (clang~23, first round). The second round (clang~19.1, GCC~14.2) closes the lengths
+the first left behind: $n=7^4$ goes from 0.88\x\ to 4.1\x\ at \vlen{} 256, 44{,}100 from 2.1\x\ to 4.3\x. Batches
+need 1.5\x--5.1\x\ fewer instructions than upstream's generic-vector path in 24 of 24 cases. Ubuntu 25.04's riscv64
+NumPy with only its FFT module rebuilt on this header passes NumPy's 156 FFT tests with and without V, and whole
+\code{numpy.fft} calls need 1.69\x\,/\,2.42\x\,/\,3.23\x\ fewer instructions (geometric mean of 19 calls). Accuracy is
+unchanged: worst double-precision error $1.4\times10^{-15}$ against FFTW (round 1) and $2.9\times10^{-16}$ against
+NumPy in 15{,}136 second-round comparisons at \vlen{} 128--1024, without V and under guard pages. Wall-clock timing on a board is the
+remaining step.
+\end{keybox}
+\newpage
+
+% ------------------------------------------------------------------ at a glance
+\section*{Results at a glance}
+\markboth{Results at a glance}{}
+\addcontentsline{toc}{section}{Results at a glance}
+\noindent\tile{Kernel, $n=4096$, double (round 1)}{4.3\x}{fewer instructions at \vlen{} 256; 2.2\x\ at 128, 8.3\x\ at 512 (clang~23)}\hfill
+\tile{$n=7^4=2401$ (round 2)}{4.1\x}{at \vlen{} 256 (clang~19.1); the first-round header was 0.88\x, i.e.\ behind scalar}\hfill
+\tile{Whole \code{numpy.fft} calls}{2.42\x}{geometric mean of 19 calls at \vlen{} 256, distribution NumPy, FFT module rebuilt}\hfill
+\tile{Batched calls}{1.5--5.1\x}{fewer instructions than upstream's generic vectors, 24 of 24 cases}
+
+\vspace{5pt}
+\noindent\tile{Without V}{1 binary}{an \code{rv64gc} build runs scalar code without V and the kernels with V; before: SIGILL}\hfill
+\tile{NumPy's own tests}{156/156}{at \vlen{} 128--1024 and without V, Ubuntu 25.04 NumPy 2.2.3}\hfill
+\tile{Second-round matrix}{15{,}136}{comparisons with \code{numpy.fft}, 0 failures (24{,}266 in round 1)}\hfill
+\tile{vs x86-64 AVX2 build}{3.9\x}{fewer instructions, kernel $n=4096$ at \vlen{} 256 (round 1)}
+
+\vspace{4pt}
+\begin{figure}[!htbp]\centering
+\plot{fig_headline}
+\caption{The second round in one picture: kernel instructions of the 19 lengths of the second-round measurement,
+relative to the scalar build of the same compiler (clang~19.1, double, \vlen{} 256). Grey: the first-round header,
+which left radix 7, 11, the generic passes and Bluestein's multiplications scalar; blue: the current header. Lengths
+built from 2, 3 and 5 only were already vectorised and do not move. QEMU instruction counts are a trend indicator, not
+time (\secref{sec:perf-caveats}).}\label{fig:headline}
+\src{\file{results/lengths\_insns.csv}, \file{results/lengths\_insns\_before.csv}}
+\end{figure}
+
+\begin{rules}{What was delivered, and which compiler measured what}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+Source & \file{pocketfft\_hdronly.h} (upstream 4d865cb + hooks), \file{pocketfft\_rvv.h} (gate, helper layer, complex
+passes, Bluestein, twiddles, copies), \file{pocketfft\_rvv\_real.h} (real passes); single-file form and patch in
+\file{dist/}; tests, scripts, CI.\\
+Round 1 (2026-11-08) & complex radix 2/3/4/5/8, real radix 2/3/4/5, twiddles, copies, repacking; whole-program V only.
+Numbers with \textbf{clang 23.1.6 and GCC 15.3}.\\
+Round 2 (2026-11-28) & dispatch build mode, radix 7/11/generic, real generic, Bluestein multiplications, batches
+through the kernels, lambdas forced inline; NumPy-oracle matrix, guard pages, distribution-NumPy test, CI. Numbers with
+\textbf{clang 19.1.1 and GCC 14.2.0} (Ubuntu 24.04 packages): clang 19 reproduces clang 23's kernel counts of
+unchanged code to 0.1\,\% (\secref{sec:perf2-method}).\\
+Measure & QEMU 11.1.3 dynamic instructions per transform, $(\mathrm{insns}(11)-\mathrm{insns}(1))/10$: a trend, not a
+time. No RISC-V board was available.
+\end{tabularx}
+\end{rules}
+\newpage
+\tableofcontents
+\newpage

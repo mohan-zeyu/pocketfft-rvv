@@ -1,0 +1,24 @@
+% how a NumPy / PyTorch call reaches the kernels with the second-round header (docs/integration.md sections 2-4, design.md 2.2 (c))
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=4mm and 5mm]
+% NumPy
+\node[okbox,text width=3.3cm] (np) {\code{np.fft.fft(a, n, axis)}\\ gufunc loop \code{fft\_loop<T>}};
+\node[decision,below=5mm of np,text width=2.6cm] (d1) {\code{VLEN<T>::val}\,>\,1 and $n_\mathrm{outer}\ge$\,\code{VLEN} and no padding?};
+\node[oldbox,right=7mm of d1,text width=3.4cm] (pc) {\code{pocketfft::c2c(\{n\_outer, n\}, axes=\{1\})}};
+\node[newbox,below=17mm of d1,text width=3.3cm] (row) {per row: \code{get\_plan<pocketfft\_c<T>>} + \code{plan->exec}\\ \textbf{$\Rightarrow$ RVV kernels for 100\,\% of the call}};
+\draw[flow] (np) -- (d1);
+\draw[flow] (d1) -- node[above,lab]{yes} (pc);
+\draw[newflow] (d1) -- node[left=2.5mm,lab,text width=2.8cm,align=right]{no: always on RISC-V (this header: \code{VLEN}\,=\,1 with the RVV kernels; pinned header: no RISC-V entry)} (row);
+% general_nd split
+\node[oldbox,below=6mm of pc,text width=3.4cm] (gnd) {\code{general\_nd}: lines along the axis};
+\draw[flow] (pc) -- (gnd);
+\node[oldbox,below left=6mm and -1.6cm of gnd,text width=2.4cm,dashed] (vec) {generic-vector path: only with \code{POCKETFFT\_RVV\_KEEP\_GENERIC\_VECTORS} (or without the RVV kernels)};
+\node[newbox,below right=6mm and -1.6cm of gnd,text width=2.4cm] (res) {every line, one by one: \textbf{RVV kernels}};
+\draw[dashedflow] (gnd) -- (vec); \draw[newflow] (gnd) -- (res);
+% PyTorch
+\node[okbox,right=2.1cm of pc,text width=3.3cm,yshift=1.15cm] (pt) {\code{torch.fft.fft / rfft / fftn}\\ \code{\_fft\_c2c\_mkl} etc.\ (\code{AT\_POCKETFFT\_ENABLED})};
+\node[oldbox,below=5mm of pt,text width=3.3cm] (ptc) {\code{pocketfft::c2c/r2c/c2r} on the whole tensor, byte strides, \code{axes = dim}, \code{nthreads}\,=\,1};
+\draw[flow] (pt) -- (ptc);
+\draw[flow] (ptc.south) |- ([yshift=2mm]gnd.east);
+\node[lab,anchor=north west,text width=3.3cm,align=left] at ([yshift=-2mm]ptc.south west) {1-D tensor = one line $\Rightarrow$ RVV; \code{[B,N]} batches: every line $\Rightarrow$ RVV;
+\code{fft2/fftn}: \code{general\_nd} per axis};
+\end{tikzpicture}

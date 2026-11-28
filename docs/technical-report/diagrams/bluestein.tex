@@ -1,0 +1,19 @@
+% Bluestein's algorithm in pocketfft (fftblue::fft) and which parts are vector code after the second round.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  v/.style={newbox,text width=2.35cm,minimum height=1.05cm},
+  s/.style={oldbox,text width=2.35cm,minimum height=1.05cm}]
+\node[inbox,text width=1.6cm] (x) at (0,0) {input $c$, length $n$ (prime)};
+\node[v] (m1) at (2.65,0) {\code{mul\_in}: $a_m = c_m\cdot\overline{b_m}$\\{\tiny \code{rvv::mul\_arrays}}};
+\node[v] (f1) at (5.45,0) {forward FFT, length $n_2$\\{\tiny \code{cfftp}: RVV passes}};
+\node[v] (m2) at (8.25,0) {\code{mul\_conv}: $\cdot\,\hat b$\\{\tiny \code{mul\_arrays} + \code{mul\_arrays\_rev}}};
+\node[v] (f2) at (11.05,0) {backward FFT, length $n_2$\\{\tiny RVV passes}};
+\node[v] (m3) at (13.85,0) {\code{mul\_out}: $\cdot\,\overline{b_m}\cdot$\code{fct}\\{\tiny \code{rvv::mul\_arrays}}};
+\foreach \a/\bb in {x/m1,m1/f1,f1/m2,m2/f2,f2/m3} \draw[newflow] (\a) -- (\bb);
+\node[s,text width=5.6cm,anchor=north west] (pl) at (1.45,-1.25) {\textbf{plan constructor} (still scalar): chirp table $b_m = e^{\mathrm{i}\pi m^2/n}$ (quadratic index sequence, not an arithmetic one, so \code{fill} does not apply), its FFT $\hat b$ of length $n_2$, and $n_2=$\,\code{good\_size\_cmplx}$(2n{-}1)$};
+\draw[dashedflow] (pl.north -| m1) -- (m1.south);
+\draw[dashedflow] (pl.north -| m2) -- (m2.south);
+\node[box,draw=rvlightblue,text width=6.6cm,align=left,anchor=north west] at (7.55,-1.25)
+ {$n_2$ is 11-smooth, so the inner FFTs often contain radix-7 or radix-11 passes: $4099\rightarrow8232=2^3\,3\,7^3$, $10{,}007\rightarrow20{,}160=2^6\,3^2\,5\,7$.
+  Before the second round those passes and the three multiplications were scalar.
+  \code{mul\_arrays\_rev} reads $\hat b$ backwards with a negative-stride segment load.};
+\end{tikzpicture}

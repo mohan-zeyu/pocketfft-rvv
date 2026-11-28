@@ -1,0 +1,35 @@
+\section{Conclusions and future work}\label{sec:conclusion}
+
+pocketfft-RVV adds a vector-length-agnostic RVV~1.0 intrinsics backend to the FFT library that NumPy, PyTorch and ITK
+vendor. After the second round it covers every pass a 1-D transform can execute and every line of a batched call, and
+it reaches distribution builds whose ISA baseline has no V, through per-function target attributes and one run-time
+check. Its design follows from the hardware evidence -- nf=2 segment loads to split complex data, shuffle-free complex
+arithmetic, no \code{vrgather}, unit-stride access wherever the pass geometry allows it, LMUL chosen per radix against
+the 32-register budget -- and from the consumers' call patterns, which make plan construction, copies and half-complex
+repacking as important as the passes.
+
+\begin{keybox}[Summary of results (QEMU instruction counts; hardware timing pending)]
+\begin{itemize}[leftmargin=1.2em]
+\item First round (clang 23 / GCC 15.3): kernel (NumPy per-row path), double c2c, 2.2\x\ / 4.3\x\ / 8.3\x\ fewer
+  instructions at \vlen{} 128 / 256 / 512 for $n=4096$, 2.4\x\ / 4.8\x\ / 9.6\x\ for $n=65{,}536$; float about twice the
+  double gain. Public API without plan cache: \code{c2c} 2.0--5.1\x\ at \vlen{} 256; \code{r2c} up to 7.9\x\
+  ($n=65{,}536$), 14.2\x\ at \vlen{} 512. 3.7--4.0\x\ fewer instructions than the x86-64 AVX2 build of the same library.
+\item Second round (clang 19.1 / GCC 14.2): no length left behind -- every one of 19 lengths gains at least 2.5\x\ in the
+  kernel at \vlen{} 256 (clang); $7^4$ 0.88\x\ $\rightarrow$ 4.1\x, 44{,}100 2.1\x\ $\rightarrow$ 4.3\x, $13\cdot17\cdot19$
+  13.0\x, primes 3.9\x\ and 5.0\x; \code{r2c} of 44{,}100 points 7.1\x. Batches 1.5--5.1\x\ fewer instructions than
+  upstream's generic vectors (24 of 24). Whole \code{numpy.fft} calls in Ubuntu's NumPy 1.69\x\ / 2.42\x\ / 3.23\x\
+  (geometric mean). One \code{rv64gc} binary runs with and without V; without V it costs up to 2.6\,\% (clang) or 4.8\,\%
+  (GCC) more instructions than a build without the RVV code.
+\item Accuracy unchanged: worst \num{1.4e-15} / \num{3.7e-7} vs FFTW and \num{2.7e-16} / \num{1.2e-7} vs NumPy (round 1),
+  \num{2.9e-16} / \num{1.6e-7} vs NumPy over 15{,}136 second-round cases at \vlen{} 128--1024, without V and under guard
+  pages; bit-identical across \vlen{}s; NumPy's own 156 FFT tests pass; no API change; unchanged code on every other ISA.
+\end{itemize}
+\end{keybox}
+
+\paragraph{Future work} (1) Hardware timing on K1 and SG2044/K3 following \secref{sec:hardware} -- the decisive remaining
+step. (2) A length threshold for tiny transforms and per-core LMUL tables (radix 5 at LMUL 2 is a measured candidate).
+(3) A GCC bug report on RVV tuple register allocation (radix 11 spills with GCC 14; power-of-two kernels at 1.7\x\
+clang). (4) Vectorised plan construction for Bluestein (the chirp table and its transform), or a plan cache in the
+consumers. (5) Kernels that transform several lines of a batched call in lock-step. (6) Isolating the $n=2^{20}$
+efficiency gap and GCC's extra cost of the dispatch build without V. (7) PyTorch's spectral tests on a RISC-V build.
+(8) The ducc0 port that would bring the same gains to SciPy.

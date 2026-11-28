@@ -1,0 +1,21 @@
+% Routes of a batched call (rows x n, transform along the last axis) in a unit compiled with V: first round vs second round.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  ln/.style={draw=white,line width=0.5pt,minimum width=2.3cm,minimum height=0.2cm,inner sep=0pt}]
+\node[inbox,text width=3.0cm] (call) at (0,0) {\code{pocketfft::c2c(\{rows, n\}, axes=\{1\})}, or NumPy's batched branch};
+% array of rows
+\foreach \r in {0,...,8} \fill[rvlightblue] (-1.15,-1.0-\r*0.24) rectangle ++(2.3,0.2);
+\node[lab] at (0,-3.35) {9 rows of length $n$};
+\draw[flow] (call) -- (0,-0.92);
+% first round
+\node[font=\sffamily\footnotesize\bfseries,text=rvgrey,anchor=west] at (2.4,0.45) {first round (upstream \code{VLEN<double>}\,=\,4)};
+\node[oldbox,text width=4.2cm,anchor=north west] (g1) at (2.4,0.05) {rows 1--4 and 5--8 transposed into \code{cmplx<vtype\_t<double>>} buffers; the pass templates instantiated for 256-bit \code{vector\_size} types, lowered by the compiler};
+\node[newbox,text width=4.2cm,anchor=north west] (r1) at (2.4,-1.6) {row 9 (the remainder): scalar line $\Rightarrow$ RVV kernels};
+\draw[flow] (1.25,-1.4) -- (g1.west);
+\draw[newflow] (1.25,-2.95) -- (r1.west);
+% second round
+\node[font=\sffamily\footnotesize\bfseries,text=rvnavy,anchor=west] at (7.9,0.45) {second round (\code{POCKETFFT\_NO\_VECTORS} on RISC-V)};
+\node[newbox,text width=4.3cm,anchor=north west] (r2) at (7.9,0.05) {every row is a plain line: \code{copy\_input} (\code{rvv::copy\_bytes}), \code{plan.exec} on the RVV kernels, \code{copy\_output}; NumPy's batched branch tests \code{VLEN<T>::val}\,=\,1 and takes its per-row path};
+\node[oldbox,dashed,text width=4.3cm,anchor=north west] (k2) at (7.9,-1.6) {\code{-DPOCKETFFT\_RVV\_KEEP\_GENERIC\_VECTORS} restores the first-round route (used as the comparison in \secref{sec:perf-batch})};
+\draw[newflow] (6.8,-0.7) -- (r2.west);
+\node[lab,text width=12.0cm,align=left,anchor=north west] at (-1.2,-3.65) {The dispatch build (unit without V) always had \code{VLEN}\,=\,1 and took the per-row route. Measured: the generic route needs 1.5\tms{}--5.1\tms{} more instructions than the per-row route in all 24 cases (\secref{sec:perf-batch}). Not done: kernels that transform several lines in lock-step.};
+\end{tikzpicture}

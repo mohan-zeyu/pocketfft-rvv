@@ -1,0 +1,79 @@
+% where the RVV code plugs into pocketfft (line numbers of pocketfft_hdronly.h at the second-round commit 6b12aae)
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=2mm]
+\tikzset{c1/.style={oldbox,text width=3.3cm,minimum height=0.62cm},
+         c2/.style={oldbox,text width=3.75cm,minimum height=0.62cm},
+         c3/.style={newbox,text width=3.55cm,minimum height=0.62cm},
+         ln/.style={font=\sffamily\tiny,text=rvmuted,inner sep=1pt},
+         cond/.style={font=\sffamily\tiny,text=rvblue!85!black,fill=white,inner sep=1pt}}
+\def\xa{0}\def\xb{4.75}\def\xc{10.45}
+% header row
+\node[font=\sffamily\footnotesize\bfseries,text=rvgrey] at (\xa,0.75) {caller};
+\node[font=\sffamily\footnotesize\bfseries,text=rvgrey] at (\xb,0.75) {upstream function (unchanged logic)};
+\node[font=\sffamily\footnotesize\bfseries,text=rvblue] at (\xc,0.75) {RVV implementation (new)};
+% API / line drivers
+\node[c1] (api) at (\xa,0) {\code{pocketfft::c2c/r2c/c2r}\\public API};
+\node[c2] (gnd) at (\xb,0) {\code{general\_nd / general\_r2c / general\_c2r}: per-line loops};
+\node[c2,below=of gnd] (cpy) {\code{copy\_input / copy\_output}};
+\node[c3] (rcpy) at (\xc,0 |- cpy) {\code{rvv::copy\_bytes} (e8m8)};
+\node[c2,below=of cpy] (unp) {r2c half-complex $\rightarrow$ complex repacking};
+\node[c3] (runp) at (\xc,0 |- unp) {\code{rvv::unpack\_halfcomplex}};
+\node[c2,below=of unp] (pk) {c2r complex $\rightarrow$ half-complex repacking};
+\node[c3] (rpk) at (\xc,0 |- pk) {\code{rvv::pack\_halfcomplex}};
+\draw[flow] (api) -- (gnd);
+\draw[flow] (gnd.west) -- ++(-0.28,0) |- (cpy.west);
+\draw[flow] (gnd.west) -- ++(-0.28,0) |- (unp.west);
+\draw[flow] (gnd.west) -- ++(-0.28,0) |- (pk.west);
+\draw[newflow] (cpy) -- node[cond,above]{contiguous line} (rcpy);
+\draw[newflow] (unp) -- node[cond,above]{contiguous output} (runp);
+\draw[newflow] (pk) -- node[cond,above]{contiguous input} (rpk);
+\node[ln,anchor=north east] at (cpy.south east) {3504--3506, 3532--3534};
+\node[ln,anchor=north east] at (unp.south east) {3745--3749};
+\node[ln,anchor=north east] at (pk.south east) {3816--3820};
+% plans
+\node[c1,below=8mm of api |- pk.south] (gp) {\code{get\_plan<}\\\code{pocketfft\_c/r<T>>}\\{\tiny cache size 0 in NumPy/PyTorch}};
+\node[c2] (tw) at (\xb,0 |- gp) {plan constructor \code{comp\_twiddle}\\$\rightarrow$ \code{sincos\_2pibyn::fill}};
+\node[c3] (rtw) at (\xc,0 |- gp) {\code{rvv::fill\_twiddles}\\{\tiny indexed segment gathers}};
+\draw[flow] (gp) -- (tw);
+\draw[newflow] (tw) -- node[cond,above]{float/double tables} (rtw);
+\node[ln,anchor=north east] at (tw.south east) {436--443, 1813, 1818, 2702};
+% complex execution
+\node[c1,below=8mm of gp] (ce) {\code{pocketfft\_c<T>::exec}};
+\node[c2] (pa) at (\xb,0 |- ce) {\code{cfftp::pass\_all<fwd>} $\rightarrow$ \code{passN\_d}};
+\node[c3] (rp) at (\xc,0 |- ce) {\code{rvv::pass2/3/4/5/7/8/11}\\{\tiny \code{bf2..bf11} through \code{drive}}};
+\node[c2,below=of pa] (p7) {\code{passg\_d}: any other prime factor};
+\node[c3] (rpg) at (\xc,0 |- p7) {\code{rvv::passg} = \code{drive\_g}\\{\tiny generic radix, \lmul{} 4}};
+\node[c2,below=of p7] (sc) {\code{scale\_copy\_d} (apply \code{fct})};
+\node[c3] (rsc) at (\xc,0 |- sc) {\code{rvv::scale\_copy}};
+\node[c2,below=of sc] (blue) {\code{fftblue::fft}: three chirp multiplications (inner \code{cfftp} as above)};
+\node[c3] (rbl) at (\xc,0 |- blue) {\code{rvv::mul\_arrays}, \code{mul\_arrays\_rev}};
+\draw[flow] (ce) -- (pa);
+\draw[newflow] (pa) -- node[cond,above]{$ip\in\{2,\dots,5,7,8,11\}$} (rp);
+\draw[flow] (pa.west) -- ++(-0.28,0) |- (p7.west);
+\draw[newflow] (p7) -- node[cond,above]{$ip\ge13$ prime} (rpg);
+\draw[flow] (pa.west) -- ++(-0.28,0) |- (sc.west);
+\draw[newflow] (sc) -- node[cond,above]{\code{fct}\,$\ne$\,1} (rsc);
+\draw[flow] (ce.south) |- (blue.west);
+\draw[newflow] (blue) -- node[cond,above]{Bluestein plan} (rbl);
+\node[ln,anchor=north east] at (pa.south east) {1685--1708};
+\node[ln,anchor=north east] at (sc.south east) {1710--1711, 1751, 1757};
+% real execution
+\node[c1,below=8mm of ce |- blue.south] (re) {\code{pocketfft\_r<T>::exec}};
+\node[c2] (rx) at (\xb,0 |- re) {\code{rfftp::exec} $\rightarrow$ \code{radfN\_d / radbN\_d}};
+\node[c3] (rr) at (\xc,0 |- re) {\code{rvv::radf2..5 / radb2..5}\\{\tiny \code{rf2..rb5} through \code{rpass}}};
+\node[c2,below=of rx] (rg) {\code{radfg\_d / radbg\_d} (factors 7, 11, 13, \dots)};
+\node[c3] (rrg) at (\xc,0 |- rg) {\code{rvv::radfg / radbg}\\{\tiny \code{rg<T0,LM>}, \lmul{} 4}};
+\node[c2,below=of rg] (cn) {\code{copy\_and\_norm\_d}};
+\node[c3] (rcn) at (\xc,0 |- cn) {\code{rvv::real\_scale\_copy}};
+\draw[flow] (re) -- (rx);
+\draw[newflow] (rx) -- node[cond,above]{$ip\in\{2,3,4,5\}$} (rr);
+\draw[flow] (rx.west) -- ++(-0.28,0) |- (rg.west);
+\draw[newflow] (rg) -- node[cond,above]{$ip\notin\{2,3,4,5\}$} (rrg);
+\draw[flow] (rx.west) -- ++(-0.28,0) |- (cn.west);
+\draw[newflow] (cn) -- node[cond,above]{\code{fct}\,$\ne$\,1} (rcn);
+\node[ln,anchor=north east] at (rx.south east) {2545--2583};
+\node[ln,anchor=north east] at (cn.south east) {2584--2585};
+% guard note
+\node[draw=rvblue!50,fill=white,rounded corners=2pt,text width=3.3cm,align=left,anchor=north,font=\sffamily\tiny] at ([yshift=-4mm]re.south)
+  {every blue arrow is taken only for plain \code{float}/\code{double} lines \emph{and} when \code{rvv::enabled()};
+   otherwise the unchanged scalar code runs.};
+\end{tikzpicture}
