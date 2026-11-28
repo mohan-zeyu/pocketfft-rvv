@@ -13,7 +13,7 @@ ND_PYTEST_ARGS -p no:cacheprovider -v -rA --pyargs numpy.fft.tests
 platform linux -- Python 3.13.3, pytest-8.3.5, pluggy-1.5.0 -- /home/user/env/distro/plucky-riscv64/usr/bin/python3.13
 hypothesis profile 'default' -> database=DirectoryBasedExampleDatabase(PosixPath('/home/user/pocketfft-rvv/build/numpy_distro/tests/distro_novec/.hypothesis/examples'))
 rootdir: /home/user/pocketfft-rvv/build/numpy_distro/tests/distro_novec
-plugins: hypothesis-6.127.4
+plugins: typeguard-4.4.2, hypothesis-6.127.4
 collecting ... collected 156 items
 
 test_helper.py::TestFFTShift::test_definition PASSED                     [  0%]
@@ -331,8 +331,8 @@ PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-fft]
 PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-ifft]
 PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-rfft]
 PASSED test_pocketfft.py::test_fft_with_integer_or_bool_input[data2-irfft]
-======================== 156 passed in 84.54s (0:01:24) ========================
+======================== 156 passed in 60.04s (0:01:00) ========================
 ND_RESULT passed=156 failed=0 skipped=0 error=0 xfailed=0 xpassed=0 pytest_exit=0
 ND_EXIT_STATUS 0
-ND_INSNS total=11876776045 vset=0
-ND_WALL_SECONDS 111
+ND_INSNS total=12280683896 vset=0
+ND_WALL_SECONDS 76

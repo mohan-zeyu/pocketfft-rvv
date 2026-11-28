@@ -46,7 +46,7 @@ def block_packages():
 
 def block_builds():
     r = rows("numpy_distro_builds.csv")
-    body = [(x["variant"], x["header"], "`%s`" % x["march"], x["defines"] or "-", x["vector_insns_static"],
+    body = [(x["variant"], x["header"], ("`%s`" % x["march"]) if x["march"] else "-", x["defines"] or "-", x["vector_insns_static"],
              x["module_bytes"], "`%s`" % x["module_sha256"][:16]) for x in r]
     return table(["variant", "pocketfft header", "-march", "defines", "vector instructions in the file (static)",
                   "size (bytes)", "module SHA256 (first 16 hex digits)"], body, ["l", "l", "l", "l", "r", "r", "l"])

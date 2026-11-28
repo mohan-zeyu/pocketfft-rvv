@@ -1,6 +1,6 @@
 variant,header,march,defines,compiler,module_sha256,module_bytes,vector_insns_static,headers_origin
 distro,NumPy 2.2.3 vendored (as shipped by Ubuntu),,,,080e97f47bc1c6bd37d271eab872371d5fecb6ef74bc9039076157cc62fef839,285504,0,
 stock-rebuild,NumPy 2.2.3 vendored,rv64gc,-DPOCKETFFT_NO_RVV,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,eaa5ac03a3fac6e9574067eb7fdbf5e792e357d32181143ba5a5a2f615aa92f0,310536,0,NumPy 2.2.3 vendored numpy/fft/pocketfft/pocketfft_hdronly.h
-norvv,this repository,rv64gc,-DPOCKETFFT_NO_RVV,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,8f2dbf4267d9f54a51421697a7ef30497d80625194e02c307096f5bebf076399,312408,0,headers-d39a2c1
-rvv,this repository,rv64gc,,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,4408e1955042da59ac27a59e7bc2d9533c64f4508325ab2ceeea9a8896c4fb9b,412480,6547,headers-d39a2c1
-rvv-march-v,this repository,rv64gcv_zba_zbb_zbs,,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,37b97f60afdbf243dfae040b9d55098b82a5a70aab3931c87dcd0b5ef96531c6,824232,39997,headers-d39a2c1
+norvv,this repository,rv64gc,-DPOCKETFFT_NO_RVV,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,9857bd12f82554933da8daa5b4ef8bfdc6afc45560171068d0660707740250bb,310640,0,git HEAD 0305346
+rvv,this repository,rv64gc,,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,f15a5b01c4b1b33ce20cf4c50fbe534acad4d4f934709ddba976f97413d82db6,502768,15679,git HEAD 0305346
+rvv-march-v,this repository,rv64gcv_zba_zbb_zbs,,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,5b1e062a3c48e5ec09df9414f3a7c68fd499c4acf58e309abbf67121fbf0cb19,914632,49016,git HEAD 0305346
