@@ -1668,6 +1668,10 @@ template<bool fwd, typename T> void pass3_d(size_t ido, size_t l1, const T *cc, 
 template<bool fwd, typename T> void pass4_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass4<fwd>(ido,l1,cc,ch,wa); }
 template<bool fwd, typename T> void pass5_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass5<fwd>(ido,l1,cc,ch,wa); }
 template<bool fwd, typename T> void pass8_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass8<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd, typename T> void pass7_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass7<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd, typename T> void pass11_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass11<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd, typename T> void passg_d(size_t ido, size_t ip, size_t l1, T *cc, T *ch, const cmplx<T0> *wa, const cmplx<T0> *csarr) const
+  { passg<fwd>(ido,ip,l1,cc,ch,wa,csarr); }
 template<typename T> void scale_copy_d(T *c, const T *src, size_t n, T0 fct) const
   { for (size_t i=0; i<n; ++i) c[i] = src[i]*fct; }
 #ifdef POCKETFFT_RVV
@@ -1682,6 +1686,19 @@ template<bool fwd> void pass5_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T
   { if (rvv::enabled()) rvv::pass5<fwd>(ido,l1,cc,ch,wa); else pass5<fwd>(ido,l1,cc,ch,wa); }
 template<bool fwd> void pass8_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
   { if (rvv::enabled()) rvv::pass8<fwd>(ido,l1,cc,ch,wa); else pass8<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd> void pass7_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
+  { if (rvv::enabled()) rvv::pass7<fwd>(ido,l1,cc,ch,wa); else pass7<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd> void pass11_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
+  { if (rvv::enabled()) rvv::pass11<fwd>(ido,l1,cc,ch,wa); else pass11<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd> void passg_d(size_t ido, size_t ip, size_t l1, cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa, const cmplx<T0> *csarr) const
+  {
+  if (!rvv::enabled()) { passg<fwd>(ido,ip,l1,cc,ch,wa,csarr); return; }
+  arr<cmplx<T0>> wal(ip);
+  wal[0] = cmplx<T0>(1., 0.);
+  for (size_t i=1; i<ip; ++i)
+    wal[i]=cmplx<T0>(csarr[i].r,fwd ? -csarr[i].i : csarr[i].i);
+  rvv::passg<fwd>(ido,ip,l1,cc,ch,wa,wal.data());
+  }
 void scale_copy_d(cmplx<rvv::real_t<T0>> *c, const cmplx<rvv::real_t<T0>> *src, size_t n, T0 fct) const
   { if (rvv::enabled()) rvv::scale_copy(c, src, n, fct); else for (size_t i=0; i<n; ++i) c[i] = src[i]*fct; }
 #endif
@@ -1709,12 +1726,12 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
     else if(ip==5)
       pass5_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==7)
-      pass7<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass7_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==11)
-      pass11<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass11_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else
       {
-      passg<fwd>(ido, ip, l1, p1, p2, fact[k1].tw, fact[k1].tws);
+      passg_d<fwd>(ido, ip, l1, p1, p2, fact[k1].tw, fact[k1].tws);
       std::swap(p1,p2);
       }
     std::swap(p1,p2);
@@ -2479,6 +2496,12 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
 
 // dispatch helpers: the generic template forwards to the scalar pass; for plain real arrays
 // (T == T0 == float/double, i.e. single 1-D transforms) the RVV implementation is used when available.
+template<typename T> void radfg_d(size_t ido, size_t ip, size_t l1, T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { radfg(ido, ip, l1, cc, ch, wa, csarr); }
+template<typename T> void radbg_d(size_t ido, size_t ip, size_t l1, T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { radbg(ido, ip, l1, cc, ch, wa, csarr); }
 template<typename T> void radf2_d(size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
@@ -2544,6 +2567,12 @@ void radb5_d(size_t ido, size_t l1,
   const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
   { if (rvv::enabled()) rvv::radb5(ido, l1, cc, ch, wa); else radb5(ido, l1, cc, ch, wa); }
+void radfg_d(size_t ido, size_t ip, size_t l1, rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { if (rvv::enabled()) rvv::radfg(ido, ip, l1, cc, ch, wa, csarr); else radfg(ido, ip, l1, cc, ch, wa, csarr); }
+void radbg_d(size_t ido, size_t ip, size_t l1, rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { if (rvv::enabled()) rvv::radbg(ido, ip, l1, cc, ch, wa, csarr); else radbg(ido, ip, l1, cc, ch, wa, csarr); }
 void copy_and_norm_d(rvv::real_t<T0> *c, rvv::real_t<T0> *p1, T0 fct) const
   { if (rvv::enabled() && fct!=T0(1)) rvv::real_scale_copy(c, p1, length, fct); else copy_and_norm(c, p1, fct); }
 #endif
@@ -2590,7 +2619,7 @@ template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
           else if(ip==5)
             radf5_d(ido, l1, p1, p2, fact[k].tw);
           else
-            { radfg(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws); std::swap (p1,p2); }
+            { radfg_d(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws); std::swap (p1,p2); }
           std::swap (p1,p2);
           }
       else
@@ -2607,7 +2636,7 @@ template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
           else if(ip==5)
             radb5_d(ido, l1, p1, p2, fact[k].tw);
           else
-            radbg(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws);
+            radbg_d(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws);
           std::swap (p1,p2);
           l1*=ip;
           }
@@ -2705,20 +2734,14 @@ template<typename T0> class fftblue
     arr<cmplx<T0>> mem;
     cmplx<T0> *bk, *bkf;
 
-    template<bool fwd, typename T> void fft(cmplx<T> c[], T0 fct) const
+    // The three element-wise multiplications of Bluestein's algorithm. Generic element type: scalar code.
+    template<bool fwd, typename T> void mul_in(const cmplx<T> *c, cmplx<T> *akf) const
       {
-      arr<cmplx<T>> akf(n2);
-
-      /* initialize a_k and FFT it */
       for (size_t m=0; m<n; ++m)
         special_mul<fwd>(c[m],bk[m],akf[m]);
-      auto zero = akf[0]*T0(0);
-      for (size_t m=n; m<n2; ++m)
-        akf[m]=zero;
-
-      plan.exec (akf.data(),1.,true);
-
-      /* do the convolution */
+      }
+    template<bool fwd, typename T> void mul_conv(cmplx<T> *akf) const
+      {
       akf[0] = akf[0].template special_mul<!fwd>(bkf[0]);
       for (size_t m=1; m<(n2+1)/2; ++m)
         {
@@ -2727,13 +2750,53 @@ template<typename T0> class fftblue
         }
       if ((n2&1)==0)
         akf[n2/2] = akf[n2/2].template special_mul<!fwd>(bkf[n2/2]);
+      }
+    template<bool fwd, typename T> void mul_out(cmplx<T> *c, const cmplx<T> *akf, T0 fct) const
+      {
+      for (size_t m=0; m<n; ++m)
+        c[m] = akf[m].template special_mul<fwd>(bk[m])*fct;
+      }
+#ifdef POCKETFFT_RVV
+    // Plain cmplx<T0> arrays (single 1-D transforms): RVV loops when the V extension is available.
+    template<bool fwd> void mul_in(const cmplx<rvv::real_t<T0>> *c, cmplx<rvv::real_t<T0>> *akf) const
+      {
+      if (rvv::enabled()) rvv::mul_arrays(fwd, akf, c, bk, n, T0(1), false);
+      else mul_in<fwd, T0>(c, akf);
+      }
+    template<bool fwd> void mul_conv(cmplx<rvv::real_t<T0>> *akf) const
+      {
+      if (!rvv::enabled()) { mul_conv<fwd, T0>(akf); return; }
+      const size_t cnt = (n2+1)/2-1;                              // akf[n2-m] *= bkf[m] for m = 1..cnt
+      rvv::mul_arrays(!fwd, akf, akf, bkf, n2/2+1, T0(1), false); // akf[m] *= bkf[m] for m = 0..n2/2
+      rvv::mul_arrays_rev(!fwd, akf+(n2-cnt), bkf+cnt, cnt);
+      }
+    template<bool fwd> void mul_out(cmplx<rvv::real_t<T0>> *c, const cmplx<rvv::real_t<T0>> *akf, T0 fct) const
+      {
+      if (rvv::enabled()) rvv::mul_arrays(fwd, c, akf, bk, n, fct, fct!=T0(1));
+      else mul_out<fwd, T0>(c, akf, fct);
+      }
+#endif
+
+    template<bool fwd, typename T> void fft(cmplx<T> c[], T0 fct) const
+      {
+      arr<cmplx<T>> akf(n2);
+
+      /* initialize a_k and FFT it */
+      mul_in<fwd>(c, akf.data());
+      auto zero = akf[0]*T0(0);
+      for (size_t m=n; m<n2; ++m)
+        akf[m]=zero;
+
+      plan.exec (akf.data(),1.,true);
+
+      /* do the convolution */
+      mul_conv<fwd>(akf.data());
 
       /* inverse FFT */
       plan.exec (akf.data(),1.,false);
 
       /* multiply by b_k */
-      for (size_t m=0; m<n; ++m)
-        c[m] = akf[m].template special_mul<fwd>(bk[m])*fct;
+      mul_out<fwd>(c, akf.data(), fct);
       }
 
   public:
