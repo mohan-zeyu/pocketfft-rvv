@@ -158,12 +158,88 @@ constexpr bool FORWARD  = true,
 
 template<typename T> struct VLEN { static constexpr size_t val=1; };
 
-#if defined(__riscv_vector) && defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000) && !defined(POCKETFFT_NO_RVV)
+// RVV backend: evaluate its compile-time gate here, at global scope (also pulls in the system headers it needs).
+// ---- begin inlined pocketfft_rvv.h (gate) ----
+/*
+ * pocketfft_rvv.h - RISC-V Vector (RVV 1.0) helper layer for pocketfft (C++ header-only version).
+ *
+ * Vector-length agnostic: every loop uses vsetvl, so one binary runs on VLEN=128/256/512/1024.
+ * Requires the frozen RVV intrinsics API (v0.12 / v1.0). Two build modes, chosen automatically:
+ *
+ *  (1) whole-program V: the translation unit is compiled with the V extension (-march=rv64gcv..., or an
+ *      RVA23 toolchain default); GCC >= 14 or clang >= 17. The binary needs a CPU with V in any case.
+ *  (2) function-level dispatch: the translation unit is compiled WITHOUT V (-march=rv64gc..., the baseline
+ *      of Debian/Fedora and of Ubuntu before 25.10). Only the functions of namespace rvv carry
+ *      __attribute__((target("arch=+v"))), and every call into them is guarded by rvv::enabled(), so the
+ *      same binary runs the scalar code on a CPU without V and the RVV kernels on a CPU with V.
+ *      Needs per-function target support for intrinsics: GCC >= 14 or clang >= 19, Linux, rv64 with D.
+ *
+ * Macros: POCKETFFT_NO_RVV compiles the RVV paths out. POCKETFFT_RVV_NO_DISPATCH disables mode (2) only.
+ * At run time the environment variable POCKETFFT_DISABLE_RVV (any value) selects the scalar code
+ * (A/B measurements with one binary).
+ *
+ * Copyright (C) 2026 RISC-V FFT optimization project. BSD-3-Clause (same as pocketfft).
+ */
+
+// ---- gate: decided once, at global scope (pocketfft_hdronly.h includes this file with
+// POCKETFFT_RVV_GATE_ONLY defined before it opens its namespaces, so the system headers land outside them) ----
+#ifndef POCKETFFT_RVV_GATE_H
+#define POCKETFFT_RVV_GATE_H
+#if !defined(POCKETFFT_NO_RVV) && defined(__riscv)
+#  if defined(__riscv_vector) && defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000)
+#    define POCKETFFT_RVV 1
+#    define POCKETFFT_RVV_TARGET
+#  elif !defined(POCKETFFT_RVV_NO_DISPATCH) && defined(__linux__) && (__riscv_xlen == 64) \
+        && defined(__riscv_flen) && (__riscv_flen >= 64) \
+        && ((defined(__clang__) && (__clang_major__ >= 19)) || (!defined(__clang__) && defined(__GNUC__) && (__GNUC__ >= 14)))
+#    define POCKETFFT_RVV 1
+#    define POCKETFFT_RVV_DISPATCH 1
+#    define POCKETFFT_RVV_TARGET __attribute__((target("arch=+v")))
+#  endif
+#endif
+#ifdef POCKETFFT_RVV
 #include <riscv_vector.h>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #if defined(__linux__)
 #include <sys/auxv.h>
 #endif
+// clang (19, 20) defines the 64-bit-element vsetvl macros only when the translation unit itself has
+// ELEN >= 64 (#if __riscv_v_elen >= 64 in its riscv_vector.h); the builtins behind them are available to
+// target("arch=+v") functions, so supply the missing macros in dispatch mode.
+#if defined(POCKETFFT_RVV_DISPATCH) && defined(__clang__) && !defined(__riscv_vsetvl_e64m1)
+#define __riscv_vsetvl_e64m1(avl) __builtin_rvv_vsetvli((size_t)(avl), 3, 0)
+#define __riscv_vsetvl_e64m2(avl) __builtin_rvv_vsetvli((size_t)(avl), 3, 1)
+#define __riscv_vsetvl_e64m4(avl) __builtin_rvv_vsetvli((size_t)(avl), 3, 2)
+#define __riscv_vsetvl_e64m8(avl) __builtin_rvv_vsetvli((size_t)(avl), 3, 3)
+#define __riscv_vsetvlmax_e64m1() __builtin_rvv_vsetvlimax(3, 0)
+#define __riscv_vsetvlmax_e64m2() __builtin_rvv_vsetvlimax(3, 1)
+#define __riscv_vsetvlmax_e64m4() __builtin_rvv_vsetvlimax(3, 2)
+#define __riscv_vsetvlmax_e64m8() __builtin_rvv_vsetvlimax(3, 3)
 #endif
+// Force inlining of the helper layer: GCC's size estimate for functions taking RVV tuple types is huge and it
+// otherwise leaves ops::add etc. out of line ("max-inline-insns-single limit reached").
+#ifndef POCKETFFT_RVV_INLINE
+#define POCKETFFT_RVV_INLINE inline __attribute__((always_inline)) POCKETFFT_RVV_TARGET
+#endif
+// GCC's pre-register-allocation scheduler hoists all vector loads to the loop top and spills; disable it per
+// entry point (clang unaffected). Override with -DPOCKETFFT_RVV_NOSCHED= to disable.
+#ifndef POCKETFFT_RVV_NOSCHED
+#if defined(__GNUC__) && !defined(__clang__)
+#define POCKETFFT_RVV_NOSCHED __attribute__((optimize("no-schedule-insns")))
+#else
+#define POCKETFFT_RVV_NOSCHED
+#endif
+#endif
+// Every out-of-line function of namespace rvv: the target attribute (empty in whole-program mode) + NOSCHED.
+#define POCKETFFT_RVV_ENTRY POCKETFFT_RVV_NOSCHED POCKETFFT_RVV_TARGET
+// Lambdas inside the kernels: same target, and forced inline (GCC otherwise emits the multi-use butterfly
+// steps of radix 5/7/11 as out-of-line functions and passes every vector through memory).
+#define POCKETFFT_RVV_LAMBDA __attribute__((always_inline)) POCKETFFT_RVV_TARGET
+#endif // POCKETFFT_RVV
+#endif // POCKETFFT_RVV_GATE_H
+// ---- end inlined pocketfft_rvv.h (gate) ----
 
 #ifndef POCKETFFT_NO_VECTORS
 #if (defined(__AVX512F__))
@@ -182,8 +258,16 @@ template<> struct VLEN<double> { static constexpr size_t val=2; };
 template<> struct VLEN<float> { static constexpr size_t val=4; };
 template<> struct VLEN<double> { static constexpr size_t val=2; };
 #elif (defined(__riscv_vector) || defined(__riscv_v_intrinsic))
+#if defined(POCKETFFT_RVV) && !defined(POCKETFFT_RVV_KEEP_GENERIC_VECTORS)
+// With the RVV kernels present, batched and multi-dimensional transforms go line by line through them instead of
+// through the 256-bit compiler-generated vectors of this path: 1.5x to 5x fewer instructions in every measured
+// case (results/batch_insns.csv), and NumPy's own batched branch, which tests VLEN<T>::val, takes its per-row
+// path as well. Define POCKETFFT_RVV_KEEP_GENERIC_VECTORS to keep the upstream behaviour.
+#define POCKETFFT_NO_VECTORS
+#else
 template<> struct VLEN<float> { static constexpr size_t val=8; };
 template<> struct VLEN<double> { static constexpr size_t val=4; };
+#endif
 #else
 #define POCKETFFT_NO_VECTORS
 #endif
@@ -347,65 +431,35 @@ template<bool fwd, typename T> void ROTX90(cmplx<T> &a)
   { auto tmp_= fwd ? -a.r : a.r; a.r = fwd ? a.i : -a.i; a.i=tmp_; }
 
 #define POCKETFFT_RVV_INSIDE_DETAIL
-// ---- begin inlined pocketfft_rvv.h ----
-/*
- * pocketfft_rvv.h - RISC-V Vector (RVV 1.0) helper layer for pocketfft (C++ header-only version).
- *
- * Vector-length agnostic: every loop uses vsetvl, so one binary runs on VLEN=128/256/512/1024.
- * Requires the frozen RVV intrinsics API (v0.12 / v1.0): GCC >= 14 or clang >= 17, and
- * compilation with the V extension enabled (-march=rv64gcv...). Define POCKETFFT_NO_RVV to
- * disable the RVV paths (useful for A/B measurements).
- *
- * Copyright (C) 2026 RISC-V FFT optimization project. BSD-3-Clause (same as pocketfft).
- */
-#ifndef POCKETFFT_RVV_H
-#define POCKETFFT_RVV_H
+// ---- begin inlined pocketfft_rvv.h (kernels) ----
 
-#if defined(__riscv_vector) && defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000) \
-    && !defined(POCKETFFT_NO_RVV)
-#define POCKETFFT_RVV 1
-// Force inlining of the helper layer: GCC's size estimate for functions taking RVV tuple types is huge and it
-// otherwise leaves ops::add etc. out of line ("max-inline-insns-single limit reached").
-#ifndef POCKETFFT_RVV_INLINE
-#define POCKETFFT_RVV_INLINE inline __attribute__((always_inline))
-#endif
-// GCC's pre-register-allocation scheduler hoists all vector loads to the loop top and spills; disable it per
-// entry point (clang unaffected). Override with -DPOCKETFFT_RVV_NOSCHED= to disable.
-#ifndef POCKETFFT_RVV_NOSCHED
-#if defined(__GNUC__) && !defined(__clang__)
-#define POCKETFFT_RVV_NOSCHED __attribute__((optimize("no-schedule-insns")))
-#else
-#define POCKETFFT_RVV_NOSCHED
-#endif
-#endif
-#ifndef POCKETFFT_RVV_INSIDE_DETAIL
-#include <riscv_vector.h>
-#include <cstddef>
-#include <cstdint>
-#if defined(__linux__)
-#include <sys/auxv.h>
-#endif
-#endif
+#if !defined(POCKETFFT_RVV_GATE_ONLY) && !defined(POCKETFFT_RVV_H)
+#define POCKETFFT_RVV_H
+#ifdef POCKETFFT_RVV
 
 #ifdef POCKETFFT_RVV_INSIDE_DETAIL
 namespace rvv {
 #else
-namespace pocketfft {
+#ifndef POCKETFFT_NAMESPACE
+#define POCKETFFT_NAMESPACE pocketfft
+#endif
+namespace POCKETFFT_NAMESPACE {
 namespace detail {
 namespace rvv {
 #endif
 
-// Runtime availability of the V extension (relevant when the library is built with target
-// attributes / separate TU flags; in a -march=rv64gcv build this is always true).
+// Runtime availability of the V extension, evaluated once. Every hook in pocketfft_hdronly.h tests it
+// before entering namespace rvv, which is what makes a dispatch-mode binary safe on a CPU without V.
 inline bool enabled()
   {
   static const bool ok = []()
     {
 #if defined(__linux__)
+    if (std::getenv("POCKETFFT_DISABLE_RVV")) return false;
     unsigned long hw = getauxval(AT_HWCAP);
-    return (hw & (1UL << ('V' - 'A'))) != 0;   // COMPAT_HWCAP_ISA_V
+    return (hw & (1UL << ('V' - 'A'))) != 0;   // COMPAT_HWCAP_ISA_V: the kernel has V enabled for this task
 #else
-    return true;
+    return true;                               // whole-program V build on a non-Linux system
 #endif
     }();
   return ok;
@@ -598,8 +652,8 @@ template<typename T0, size_t LM, int TWM, bool SI, bool SO> struct ctx
     using O = ops<T0, LM>; \
     using R = typename O::R; (void)sizeof(R); \
     const size_t vl = c.vl; \
-    auto CC = [=](size_t j) { return cc0 + ptrdiff_t(j)*ccj; }; \
-    auto CH = [=](size_t j) { return ch0 + ptrdiff_t(j)*chj; };
+    auto CC = [=](size_t j) POCKETFFT_RVV_LAMBDA { return cc0 + ptrdiff_t(j)*ccj; }; \
+    auto CH = [=](size_t j) POCKETFFT_RVV_LAMBDA { return ch0 + ptrdiff_t(j)*chj; };
 
 struct bf2
   {
@@ -653,7 +707,7 @@ struct bf5
     auto t1 = O::add(c1, c4, vl), t4 = O::sub(c1, c4, vl);
     auto t2 = O::add(c2, c3, vl), t3 = O::sub(c2, c3, vl);
     c.st(CH(0), O::add(O::add(t0, t1, vl), t2, vl));
-    auto step = [&](size_t u1, size_t u2, T0 twar, T0 twbr, T0 twai, T0 twbi)
+    auto step = [&](size_t u1, size_t u2, T0 twar, T0 twbr, T0 twai, T0 twbi) POCKETFFT_RVV_LAMBDA
       {
       auto ca = O::fmaf(O::fmaf(t0, twar, t1, vl), twbr, t2, vl);                           // t0 + twar*t1 + twbr*t2
       auto cbi = R::fmaccf(R::mulf(O::re(t4), twai, vl), twbi, O::re(t3), vl);              //  twai*t4.r + twbi*t3.r
@@ -672,13 +726,13 @@ struct bf8
   static constexpr size_t ip = 8;
   POCKETFFT_RVV_BF_HEAD
     constexpr T0 hsqt2 = T0(0.707106781186547524400844362104849L);
-    auto rot45 = [&](typename O::cvec a)   // pocketfft ROTX45
+    auto rot45 = [&](typename O::cvec a) POCKETFFT_RVV_LAMBDA   // pocketfft ROTX45
       {
       auto r = O::re(a), im = O::im(a);
       return fwd ? O::mk(R::mulf(R::add(r, im, vl), hsqt2, vl), R::mulf(R::sub(im, r, vl), hsqt2, vl))
                  : O::mk(R::mulf(R::sub(r, im, vl), hsqt2, vl), R::mulf(R::add(im, r, vl), hsqt2, vl));
       };
-    auto rot135 = [&](typename O::cvec a)  // pocketfft ROTX135
+    auto rot135 = [&](typename O::cvec a) POCKETFFT_RVV_LAMBDA  // pocketfft ROTX135
       {
       auto r = O::re(a), im = O::im(a);
       return fwd ? O::mk(R::mulf(R::sub(im, r, vl), hsqt2, vl), R::mulf(R::add(r, im, vl), -hsqt2, vl))
@@ -704,11 +758,82 @@ struct bf8
     c.st(CH(7), c.twm(fwd, O::sub(a6, a7, vl), 6));
     }
   };
+// Radix 7 and 11 (pocketfft's pass7 / pass11). With h = (ip-1)/2, s_j = CC(j)+CC(ip-j), d_j = CC(j)-CC(ip-j):
+//   CH(0)    = CC(0) + sum_j s_j
+//   CH(u)    = ca + cb,  CH(ip-u) = ca - cb            (u = 1..h, then the twiddle of each output)
+//   ca       = CC(0) + sum_j cos(2*pi*u*j/ip) * s_j
+//   cb       = i * sum_j sin(2*pi*u*j/ip) * d_j        (sign of sin flipped for the forward transform)
+// The coefficient order of every step is the one of the scalar macros (POCKETFFT_PARTSTEP7 / 11).
+struct bf7
+  {
+  static constexpr size_t ip = 7;
+  POCKETFFT_RVV_BF_HEAD
+    constexpr T0 tw1r = T0(0.6234898018587335305250048840042398L),
+                 tw1i = (fwd ? -1 : 1) * T0(0.7818314824680298087084445266740578L),
+                 tw2r = T0(-0.2225209339563144042889025644967948L),
+                 tw2i = (fwd ? -1 : 1) * T0(0.9749279121818236070181316829939312L),
+                 tw3r = T0(-0.9009688679024191262361023195074451L),
+                 tw3i = (fwd ? -1 : 1) * T0(0.433883739117558120475768332848359L);
+    auto t1 = c.ld(CC(0));
+    auto a1 = c.ld(CC(1)), a6 = c.ld(CC(6)); auto t2 = O::add(a1, a6, vl), t7 = O::sub(a1, a6, vl);
+    auto a2 = c.ld(CC(2)), a5 = c.ld(CC(5)); auto t3 = O::add(a2, a5, vl), t6 = O::sub(a2, a5, vl);
+    auto a3 = c.ld(CC(3)), a4 = c.ld(CC(4)); auto t4 = O::add(a3, a4, vl), t5 = O::sub(a3, a4, vl);
+    c.st(CH(0), O::add(O::add(t1, t2, vl), O::add(t3, t4, vl), vl));
+    auto step = [&](size_t u1, size_t u2, T0 x1, T0 x2, T0 x3, T0 y1, T0 y2, T0 y3) POCKETFFT_RVV_LAMBDA
+      {
+      auto ca = O::fmaf(O::fmaf(O::fmaf(t1, x1, t2, vl), x2, t3, vl), x3, t4, vl);
+      auto pr = R::fmaccf(R::fmaccf(R::mulf(O::re(t7), y1, vl), y2, O::re(t6), vl), y3, O::re(t5), vl);   //  cb.i
+      auto pi = R::fmaccf(R::fmaccf(R::mulf(O::im(t7), y1, vl), y2, O::im(t6), vl), y3, O::im(t5), vl);   // -cb.r
+      c.st(CH(u1), c.twm(fwd, O::mk(R::sub(O::re(ca), pi, vl), R::add(O::im(ca), pr, vl)), u1 - 1));
+      c.st(CH(u2), c.twm(fwd, O::mk(R::add(O::re(ca), pi, vl), R::sub(O::im(ca), pr, vl)), u2 - 1));
+      };
+    step(1, 6, tw1r, tw2r, tw3r, +tw1i, +tw2i, +tw3i);
+    step(2, 5, tw2r, tw3r, tw1r, +tw2i, -tw3i, -tw1i);
+    step(3, 4, tw3r, tw1r, tw2r, +tw3i, -tw1i, +tw2i);
+    }
+  };
+
+struct bf11
+  {
+  static constexpr size_t ip = 11;
+  POCKETFFT_RVV_BF_HEAD
+    constexpr T0 tw1r = T0(0.8412535328311811688618116489193677L),
+                 tw1i = (fwd ? -1 : 1) * T0(0.5406408174555975821076359543186917L),
+                 tw2r = T0(0.4154150130018864255292741492296232L),
+                 tw2i = (fwd ? -1 : 1) * T0(0.9096319953545183714117153830790285L),
+                 tw3r = T0(-0.1423148382732851404437926686163697L),
+                 tw3i = (fwd ? -1 : 1) * T0(0.9898214418809327323760920377767188L),
+                 tw4r = T0(-0.6548607339452850640569250724662936L),
+                 tw4i = (fwd ? -1 : 1) * T0(0.7557495743542582837740358439723444L),
+                 tw5r = T0(-0.9594929736144973898903680570663277L),
+                 tw5i = (fwd ? -1 : 1) * T0(0.2817325568414296977114179153466169L);
+    auto t1 = c.ld(CC(0));
+    auto a1 = c.ld(CC(1)), a10 = c.ld(CC(10)); auto t2 = O::add(a1, a10, vl), t11 = O::sub(a1, a10, vl);
+    auto a2 = c.ld(CC(2)), a9  = c.ld(CC(9));  auto t3 = O::add(a2, a9, vl),  t10 = O::sub(a2, a9, vl);
+    auto a3 = c.ld(CC(3)), a8  = c.ld(CC(8));  auto t4 = O::add(a3, a8, vl),  t9  = O::sub(a3, a8, vl);
+    auto a4 = c.ld(CC(4)), a7  = c.ld(CC(7));  auto t5 = O::add(a4, a7, vl),  t8  = O::sub(a4, a7, vl);
+    auto a5 = c.ld(CC(5)), a6  = c.ld(CC(6));  auto t6 = O::add(a5, a6, vl),  t7  = O::sub(a5, a6, vl);
+    c.st(CH(0), O::add(O::add(O::add(t1, t2, vl), O::add(t3, t4, vl), vl), O::add(t5, t6, vl), vl));
+    auto step = [&](size_t u1, size_t u2, T0 x1, T0 x2, T0 x3, T0 x4, T0 x5, T0 y1, T0 y2, T0 y3, T0 y4, T0 y5) POCKETFFT_RVV_LAMBDA
+      {
+      auto ca = O::fmaf(O::fmaf(O::fmaf(O::fmaf(O::fmaf(t1, x1, t2, vl), x2, t3, vl), x3, t4, vl), x4, t5, vl), x5, t6, vl);
+      auto pr = R::fmaccf(R::fmaccf(R::fmaccf(R::fmaccf(R::mulf(O::re(t11), y1, vl), y2, O::re(t10), vl), y3, O::re(t9), vl), y4, O::re(t8), vl), y5, O::re(t7), vl);
+      auto pi = R::fmaccf(R::fmaccf(R::fmaccf(R::fmaccf(R::mulf(O::im(t11), y1, vl), y2, O::im(t10), vl), y3, O::im(t9), vl), y4, O::im(t8), vl), y5, O::im(t7), vl);
+      c.st(CH(u1), c.twm(fwd, O::mk(R::sub(O::re(ca), pi, vl), R::add(O::im(ca), pr, vl)), u1 - 1));
+      c.st(CH(u2), c.twm(fwd, O::mk(R::add(O::re(ca), pi, vl), R::sub(O::im(ca), pr, vl)), u2 - 1));
+      };
+    step(1, 10, tw1r, tw2r, tw3r, tw4r, tw5r, +tw1i, +tw2i, +tw3i, +tw4i, +tw5i);
+    step(2,  9, tw2r, tw4r, tw5r, tw3r, tw1r, +tw2i, +tw4i, -tw5i, -tw3i, -tw1i);
+    step(3,  8, tw3r, tw5r, tw2r, tw1r, tw4r, +tw3i, -tw5i, -tw2i, +tw1i, +tw4i);
+    step(4,  7, tw4r, tw3r, tw1r, tw5r, tw2r, +tw4i, -tw3i, +tw1i, +tw5i, -tw2i);
+    step(5,  6, tw5r, tw1r, tw4r, tw2r, tw3r, +tw5i, -tw1i, +tw4i, -tw2i, +tw3i);
+    }
+  };
 #undef POCKETFFT_RVV_BF_HEAD
 
 // ---- generic pass driver ------------------------------------------------------------------
 template<bool fwd, typename T0, size_t LM, typename BF>
-static void drive(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+POCKETFFT_RVV_TARGET static void drive(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
   {
   using O = ops<T0, LM>;
   constexpr size_t ip = BF::ip;
@@ -798,13 +923,13 @@ static void drive(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, con
     t += vl; \
     }
 
-POCKETFFT_RVV_NOSCHED inline bool fill_twiddles(double *dst, size_t count, size_t start, size_t step,
+POCKETFFT_RVV_ENTRY inline bool fill_twiddles(double *dst, size_t count, size_t start, size_t step,
   const cmplx<double> *v1, const cmplx<double> *v2, size_t mask, size_t shift, size_t N)
   {
   POCKETFFT_RVV_TW_BODY(__riscv_vsseg2e64_v_f64m2x2(dst + 2*t, __riscv_vcreate_v_f64m2x2(r, im), vl))
   return true;
   }
-POCKETFFT_RVV_NOSCHED inline bool fill_twiddles(float *dst, size_t count, size_t start, size_t step,
+POCKETFFT_RVV_ENTRY inline bool fill_twiddles(float *dst, size_t count, size_t start, size_t step,
   const cmplx<double> *v1, const cmplx<double> *v2, size_t mask, size_t shift, size_t N)
   {
   POCKETFFT_RVV_TW_BODY(__riscv_vsseg2e32_v_f32m1x2(dst + 2*t, __riscv_vcreate_v_f32m1x2(__riscv_vfncvt_f_f_w_f32m1(r, vl), __riscv_vfncvt_f_f_w_f32m1(im, vl)), vl))
@@ -817,7 +942,7 @@ template<typename T, typename TH> inline bool fill_twiddles(T *, size_t, size_t,
   { return false; }
 
 // ---- plain contiguous copy (used for the 1-D copy_input/copy_output fast path) -------------------
-POCKETFFT_RVV_NOSCHED inline void copy_bytes(void *dst, const void *src, size_t nbytes)
+POCKETFFT_RVV_ENTRY inline void copy_bytes(void *dst, const void *src, size_t nbytes)
   {
   unsigned char *d = static_cast<unsigned char *>(dst); const unsigned char *s = static_cast<const unsigned char *>(src);
   for (size_t i=0; i<nbytes; )
@@ -830,7 +955,7 @@ POCKETFFT_RVV_NOSCHED inline void copy_bytes(void *dst, const void *src, size_t 
 
 // ---- half-complex (FFTPACK r2hc layout) <-> interleaved complex pack/unpack for 1-D r2c/c2r ------
 // r2c output: out[ii] = (t[2ii-1], +-t[2ii]) for ii = 1..npairs (npairs = (len-1)/2); conj negates the imaginary part.
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void unpack_halfcomplex(cmplx<T0> *out, const T0 *t, size_t npairs, bool conj)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void unpack_halfcomplex(cmplx<T0> *out, const T0 *t, size_t npairs, bool conj)
   {
   using O = ops<T0, 4>;
   const cmplx<T0> *src = reinterpret_cast<const cmplx<T0> *>(t + 1);   // pairs (t[1],t[2]), (t[3],t[4]), ...
@@ -844,7 +969,7 @@ template<typename T0> POCKETFFT_RVV_NOSCHED inline void unpack_halfcomplex(cmplx
     }
   }
 // c2r input: t[2ii-1] = in[ii].r, t[2ii] = +-in[ii].i for ii = 1..npairs
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void pack_halfcomplex(T0 *t, const cmplx<T0> *in, size_t npairs, bool conj)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void pack_halfcomplex(T0 *t, const cmplx<T0> *in, size_t npairs, bool conj)
   {
   using O = ops<T0, 4>;
   cmplx<T0> *dst = reinterpret_cast<cmplx<T0> *>(t + 1);
@@ -860,7 +985,166 @@ template<typename T0> POCKETFFT_RVV_NOSCHED inline void pack_halfcomplex(T0 *t, 
 template<typename T0> inline void unpack_halfcomplex(cmplx<unsupported_type> *, const T0 *, size_t, bool) {}
 template<typename T0> inline void pack_halfcomplex(unsupported_type *, const cmplx<T0> *, size_t, bool) {}
 
-// LMUL per radix (register pressure: bf8 needs ~20 vector registers at LMUL=1)
+// ---- generic radix (pocketfft's passg; any odd prime factor other than 3, 5, 7, 11) ----------------
+// Same algorithm and the same use of cc as scratch as the scalar code; every loop over i/k/ik is a vector loop.
+//   wal[j] = exp(+-2*pi*i*j/ip) (conjugated for the forward transform), prepared by the caller.
+template<bool fwd, typename T0, size_t LM> POCKETFFT_RVV_TARGET static void drive_g(size_t ido, size_t ip, size_t l1,
+  cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa, const cmplx<T0> *wal)
+  {
+  using O = ops<T0, LM>;
+  using R = typename O::R;
+  const size_t ipph = (ip+1)/2, idl1 = ido*l1;
+  const ptrdiff_t cck = ptrdiff_t(ido*ip), chk = ptrdiff_t(ido);   // k-strides of CC(i,j,k) and CH(i,k,j)
+  const size_t vlmax = O::vlmax();
+  const bool across_i = ido >= (vlmax+1)/2;                        // lanes along i (unit stride) or along k (strided)
+
+  // 1. CH(i,k,0) = CC(i,0,k);  CH(i,k,j), CH(i,k,jc) = CC(i,j,k) +- CC(i,jc,k)
+  for (size_t j=0, jc=ip; j<ipph; ++j, --jc)
+    {
+    const cmplx<T0> *pj = cc + ido*j, *pjc = cc + ido*(jc%ip);
+    cmplx<T0> *qj = ch + idl1*j, *qjc = ch + idl1*(jc%ip);
+    auto body = [&](size_t off_in, size_t off_out, bool strided, size_t vl) POCKETFFT_RVV_LAMBDA
+      {
+      auto a = strided ? O::loads(pj+off_in, cck, vl) : O::load(pj+off_in, vl);
+      if (j==0)
+        { if (strided) O::stores(qj+off_out, chk, a, vl); else O::store(qj+off_out, a, vl); return; }
+      auto b = strided ? O::loads(pjc+off_in, cck, vl) : O::load(pjc+off_in, vl);
+      auto sum = O::add(a, b, vl), dif = O::sub(a, b, vl);
+      if (strided) { O::stores(qj+off_out, chk, sum, vl); O::stores(qjc+off_out, chk, dif, vl); }
+      else         { O::store (qj+off_out, sum, vl);      O::store (qjc+off_out, dif, vl); }
+      };
+    if (across_i)
+      for (size_t k=0; k<l1; ++k)
+        for (size_t i=0; i<ido; )
+          { size_t vl = O::vsetvl(ido-i); body(i + k*size_t(cck), i + k*size_t(chk), false, vl); i += vl; }
+    else
+      for (size_t i=0; i<ido; ++i)
+        for (size_t k=0; k<l1; )
+          { size_t vl = O::vsetvl(l1-k); body(i + k*size_t(cck), i + k*size_t(chk), true, vl); k += vl; }
+    }
+
+  // 2. CX2(ik,0) = sum over j < ipph of CH2(ik,j)
+  for (size_t ik=0; ik<idl1; )
+    {
+    size_t vl = O::vsetvl(idl1-ik);
+    auto acc = O::load(ch+ik, vl);
+    for (size_t j=1; j<ipph; ++j)
+      acc = O::add(acc, O::load(ch+ik+idl1*j, vl), vl);
+    O::store(cc+ik, acc, vl);
+    ik += vl;
+    }
+
+  // 3. CX2(ik,l)  = CH2(ik,0) + sum_j wal[j*l].r * CH2(ik,j)
+  //    CX2(ik,lc) = i * sum_j wal[j*l].i * CH2(ik,ip-j)            (j = 1..ipph-1, indices of wal mod ip)
+  for (size_t l=1, lc=ip-1; l<ipph; ++l, --lc)
+    for (size_t ik=0; ik<idl1; )
+      {
+      size_t vl = O::vsetvl(idl1-ik);
+      auto acc = O::load(ch+ik, vl);
+      auto b0 = O::load(ch+ik+idl1*(ip-1), vl);
+      acc = O::fmaf(acc, wal[l].r, O::load(ch+ik+idl1, vl), vl);
+      auto pr = R::mulf(O::re(b0), wal[l].i, vl), pi = R::mulf(O::im(b0), wal[l].i, vl);
+      size_t iwal = l;
+      for (size_t j=2, jc=ip-2; j<ipph; ++j, --jc)
+        {
+        iwal += l; if (iwal>ip) iwal -= ip;
+        acc = O::fmaf(acc, wal[iwal].r, O::load(ch+ik+idl1*j, vl), vl);
+        auto b = O::load(ch+ik+idl1*jc, vl);
+        pr = R::fmaccf(pr, wal[iwal].i, O::re(b), vl);
+        pi = R::fmaccf(pi, wal[iwal].i, O::im(b), vl);
+        }
+      O::store(cc+ik+idl1*l, acc, vl);
+      O::store(cc+ik+idl1*lc, O::mk(R::neg(pi, vl), pr), vl);
+      ik += vl;
+      }
+
+  // 4. CX(i,k,j), CX(i,k,jc) = (CX(i,k,j) +- CX(i,k,jc)) * twiddle     (no twiddle for i = 0)
+  for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
+    {
+    cmplx<T0> *pj = cc + idl1*j, *pjc = cc + idl1*jc;
+    if (ido==1)
+      {
+      for (size_t ik=0; ik<idl1; )
+        {
+        size_t vl = O::vsetvl(idl1-ik);
+        auto a = O::load(pj+ik, vl), b = O::load(pjc+ik, vl);
+        O::store(pj+ik, O::add(a, b, vl), vl);
+        O::store(pjc+ik, O::sub(a, b, vl), vl);
+        ik += vl;
+        }
+      continue;
+      }
+    const cmplx<T0> *wj = wa + (j-1)*(ido-1), *wjc = wa + (jc-1)*(ido-1);   // twiddles of i = 1..ido-1
+    // i = 0 column: lanes along k
+    for (size_t k=0; k<l1; )
+      {
+      size_t vl = O::vsetvl(l1-k);
+      auto a = O::loads(pj+k*ido, chk, vl), b = O::loads(pjc+k*ido, chk, vl);
+      O::stores(pj+k*ido, chk, O::add(a, b, vl), vl);
+      O::stores(pjc+k*ido, chk, O::sub(a, b, vl), vl);
+      k += vl;
+      }
+    if (ido-1 >= (vlmax+1)/2)
+      for (size_t k=0; k<l1; ++k)
+        for (size_t i=1; i<ido; )
+          {
+          size_t vl = O::vsetvl(ido-i);
+          cmplx<T0> *xa = pj+k*ido+i, *xb = pjc+k*ido+i;
+          auto a = O::load(xa, vl), b = O::load(xb, vl);
+          O::store(xa, O::twmul(fwd, O::add(a, b, vl), O::load(wj+i-1, vl), vl), vl);
+          O::store(xb, O::twmul(fwd, O::sub(a, b, vl), O::load(wjc+i-1, vl), vl), vl);
+          i += vl;
+          }
+    else
+      for (size_t i=1; i<ido; ++i)
+        {
+        for (size_t k=0; k<l1; )
+          {
+          size_t vl = O::vsetvl(l1-k);
+          cmplx<T0> *xa = pj+k*ido+i, *xb = pjc+k*ido+i;
+          auto a = O::loads(xa, chk, vl), b = O::loads(xb, chk, vl);
+          auto w1 = O::mk(R::splat(wj[i-1].r, vl), R::splat(wj[i-1].i, vl));
+          auto w2 = O::mk(R::splat(wjc[i-1].r, vl), R::splat(wjc[i-1].i, vl));
+          O::stores(xa, chk, O::twmul(fwd, O::add(a, b, vl), w1, vl), vl);
+          O::stores(xb, chk, O::twmul(fwd, O::sub(a, b, vl), w2, vl), vl);
+          k += vl;
+          }
+        }
+    }
+  }
+
+// ---- Bluestein (fftblue::fft): element-wise chirp multiplications ----------------------------------
+// dst[m] = special_mul<fwd>(a[m], b[m]) [* fct]  for m < n     (fwd: a*conj(b), else a*b)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void mul_arrays(bool fwd, cmplx<T0> *dst, const cmplx<T0> *a,
+  const cmplx<T0> *b, size_t n, T0 fct, bool scale)
+  {
+  using O = ops<T0, 2>;
+  for (size_t m=0; m<n; )
+    {
+    size_t vl = O::vsetvl(n-m);
+    auto v = fwd ? O::twmul(true,  O::load(a+m, vl), O::load(b+m, vl), vl)
+                 : O::twmul(false, O::load(a+m, vl), O::load(b+m, vl), vl);
+    if (scale) v = O::mulf(v, fct, vl);
+    O::store(dst+m, v, vl);
+    m += vl;
+    }
+  }
+// a[first+t] = special_mul<fwd>(a[first+t], b[bfirst-t])  for t < n   (b traversed backwards)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void mul_arrays_rev(bool fwd, cmplx<T0> *a, const cmplx<T0> *b_last, size_t n)
+  {
+  using O = ops<T0, 2>;
+  for (size_t m=0; m<n; )
+    {
+    size_t vl = O::vsetvl(n-m);
+    auto w = O::loads(b_last-ptrdiff_t(m), -1, vl);
+    auto v = fwd ? O::twmul(true, O::load(a+m, vl), w, vl) : O::twmul(false, O::load(a+m, vl), w, vl);
+    O::store(a+m, v, vl);
+    m += vl;
+    }
+  }
+
+// LMUL per radix (register pressure: bf8 needs ~20 vector registers at LMUL=1; bf7 and bf11 keep 14 and 22
+// sums/differences live; the generic pass is a set of short accumulate loops and runs at LMUL=4)
 #ifndef POCKETFFT_RVV_LMUL2
 #define POCKETFFT_RVV_LMUL2 4
 #endif
@@ -876,20 +1160,35 @@ template<typename T0> inline void pack_halfcomplex(unsupported_type *, const cmp
 #ifndef POCKETFFT_RVV_LMUL8
 #define POCKETFFT_RVV_LMUL8 1
 #endif
+#ifndef POCKETFFT_RVV_LMUL7
+#define POCKETFFT_RVV_LMUL7 1
+#endif
+#ifndef POCKETFFT_RVV_LMUL11
+#define POCKETFFT_RVV_LMUL11 1
+#endif
+#ifndef POCKETFFT_RVV_LMULG
+#define POCKETFFT_RVV_LMULG 4
+#endif
 
-template<bool fwd, typename T0> POCKETFFT_RVV_NOSCHED inline void pass2(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void pass2(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
   { drive<fwd, T0, POCKETFFT_RVV_LMUL2, bf2>(ido, l1, cc, ch, wa); }
-template<bool fwd, typename T0> POCKETFFT_RVV_NOSCHED inline void pass3(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void pass3(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
   { drive<fwd, T0, POCKETFFT_RVV_LMUL3, bf3>(ido, l1, cc, ch, wa); }
-template<bool fwd, typename T0> POCKETFFT_RVV_NOSCHED inline void pass4(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void pass4(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
   { drive<fwd, T0, POCKETFFT_RVV_LMUL4, bf4>(ido, l1, cc, ch, wa); }
-template<bool fwd, typename T0> POCKETFFT_RVV_NOSCHED inline void pass5(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void pass5(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
   { drive<fwd, T0, POCKETFFT_RVV_LMUL5, bf5>(ido, l1, cc, ch, wa); }
-template<bool fwd, typename T0> POCKETFFT_RVV_NOSCHED inline void pass8(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void pass8(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
   { drive<fwd, T0, POCKETFFT_RVV_LMUL8, bf8>(ido, l1, cc, ch, wa); }
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void pass7(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+  { drive<fwd, T0, POCKETFFT_RVV_LMUL7, bf7>(ido, l1, cc, ch, wa); }
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void pass11(size_t ido, size_t l1, const cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa)
+  { drive<fwd, T0, POCKETFFT_RVV_LMUL11, bf11>(ido, l1, cc, ch, wa); }
+template<bool fwd, typename T0> POCKETFFT_RVV_ENTRY inline void passg(size_t ido, size_t ip, size_t l1, cmplx<T0> *cc, cmplx<T0> *ch, const cmplx<T0> *wa, const cmplx<T0> *wal)
+  { drive_g<fwd, T0, POCKETFFT_RVV_LMULG>(ido, ip, l1, cc, ch, wa, wal); }
 
 // scale/copy helpers used at the end of pass_all:  c[i] = src[i]*fct
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void scale_copy(cmplx<T0> *c, const cmplx<T0> *src, size_t n, T0 fct)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void scale_copy(cmplx<T0> *c, const cmplx<T0> *src, size_t n, T0 fct)
   {
   using O = ops<T0, 4>;
   for (size_t i=0; i<n; )
@@ -908,10 +1207,10 @@ template<typename T0> POCKETFFT_RVV_NOSCHED inline void scale_copy(cmplx<T0> *c,
 } // namespace pocketfft
 #endif
 
-#endif // RVV available
+#endif // POCKETFFT_RVV
 #endif // POCKETFFT_RVV_H
 
-// ---- end inlined pocketfft_rvv.h ----
+// ---- end inlined pocketfft_rvv.h (kernels) ----
 #undef POCKETFFT_RVV_INSIDE_DETAIL
 
 //
@@ -2234,6 +2533,10 @@ template<bool fwd, typename T> void pass3_d(size_t ido, size_t l1, const T *cc, 
 template<bool fwd, typename T> void pass4_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass4<fwd>(ido,l1,cc,ch,wa); }
 template<bool fwd, typename T> void pass5_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass5<fwd>(ido,l1,cc,ch,wa); }
 template<bool fwd, typename T> void pass8_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass8<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd, typename T> void pass7_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass7<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd, typename T> void pass11_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass11<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd, typename T> void passg_d(size_t ido, size_t ip, size_t l1, T *cc, T *ch, const cmplx<T0> *wa, const cmplx<T0> *csarr) const
+  { passg<fwd>(ido,ip,l1,cc,ch,wa,csarr); }
 template<typename T> void scale_copy_d(T *c, const T *src, size_t n, T0 fct) const
   { for (size_t i=0; i<n; ++i) c[i] = src[i]*fct; }
 #ifdef POCKETFFT_RVV
@@ -2248,6 +2551,19 @@ template<bool fwd> void pass5_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T
   { if (rvv::enabled()) rvv::pass5<fwd>(ido,l1,cc,ch,wa); else pass5<fwd>(ido,l1,cc,ch,wa); }
 template<bool fwd> void pass8_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
   { if (rvv::enabled()) rvv::pass8<fwd>(ido,l1,cc,ch,wa); else pass8<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd> void pass7_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
+  { if (rvv::enabled()) rvv::pass7<fwd>(ido,l1,cc,ch,wa); else pass7<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd> void pass11_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
+  { if (rvv::enabled()) rvv::pass11<fwd>(ido,l1,cc,ch,wa); else pass11<fwd>(ido,l1,cc,ch,wa); }
+template<bool fwd> void passg_d(size_t ido, size_t ip, size_t l1, cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa, const cmplx<T0> *csarr) const
+  {
+  if (!rvv::enabled()) { passg<fwd>(ido,ip,l1,cc,ch,wa,csarr); return; }
+  arr<cmplx<T0>> wal(ip);
+  wal[0] = cmplx<T0>(1., 0.);
+  for (size_t i=1; i<ip; ++i)
+    wal[i]=cmplx<T0>(csarr[i].r,fwd ? -csarr[i].i : csarr[i].i);
+  rvv::passg<fwd>(ido,ip,l1,cc,ch,wa,wal.data());
+  }
 void scale_copy_d(cmplx<rvv::real_t<T0>> *c, const cmplx<rvv::real_t<T0>> *src, size_t n, T0 fct) const
   { if (rvv::enabled()) rvv::scale_copy(c, src, n, fct); else for (size_t i=0; i<n; ++i) c[i] = src[i]*fct; }
 #endif
@@ -2275,12 +2591,12 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
     else if(ip==5)
       pass5_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==7)
-      pass7<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass7_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==11)
-      pass11<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass11_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else
       {
-      passg<fwd>(ido, ip, l1, p1, p2, fact[k1].tw, fact[k1].tws);
+      passg_d<fwd>(ido, ip, l1, p1, p2, fact[k1].tw, fact[k1].tws);
       std::swap(p1,p2);
       }
     std::swap(p1,p2);
@@ -2392,21 +2708,11 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
 
 #ifdef POCKETFFT_RVV
 
-// GCC's inline-size estimate for functions taking/returning RVV tuple types is far too large, so at
-// -O2 the small helpers hit --param max-inline-insns-single and are emitted out of line (one call
-// per vector add). Force inlining. (Also defined by newer versions of pocketfft_rvv.h.)
-#ifndef POCKETFFT_RVV_INLINE
-#if defined(__GNUC__) || defined(__clang__)
-#define POCKETFFT_RVV_INLINE inline __attribute__((always_inline))
-#else
-#define POCKETFFT_RVV_INLINE inline
-#endif
-#endif
-
+// POCKETFFT_RVV_INLINE / POCKETFFT_RVV_ENTRY / POCKETFFT_RVV_TARGET come from pocketfft_rvv.h.
 #ifdef POCKETFFT_RVV_INSIDE_DETAIL
 namespace rvv {
 #else
-namespace pocketfft {
+namespace POCKETFFT_NAMESPACE {
 namespace detail {
 namespace rvv {
 #endif
@@ -2557,7 +2863,7 @@ struct rf2
     }
   // k loops: element 0 of each column, and element ido-1 for even ido
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     const ptrdiff_t bi = ptrdiff_t(ido*sizeof(T0)), bo = ptrdiff_t(ip*ido*sizeof(T0));
@@ -2596,7 +2902,7 @@ struct rb2
     c.st_i(q+ido*l1,  O::twmul(false, O::subc(a, b, vl), c.tw(0), vl));
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     const ptrdiff_t bi = ptrdiff_t(ip*ido*sizeof(T0)), bo = ptrdiff_t(ido*sizeof(T0));
@@ -2645,7 +2951,7 @@ struct rf3
     c.st_ic(q + (ic-1) + ido,  O::csub(t2, t3, vl));    // CH(ic,1)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 taur = T0(-0.5), taui = T0(0.8660254037844386467637231707529362L);
@@ -2688,7 +2994,7 @@ struct rb3
     c.st_i(q+2*ido*l1, O::twmul(false, O::sub(c2, r3, vl), c.tw(1), vl));   // CH(i,k,2) = w1*(c2-i*c3)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 taur = T0(-0.5), taui = T0(0.8660254037844386467637231707529362L);
@@ -2736,7 +3042,7 @@ struct rf4
     c.st_ic(q + (ic-1) + ido,   O::csub(t3, u, vl));    // CH(ic,1)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 hsqt2 = T0(0.707106781186547524400844362104849L);
@@ -2793,7 +3099,7 @@ struct rb4
     c.st_i(q+3*ido*l1, O::twmul(false, O::sub(t1, r4, vl), c.tw(2), vl));       // CH(i,k,3) = w2*(t1-i*t4)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 sqrt2 = T0(1.414213562373095048801688724209698L);
@@ -2862,7 +3168,7 @@ struct rf5
     c.st_ic(q + (ic-1) + 3*ido, O::csub(t3, t4, vl));               // CH(ic,3)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 tr11 = T0(0.3090169943749474241022934171828191L),
@@ -2922,7 +3228,7 @@ struct rb5
     c.st_i(q+4*ido*l1, O::twmul(false, O::sub(c2, r5, vl), c.tw(3), vl));   // CH(i,k,4) = w3*(c2-i*c5)
     }
   template<typename T0, size_t LM>
-  static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
+  POCKETFFT_RVV_TARGET static void edge(size_t ido, size_t l1, const T0 *cc, T0 *ch)
     {
     using R = traits<T0, LM>;
     constexpr T0 tr11 = T0(0.3090169943749474241022934171828191L),
@@ -2973,13 +3279,6 @@ struct rb5
 // (radf4 at LMUL=2: ~2x the instruction count). Disable it for the pass entry points; the
 // always_inline helpers are inlined into them and inherit the setting. Override with
 // -DPOCKETFFT_RVV_NOSCHED= (empty) to keep the compiler's defaults.
-#ifndef POCKETFFT_RVV_NOSCHED
-#if defined(__GNUC__) && !defined(__clang__)
-#define POCKETFFT_RVV_NOSCHED __attribute__((optimize("no-schedule-insns")))
-#else
-#define POCKETFFT_RVV_NOSCHED
-#endif
-#endif
 
 // ---- entry points (same signatures as the scalar rfftp members, T = T0) ----------------
 // The edge loops have little register pressure and no twiddles; they run at LMUL=4 (halves their
@@ -2995,25 +3294,296 @@ static POCKETFFT_RVV_INLINE void rpass(size_t ido, size_t l1, const T0 *cc, T0 *
   rdrive<T0,LM,FWD,BF>(ido, l1, cc, ch, wa);
   }
 
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL2, true,  rf2>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb2(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL2, false, rb2>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL3, true,  rf3>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb3(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL3, false, rb3>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL4, true,  rf4>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb4(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL4, false, rb4>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radf5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radf5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL5, true,  rf5>(ido, l1, cc, ch, wa); }
-template<typename T0> POCKETFFT_RVV_NOSCHED inline void radb5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radb5(size_t ido, size_t l1, const T0 *cc, T0 *ch, const T0 *wa)
   { rpass<T0, POCKETFFT_RVV_RLMUL5, false, rb5>(ido, l1, cc, ch, wa); }
 
+// =====================================================================================
+// Generic odd radix (pocketfft's radfg / radbg; every prime factor other than 2, 3, 5).
+// Same algorithm and the same use of cc / ch as scratch as the scalar code. ido is odd in these passes
+// (factors 2 and 4 sit at the front of the factor list), so the columns i = 1..ido-1 form np = (ido-1)/2
+// pairs (i, i+1). Lanes run along the pairs when a row holds enough of them (unit-stride nf=2 segment
+// accesses, twiddle vectors from memory), otherwise along k (strided accesses, broadcast twiddles).
+// =====================================================================================
+template<typename T0, size_t LM> struct rg
+  {
+  using R = traits<T0, LM>;
+  using vec = typename R::vec;
+  using vec2 = typename R::vec2;
+  // pair access with a lane stride given in elements (2 = contiguous pairs)
+  static POCKETFFT_RVV_INLINE vec2 ld2(const T0 *p, ptrdiff_t st, size_t vl)
+    { return st==2 ? R::lseg2(p, vl) : R::lsseg2(p, st*ptrdiff_t(sizeof(T0)), vl); }
+  static POCKETFFT_RVV_INLINE void st2(T0 *p, ptrdiff_t st, vec a, vec b, size_t vl)
+    { if (st==2) R::sseg2(p, R::create(a, b), vl); else R::ssseg2(p, st*ptrdiff_t(sizeof(T0)), R::create(a, b), vl); }
+  static POCKETFFT_RVV_INLINE vec ld1(const T0 *p, ptrdiff_t st, size_t vl)
+    { return st==1 ? R::load(p, vl) : R::loads(p, st*ptrdiff_t(sizeof(T0)), vl); }
+  static POCKETFFT_RVV_INLINE void st1(T0 *p, ptrdiff_t st, vec a, size_t vl)
+    { if (st==1) R::store(p, a, vl); else R::stores(p, st*ptrdiff_t(sizeof(T0)), a, vl); }
+  // twiddle pair (wr, wi): vector from memory (along pairs) or broadcast (along k)
+  static POCKETFFT_RVV_INLINE vec2 tw(const T0 *w, bool bc, size_t vl)
+    { return bc ? R::create(R::splat(w[0], vl), R::splat(w[1], vl)) : R::lseg2(w, vl); }
+
+  // dst(ik, l) = src(ik, 0) + sum_j cs[2*ia_j] * src(ik, j),  dst(ik, lc) = sum_j cs[2*ia_j+1] * src(ik, ip-j)
+  // for l = 1..ipph-1, j = 1..ipph-1, ia_j = j*l mod ip;  then sum0(ik) = sum over j < ipph of src(ik, j).
+  POCKETFFT_RVV_TARGET static void combine(size_t ip, size_t idl1, const T0 *src, T0 *dst, const T0 *csarr, bool fwdpass)
+    {
+    const size_t ipph = (ip+1)/2;
+    for (size_t l=1, lc=ip-1; l<ipph; ++l, --lc)
+      for (size_t ik=0; ik<idl1; )
+        {
+        size_t vl = R::vsetvl(idl1-ik);
+        vec a = R::fmaccf(R::load(src+ik, vl), csarr[2*l], R::load(src+ik+idl1, vl), vl);
+        vec b = R::mulf(R::load(src+ik+idl1*(ip-1), vl), csarr[2*l+1], vl);
+        size_t iang = l;
+        for (size_t j=2, jc=ip-2; j<ipph; ++j, --jc)
+          {
+          iang += l;
+          if (fwdpass ? (iang>=ip) : (iang>ip)) iang -= ip;
+          a = R::fmaccf(a, csarr[2*iang],   R::load(src+ik+idl1*j,  vl), vl);
+          b = R::fmaccf(b, csarr[2*iang+1], R::load(src+ik+idl1*jc, vl), vl);
+          }
+        R::store(dst+ik+idl1*l,  a, vl);
+        R::store(dst+ik+idl1*lc, b, vl);
+        ik += vl;
+        }
+    }
+  // dst(ik) = sum over j < ipph of src(ik, j)
+  POCKETFFT_RVV_TARGET static void sum0(size_t ip, size_t idl1, const T0 *src, T0 *dst)
+    {
+    const size_t ipph = (ip+1)/2;
+    for (size_t ik=0; ik<idl1; )
+      {
+      size_t vl = R::vsetvl(idl1-ik);
+      vec a = R::load(src+ik, vl);
+      for (size_t j=1; j<ipph; ++j)
+        a = R::add(a, R::load(src+ik+idl1*j, vl), vl);
+      R::store(dst+ik, a, vl);
+      ik += vl;
+      }
+    }
+  // b(i, k) = a(i, k) for i < ido, k < l1, with row distances sa (source) and sb (destination) in elements
+  POCKETFFT_RVV_TARGET static void copy_rows(size_t ido, size_t l1, const T0 *a, ptrdiff_t sa, T0 *b, ptrdiff_t sb, bool along_i)
+    {
+    if (along_i)
+      for (size_t k=0; k<l1; ++k)
+        for (size_t i=0; i<ido; )
+          { size_t vl = R::vsetvl(ido-i); R::store(b+k*sb+i, R::load(a+k*sa+i, vl), vl); i += vl; }
+    else
+      for (size_t i=0; i<ido; ++i)
+        for (size_t k=0; k<l1; )
+          { size_t vl = R::vsetvl(l1-k); st1(b+k*sb+i, sb, ld1(a+k*sa+i, sa, vl), vl); k += vl; }
+    }
+
+  POCKETFFT_RVV_TARGET static void forward(size_t ido, size_t ip, size_t l1, T0 *cc, T0 *ch, const T0 *wa, const T0 *csarr)
+    {
+    const size_t ipph = (ip+1)/2, idl1 = ido*l1, np = (ido-1)/2;
+    const ptrdiff_t s1 = ptrdiff_t(ido), sc = ptrdiff_t(ido*ip);   // k-strides of C1/CH and of CC
+    const size_t vlmax = R::vlmax();
+    const bool along_i = np >= (vlmax+1)/2;
+    auto C1 = [=](size_t i, size_t k, size_t j) POCKETFFT_RVV_LAMBDA { return cc + i + ido*(k + l1*j); };
+    auto CH = [=](size_t i, size_t k, size_t j) POCKETFFT_RVV_LAMBDA { return ch + i + ido*(k + l1*j); };
+    auto CC = [=](size_t i, size_t j, size_t k) POCKETFFT_RVV_LAMBDA { return cc + i + ido*(j + ip*k); };
+
+    // A. twiddle the columns i >= 1 of every j and combine j with jc (in place in cc)
+    for (size_t j=1, jc=ip-1; j<ipph && np>0; ++j, --jc)
+      {
+      const T0 *wj = wa + (j-1)*(ido-1), *wjc = wa + (jc-1)*(ido-1);
+      auto body = [&](T0 *pj, T0 *pjc, const T0 *w1, const T0 *w2, ptrdiff_t st, bool bc, size_t vl) POCKETFFT_RVV_LAMBDA
+        {
+        vec2 t = ld2(pj, st, vl), u = ld2(pjc, st, vl), a = tw(w1, bc, vl), b = tw(w2, bc, vl);
+        vec t1 = R::get0(t), t2 = R::get1(t), t3 = R::get0(u), t4 = R::get1(u);
+        vec x1 = R::fmacc (R::mul(R::get0(a), t1, vl), R::get1(a), t2, vl);   // wr*t1 + wi*t2
+        vec x2 = R::fnmsac(R::mul(R::get0(a), t2, vl), R::get1(a), t1, vl);   // wr*t2 - wi*t1
+        vec x3 = R::fmacc (R::mul(R::get0(b), t3, vl), R::get1(b), t4, vl);
+        vec x4 = R::fnmsac(R::mul(R::get0(b), t4, vl), R::get1(b), t3, vl);
+        st2(pj,  st, R::add(x3, x1, vl), R::add(x2, x4, vl), vl);             // C1(i,k,j),  C1(i+1,k,j)
+        st2(pjc, st, R::sub(x2, x4, vl), R::sub(x3, x1, vl), vl);             // C1(i,k,jc), C1(i+1,k,jc)
+        };
+      if (along_i)
+        for (size_t k=0; k<l1; ++k)
+          for (size_t t=0; t<np; )
+            { size_t vl = R::vsetvl(np-t); body(C1(1+2*t,k,j), C1(1+2*t,k,jc), wj+2*t, wjc+2*t, 2, false, vl); t += vl; }
+      else
+        for (size_t t=0; t<np; ++t)
+          for (size_t k=0; k<l1; )
+            { size_t vl = R::vsetvl(l1-k); body(C1(1+2*t,k,j), C1(1+2*t,k,jc), wj+2*t, wjc+2*t, s1, true, vl); k += vl; }
+      }
+    // B. column i = 0: C1(0,k,jc), C1(0,k,j) = C1(0,k,jc) - C1(0,k,j), C1(0,k,jc) + C1(0,k,j)
+    for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
+      for (size_t k=0; k<l1; )
+        {
+        size_t vl = R::vsetvl(l1-k);
+        vec a = ld1(C1(0,k,jc), s1, vl), b = ld1(C1(0,k,j), s1, vl);
+        st1(C1(0,k,jc), s1, R::sub(a, b, vl), vl);
+        st1(C1(0,k,j),  s1, R::add(a, b, vl), vl);
+        k += vl;
+        }
+    // C. the ip x ip rotation, cc -> ch
+    combine(ip, idl1, cc, ch, csarr, true);
+    sum0(ip, idl1, cc, ch);
+    // D. back to the half-complex layout in cc
+    copy_rows(ido, l1, ch, s1, cc, sc, ido >= (vlmax+1)/2);          // CC(i,0,k) = CH(i,k,0)
+    for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
+      {
+      const size_t j2 = 2*j-1;
+      for (size_t k=0; k<l1; )
+        {
+        size_t vl = R::vsetvl(l1-k);
+        st1(CC(ido-1,j2,k), sc, ld1(CH(0,k,j),  s1, vl), vl);
+        st1(CC(0,j2+1,k),   sc, ld1(CH(0,k,jc), s1, vl), vl);
+        k += vl;
+        }
+      }
+    if (ido==1) return;
+    for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
+      {
+      const size_t j2 = 2*j-1;
+      // lane t: i = 1+2t ascending, ic = ido-3-2t descending
+      auto body = [&](const T0 *pa, const T0 *pb, ptrdiff_t sin, T0 *q1, ptrdiff_t so1, T0 *q2, ptrdiff_t so2, size_t vl) POCKETFFT_RVV_LAMBDA
+        {
+        vec2 a = ld2(pa, sin, vl), b = ld2(pb, sin, vl);
+        st2(q1, so1, R::add(R::get0(a), R::get0(b), vl), R::add(R::get1(a), R::get1(b), vl), vl);   // CC(i,j2+1,k), CC(i+1,j2+1,k)
+        st2(q2, so2, R::sub(R::get0(a), R::get0(b), vl), R::sub(R::get1(b), R::get1(a), vl), vl);   // CC(ic,j2,k),  CC(ic+1,j2,k)
+        };
+      if (along_i)
+        for (size_t k=0; k<l1; ++k)
+          for (size_t t=0; t<np; )
+            {
+            size_t vl = R::vsetvl(np-t);
+            body(CH(1+2*t,k,j), CH(1+2*t,k,jc), 2, CC(1+2*t,j2+1,k), 2, CC(ido-3-2*t,j2,k), -2, vl);
+            t += vl;
+            }
+      else
+        for (size_t t=0; t<np; ++t)
+          for (size_t k=0; k<l1; )
+            {
+            size_t vl = R::vsetvl(l1-k);
+            body(CH(1+2*t,k,j), CH(1+2*t,k,jc), s1, CC(1+2*t,j2+1,k), sc, CC(ido-3-2*t,j2,k), sc, vl);
+            k += vl;
+            }
+      }
+    }
+
+  POCKETFFT_RVV_TARGET static void backward(size_t ido, size_t ip, size_t l1, T0 *cc, T0 *ch, const T0 *wa, const T0 *csarr)
+    {
+    const size_t ipph = (ip+1)/2, idl1 = ido*l1, np = (ido-1)/2;
+    const ptrdiff_t s1 = ptrdiff_t(ido), sc = ptrdiff_t(ido*ip);
+    const size_t vlmax = R::vlmax();
+    const bool along_i = np >= (vlmax+1)/2;
+    auto C1 = [=](size_t i, size_t k, size_t j) POCKETFFT_RVV_LAMBDA { return cc + i + ido*(k + l1*j); };
+    auto CH = [=](size_t i, size_t k, size_t j) POCKETFFT_RVV_LAMBDA { return ch + i + ido*(k + l1*j); };
+    auto CC = [=](size_t i, size_t j, size_t k) POCKETFFT_RVV_LAMBDA { return cc + i + ido*(j + ip*k); };
+
+    // 1. half-complex layout in cc -> per-j planes in ch
+    copy_rows(ido, l1, cc, sc, ch, s1, ido >= (vlmax+1)/2);          // CH(i,k,0) = CC(i,0,k)
+    for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
+      {
+      const size_t j2 = 2*j-1;
+      for (size_t k=0; k<l1; )
+        {
+        size_t vl = R::vsetvl(l1-k);
+        st1(CH(0,k,j),  s1, R::mulf(ld1(CC(ido-1,j2,k), sc, vl), T0(2), vl), vl);
+        st1(CH(0,k,jc), s1, R::mulf(ld1(CC(0,j2+1,k),   sc, vl), T0(2), vl), vl);
+        k += vl;
+        }
+      }
+    for (size_t j=1, jc=ip-1; j<ipph && np>0; ++j, --jc)
+      {
+      const size_t j2 = 2*j-1;
+      auto body = [&](const T0 *pp, ptrdiff_t sp, const T0 *pq, ptrdiff_t sq, T0 *qj, T0 *qjc, ptrdiff_t so, size_t vl) POCKETFFT_RVV_LAMBDA
+        {
+        vec2 p = ld2(pp, sp, vl), q = ld2(pq, sq, vl);             // CC(i..i+1,j2+1,k), CC(ic..ic+1,j2,k)
+        st2(qj,  so, R::add(R::get0(p), R::get0(q), vl), R::sub(R::get1(p), R::get1(q), vl), vl);   // CH(i,k,j),  CH(i+1,k,j)
+        st2(qjc, so, R::sub(R::get0(p), R::get0(q), vl), R::add(R::get1(p), R::get1(q), vl), vl);   // CH(i,k,jc), CH(i+1,k,jc)
+        };
+      if (along_i)
+        for (size_t k=0; k<l1; ++k)
+          for (size_t t=0; t<np; )
+            {
+            size_t vl = R::vsetvl(np-t);
+            body(CC(1+2*t,j2+1,k), 2, CC(ido-3-2*t,j2,k), -2, CH(1+2*t,k,j), CH(1+2*t,k,jc), 2, vl);
+            t += vl;
+            }
+      else
+        for (size_t t=0; t<np; ++t)
+          for (size_t k=0; k<l1; )
+            {
+            size_t vl = R::vsetvl(l1-k);
+            body(CC(1+2*t,j2+1,k), sc, CC(ido-3-2*t,j2,k), sc, CH(1+2*t,k,j), CH(1+2*t,k,jc), s1, vl);
+            k += vl;
+            }
+      }
+    // 2. the ip x ip rotation, ch -> cc; then CH2(ik,0) += sum of the other half
+    combine(ip, idl1, ch, cc, csarr, false);
+    sum0(ip, idl1, ch, ch);
+    // 3. column i = 0: CH(0,k,jc), CH(0,k,j) = C1(0,k,j) + C1(0,k,jc), C1(0,k,j) - C1(0,k,jc)
+    for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
+      for (size_t k=0; k<l1; )
+        {
+        size_t vl = R::vsetvl(l1-k);
+        vec a = ld1(C1(0,k,j), s1, vl), b = ld1(C1(0,k,jc), s1, vl);
+        st1(CH(0,k,jc), s1, R::add(a, b, vl), vl);
+        st1(CH(0,k,j),  s1, R::sub(a, b, vl), vl);
+        k += vl;
+        }
+    if (ido==1) return;
+    // 4. columns i >= 1: combine j with jc and apply the twiddles of both
+    for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
+      {
+      const T0 *wj = wa + (j-1)*(ido-1), *wjc = wa + (jc-1)*(ido-1);
+      auto body = [&](const T0 *pj, const T0 *pjc, T0 *qj, T0 *qjc, const T0 *w1, const T0 *w2, ptrdiff_t st, bool bc, size_t vl) POCKETFFT_RVV_LAMBDA
+        {
+        vec2 u = ld2(pj, st, vl), v = ld2(pjc, st, vl), a = tw(w1, bc, vl), b = tw(w2, bc, vl);
+        vec e1 = R::sub(R::get0(u), R::get1(v), vl), e2 = R::add(R::get1(u), R::get0(v), vl);   // CH(i,k,j),  CH(i+1,k,j)  before twiddling
+        vec f1 = R::add(R::get0(u), R::get1(v), vl), f2 = R::sub(R::get1(u), R::get0(v), vl);   // CH(i,k,jc), CH(i+1,k,jc)
+        st2(qj,  st, R::fnmsac(R::mul(R::get0(a), e1, vl), R::get1(a), e2, vl),                 // wr*t1 - wi*t2
+                     R::fmacc (R::mul(R::get0(a), e2, vl), R::get1(a), e1, vl), vl);            // wr*t2 + wi*t1
+        st2(qjc, st, R::fnmsac(R::mul(R::get0(b), f1, vl), R::get1(b), f2, vl),
+                     R::fmacc (R::mul(R::get0(b), f2, vl), R::get1(b), f1, vl), vl);
+        };
+      if (along_i)
+        for (size_t k=0; k<l1; ++k)
+          for (size_t t=0; t<np; )
+            {
+            size_t vl = R::vsetvl(np-t);
+            body(C1(1+2*t,k,j), C1(1+2*t,k,jc), CH(1+2*t,k,j), CH(1+2*t,k,jc), wj+2*t, wjc+2*t, 2, false, vl);
+            t += vl;
+            }
+      else
+        for (size_t t=0; t<np; ++t)
+          for (size_t k=0; k<l1; )
+            {
+            size_t vl = R::vsetvl(l1-k);
+            body(C1(1+2*t,k,j), C1(1+2*t,k,jc), CH(1+2*t,k,j), CH(1+2*t,k,jc), wj+2*t, wjc+2*t, s1, true, vl);
+            k += vl;
+            }
+      }
+    }
+  };
+
+#ifndef POCKETFFT_RVV_RLMULG
+#define POCKETFFT_RVV_RLMULG 4
+#endif
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radfg(size_t ido, size_t ip, size_t l1, T0 *cc, T0 *ch, const T0 *wa, const T0 *csarr)
+  { rg<T0, POCKETFFT_RVV_RLMULG>::forward(ido, ip, l1, cc, ch, wa, csarr); }
+template<typename T0> POCKETFFT_RVV_ENTRY inline void radbg(size_t ido, size_t ip, size_t l1, T0 *cc, T0 *ch, const T0 *wa, const T0 *csarr)
+  { rg<T0, POCKETFFT_RVV_RLMULG>::backward(ido, ip, l1, cc, ch, wa, csarr); }
+
 // copy_and_norm replacement for plain real arrays: c[i] = fct*p1[i] (p1 != c) or c[i] *= fct
-template<typename T0> inline void real_scale_copy(T0 *c, const T0 *src, size_t n, T0 fct)
+template<typename T0> POCKETFFT_RVV_ENTRY inline void real_scale_copy(T0 *c, const T0 *src, size_t n, T0 fct)
   {
   using R = traits<T0, 4>;
   for (size_t i=0; i<n; )
@@ -3703,6 +4273,12 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
 
 // dispatch helpers: the generic template forwards to the scalar pass; for plain real arrays
 // (T == T0 == float/double, i.e. single 1-D transforms) the RVV implementation is used when available.
+template<typename T> void radfg_d(size_t ido, size_t ip, size_t l1, T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { radfg(ido, ip, l1, cc, ch, wa, csarr); }
+template<typename T> void radbg_d(size_t ido, size_t ip, size_t l1, T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { radbg(ido, ip, l1, cc, ch, wa, csarr); }
 template<typename T> void radf2_d(size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
@@ -3768,6 +4344,12 @@ void radb5_d(size_t ido, size_t l1,
   const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
   { if (rvv::enabled()) rvv::radb5(ido, l1, cc, ch, wa); else radb5(ido, l1, cc, ch, wa); }
+void radfg_d(size_t ido, size_t ip, size_t l1, rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { if (rvv::enabled()) rvv::radfg(ido, ip, l1, cc, ch, wa, csarr); else radfg(ido, ip, l1, cc, ch, wa, csarr); }
+void radbg_d(size_t ido, size_t ip, size_t l1, rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
+  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
+  { if (rvv::enabled()) rvv::radbg(ido, ip, l1, cc, ch, wa, csarr); else radbg(ido, ip, l1, cc, ch, wa, csarr); }
 void copy_and_norm_d(rvv::real_t<T0> *c, rvv::real_t<T0> *p1, T0 fct) const
   { if (rvv::enabled() && fct!=T0(1)) rvv::real_scale_copy(c, p1, length, fct); else copy_and_norm(c, p1, fct); }
 #endif
@@ -3814,7 +4396,7 @@ template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
           else if(ip==5)
             radf5_d(ido, l1, p1, p2, fact[k].tw);
           else
-            { radfg(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws); std::swap (p1,p2); }
+            { radfg_d(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws); std::swap (p1,p2); }
           std::swap (p1,p2);
           }
       else
@@ -3831,7 +4413,7 @@ template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
           else if(ip==5)
             radb5_d(ido, l1, p1, p2, fact[k].tw);
           else
-            radbg(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws);
+            radbg_d(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws);
           std::swap (p1,p2);
           l1*=ip;
           }
@@ -3929,20 +4511,14 @@ template<typename T0> class fftblue
     arr<cmplx<T0>> mem;
     cmplx<T0> *bk, *bkf;
 
-    template<bool fwd, typename T> void fft(cmplx<T> c[], T0 fct) const
+    // The three element-wise multiplications of Bluestein's algorithm. Generic element type: scalar code.
+    template<bool fwd, typename T> void mul_in(const cmplx<T> *c, cmplx<T> *akf) const
       {
-      arr<cmplx<T>> akf(n2);
-
-      /* initialize a_k and FFT it */
       for (size_t m=0; m<n; ++m)
         special_mul<fwd>(c[m],bk[m],akf[m]);
-      auto zero = akf[0]*T0(0);
-      for (size_t m=n; m<n2; ++m)
-        akf[m]=zero;
-
-      plan.exec (akf.data(),1.,true);
-
-      /* do the convolution */
+      }
+    template<bool fwd, typename T> void mul_conv(cmplx<T> *akf) const
+      {
       akf[0] = akf[0].template special_mul<!fwd>(bkf[0]);
       for (size_t m=1; m<(n2+1)/2; ++m)
         {
@@ -3951,13 +4527,53 @@ template<typename T0> class fftblue
         }
       if ((n2&1)==0)
         akf[n2/2] = akf[n2/2].template special_mul<!fwd>(bkf[n2/2]);
+      }
+    template<bool fwd, typename T> void mul_out(cmplx<T> *c, const cmplx<T> *akf, T0 fct) const
+      {
+      for (size_t m=0; m<n; ++m)
+        c[m] = akf[m].template special_mul<fwd>(bk[m])*fct;
+      }
+#ifdef POCKETFFT_RVV
+    // Plain cmplx<T0> arrays (single 1-D transforms): RVV loops when the V extension is available.
+    template<bool fwd> void mul_in(const cmplx<rvv::real_t<T0>> *c, cmplx<rvv::real_t<T0>> *akf) const
+      {
+      if (rvv::enabled()) rvv::mul_arrays(fwd, akf, c, bk, n, T0(1), false);
+      else mul_in<fwd, T0>(c, akf);
+      }
+    template<bool fwd> void mul_conv(cmplx<rvv::real_t<T0>> *akf) const
+      {
+      if (!rvv::enabled()) { mul_conv<fwd, T0>(akf); return; }
+      const size_t cnt = (n2+1)/2-1;                              // akf[n2-m] *= bkf[m] for m = 1..cnt
+      rvv::mul_arrays(!fwd, akf, akf, bkf, n2/2+1, T0(1), false); // akf[m] *= bkf[m] for m = 0..n2/2
+      rvv::mul_arrays_rev(!fwd, akf+(n2-cnt), bkf+cnt, cnt);
+      }
+    template<bool fwd> void mul_out(cmplx<rvv::real_t<T0>> *c, const cmplx<rvv::real_t<T0>> *akf, T0 fct) const
+      {
+      if (rvv::enabled()) rvv::mul_arrays(fwd, c, akf, bk, n, fct, fct!=T0(1));
+      else mul_out<fwd, T0>(c, akf, fct);
+      }
+#endif
+
+    template<bool fwd, typename T> void fft(cmplx<T> c[], T0 fct) const
+      {
+      arr<cmplx<T>> akf(n2);
+
+      /* initialize a_k and FFT it */
+      mul_in<fwd>(c, akf.data());
+      auto zero = akf[0]*T0(0);
+      for (size_t m=n; m<n2; ++m)
+        akf[m]=zero;
+
+      plan.exec (akf.data(),1.,true);
+
+      /* do the convolution */
+      mul_conv<fwd>(akf.data());
 
       /* inverse FFT */
       plan.exec (akf.data(),1.,false);
 
       /* multiply by b_k */
-      for (size_t m=0; m<n; ++m)
-        c[m] = akf[m].template special_mul<fwd>(bk[m])*fct;
+      mul_out<fwd>(c, akf.data(), fct);
       }
 
   public:

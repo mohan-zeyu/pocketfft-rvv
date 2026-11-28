@@ -4,6 +4,7 @@
 |:---|:---|
 | Project | RVV 1.0 acceleration of pocketfft (C++ header-only FFT library vendored by NumPy, PyTorch and ITK) |
 | Version | 2026-11-08, repository `/home/user/fft-rvv`, commit `d1a003c` (complex passes radix 2/3/4/5/8, real passes radix 2/3/4/5, vectorised twiddle generation, RVV copy/pack/unpack paths) |
+| Second round | 2026-11-28, branch `claude/magical-lamport-poy2p4`: function-level dispatch build mode (section 2.2), complex radix 7 / 11 / generic, real generic radix and the Bluestein multiplications (section 2.10), portable test and count scripts, CI. Sections 2.2, 2.10, 3 (steps 11-14), 7 and 8 were updated; the numbers of that round were measured with clang 19.1 and GCC 14.2 (Ubuntu 24.04 packages), the earlier ones with clang 23 and GCC 15.3. |
 | Licence | BSD-3-Clause, the same as pocketfft (`pocketfft_hdronly.h` header comment) |
 | Companion documents | `docs/correctness-report.md`, `docs/performance-report.md`, `docs/integration.md` (consumer call chains), `docs/hardware-run-guide.md` (board protocol), `docs/related-work.md` (prior art), `tests/README.md` (harness) |
 
@@ -89,9 +90,11 @@ runtime `AT_HWCAP` check otherwise); (4) results equal to the scalar build up to
 generic-vector path, threading, Bluestein, DCT/DST, `long double` and all other ISAs untouched; (6) both GCC >= 14
 and clang >= 17 (frozen intrinsics API `__riscv_v_intrinsic >= 12000`).
 
-Non-goals (this round): the batched/multi-D lock-step path (compiler-generated today; section 7), radix 7/11 and
-generic-radix passes, Bluestein's chirp multiplications, RVV 0.7.1 (`xtheadvector`) parts, multithreading changes,
-function-level `target("arch=+v")` dispatch for `rv64gc` distro builds (section 8).
+Non-goals of the first round: the batched/multi-D lock-step path (compiler-generated today; section 7), radix 7/11
+and generic-radix passes, Bluestein's chirp multiplications, RVV 0.7.1 (`xtheadvector`) parts, multithreading
+changes, function-level `target("arch=+v")` dispatch for `rv64gc` distro builds. The second round (2026-11-28)
+did the radix 7/11/generic passes, the Bluestein multiplications and the function-level dispatch (sections 2.2
+and 2.10); the others remain non-goals.
 
 ### 1.5 Success criteria (competition rubric)
 
@@ -157,33 +160,65 @@ around it) because it needs the complex helper layer but is used by `rfftp`. The
 
 ### 2.2 Compile-time and run-time gates
 
+The gate is the first part of `pocketfft_rvv.h` (included once at global scope with `POCKETFFT_RVV_GATE_ONLY`). It
+chooses one of two build modes, or none:
+
 ```c++
-#if defined(__riscv_vector) && defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000) && !defined(POCKETFFT_NO_RVV)
-#define POCKETFFT_RVV 1            // pocketfft_rvv.h 14-16
+#if !defined(POCKETFFT_NO_RVV) && defined(__riscv)
+#  if defined(__riscv_vector) && defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000)
+#    define POCKETFFT_RVV 1                    // (a) whole-program V
+#    define POCKETFFT_RVV_TARGET
+#  elif !defined(POCKETFFT_RVV_NO_DISPATCH) && defined(__linux__) && (__riscv_xlen == 64) && (__riscv_flen >= 64) \
+        && (clang >= 19 || GCC >= 14)
+#    define POCKETFFT_RVV 1                    // (b) function-level dispatch
+#    define POCKETFFT_RVV_DISPATCH 1
+#    define POCKETFFT_RVV_TARGET __attribute__((target("arch=+v")))
+#  endif
+#endif
 ```
 
-* `__riscv_vector` is defined when the ISA string contains V (`-march=rv64gcv...`, or the toolchain default on
-  Ubuntu 25.10+/26.04 whose baseline is RVA23; Debian's `rv64gc` default leaves it undefined and the header compiles
-  to the unchanged scalar code, `integration.md` section 6).
-* `__riscv_v_intrinsic >= 12000`: the frozen v0.12/v1.0 intrinsics API; GCC 14/15 define 12000, GCC 16+ and
-  clang 20+ define 1000000, GCC 13 defines 11000 and is excluded (its `riscv_vector.h` also refuses to compile
-  without global V) **[V]**.
-* `POCKETFFT_NO_RVV` disables the paths at compile time (the A/B baseline of every measurement).
-* `rvv::enabled()` (`pocketfft_rvv.h` 36-48): `getauxval(AT_HWCAP) & (1 << ('V'-'A'))` (`COMPAT_HWCAP_ISA_V`,
-  Linux >= 6.5), evaluated once into a function-local static; every dispatch wrapper tests it. In a
-  `-march=rv64gcv` build the compiler may already have used V before `main`, so the check matters for the
-  `target("arch=+v")` build mode of section 8 rather than today's whole-program builds; it costs one predictable
-  branch per pass.
-* Tuning macros: `POCKETFFT_RVV_LMUL{2,3,4,5,8}` and `POCKETFFT_RVV_RLMUL{2,3,4,5,_EDGE}` (LMUL per radix),
-  `POCKETFFT_RVV_SPLIT_STORE` (0, section 3), `POCKETFFT_RVV_NOSCHED` (GCC attribute, section 3),
-  `POCKETFFT_RVV_INLINE` (`always_inline`).
+* **(a) whole-program V**: the translation unit is compiled with V (`-march=rv64gcv...`, or the toolchain default
+  on Ubuntu 25.10+/26.04 whose baseline is RVA23). The compiler may use V anywhere, so the binary needs a CPU
+  with V whatever `enabled()` says. `__riscv_v_intrinsic >= 12000` is the frozen v0.12/v1.0 intrinsics API
+  (GCC 14/15 define 12000, GCC 16+ and clang 20+ 1000000; GCC 13 defines 11000 and is excluded) **[V]**.
+* **(b) function-level dispatch** (second round): the unit is compiled *without* V, the `rv64gc` baseline of
+  Debian, Fedora and Ubuntu before 25.10. Every function of namespace `rvv` carries
+  `__attribute__((target("arch=+v")))` (through `POCKETFFT_RVV_INLINE`, `POCKETFFT_RVV_ENTRY`,
+  `POCKETFFT_RVV_LAMBDA`), nothing else in the unit contains a vector instruction, and every call into the
+  namespace is guarded by `rvv::enabled()`. One binary therefore runs the scalar code on a CPU without V and the
+  RVV kernels on a CPU with V. Verified: 688 cases per compiler on `-cpu rv64,v=false` pass
+  (`correctness-report.md` section 4.6); before this mode existed the RVV binary died with SIGILL there.
+  Three things had to be solved **[V]**:
+  * GCC 14 has no `#pragma GCC target` for RISC-V (it warns and then fails internally), so the attribute is
+    attached per function.
+  * clang 19/20 define the `__riscv_vsetvl_e64m*` macros only under `#if __riscv_v_elen >= 64`, a preprocessor
+    test that a per-function target cannot satisfy; the gate supplies the eight missing macros on top of the
+    builtins they expand to.
+  * A lambda inside a kernel does not inherit the target of its enclosing function in GCC 14. Left alone, GCC
+    emitted the lambdas out of line and passed every vector through memory (about 410 k instead of 118.5 k
+    instructions for the n = 4096 kernel; seen during development, no file kept). All kernel lambdas now carry the attribute and `always_inline`.
+  Cost on a CPU without V, against a build with the RVV code compiled out (`performance-report.md` section
+  11.4): clang at most +2.6 % (public `c2c`, n = 64) and below 1 % from n = 256; GCC at most +0.7 % in the
+  kernel and +2.2 % in `r2c`/`c2r`, but +0.9 to +4.8 % in the public `c2c` call at every length (cause not
+  isolated; the guards themselves are one branch per pass).
+* `POCKETFFT_NO_RVV` disables both modes (the A/B baseline of every measurement); `POCKETFFT_RVV_NO_DISPATCH`
+  disables mode (b) only.
+* `rvv::enabled()`: `getauxval(AT_HWCAP) & (1 << ('V'-'A'))` (`COMPAT_HWCAP_ISA_V`, Linux >= 6.5), evaluated once
+  into a function-local static; every dispatch wrapper tests it (one predictable branch per pass). The
+  environment variable `POCKETFFT_DISABLE_RVV` (any value) makes it false, which gives A/B measurements with a
+  single binary on a board.
+* Tuning macros: `POCKETFFT_RVV_LMUL{2,3,4,5,7,8,11,G}` and `POCKETFFT_RVV_RLMUL{2,3,4,5,G,_EDGE}` (LMUL per
+  radix), `POCKETFFT_RVV_SPLIT_STORE` (0, section 3), `POCKETFFT_RVV_NOSCHED` (GCC attribute, section 3).
 
-Build modes: (a) whole program with `-march=rv64gcv` - what all numbers in this repository use; (b) `rv64gc`
-baseline plus `__attribute__((target("arch=+v")))` on the RVV functions with `enabled()` deciding at run time -
-supported by GCC 14+/clang 19+, planned (section 8), the `enabled()` plumbing is already in place; (c) the upstream
-generic-vector batched path is **left as is**: with GCC 15/clang 23 in the default scalable mode the 256-bit
-`vector_size` types lower to RVV safely at any VLEN (`/home/user/research/notes/orchestrator-calibration.md`), the
-VLEN-specific crash only happens with `-mrvv-vector-bits=zvl`, which we do not use.
+(c) The upstream generic-vector batched path was left as it was in the first round: with GCC 15/clang 23 in the
+default scalable mode the 256-bit `vector_size` types lower to RVV safely at any VLEN
+(`/home/user/research/notes/orchestrator-calibration.md`), the VLEN-specific crash only happens with
+`-mrvv-vector-bits=zvl`, which we do not use. **Second round: that path is no longer taken on RISC-V when the RVV
+kernels are compiled in.** In a unit compiled with V, upstream's `VLEN<double>::val = 4` made batched and
+multi-dimensional calls, and NumPy's batched branch, bypass the kernels; measured, the generic route was no
+better than scalar code with GCC 14 and 1.5x to 5.1x behind the per-row RVV route in every case
+(`performance-report.md` section 11.6). The header now defines `POCKETFFT_NO_VECTORS` there, so every line goes
+through the kernels; `POCKETFFT_RVV_KEEP_GENERIC_VECTORS` restores the upstream behaviour.
 
 ### 2.3 The helper layer (`pocketfft_rvv.h`)
 
@@ -341,6 +376,37 @@ user buffers are accessed through the same pointers as before. RVV segment loads
 address; whether misaligned *vector* accesses are fast is per-core (`RISCV_HWPROBE_KEY_MISALIGNED_VECTOR_PERF`,
 `hardware-run-guide.md` section 2) and all accesses here are naturally aligned to the element size.
 
+### 2.10 Radix 7, 11, generic radices and Bluestein (second round)
+
+The first round left every pass other than complex 2/3/4/5/8 and real 2/3/4/5 in scalar code. Those passes are
+reached more often than their radices suggest: 44,100 = 2^2 3^2 5^2 7^2, and `good_size_cmplx`, which sizes the
+inner transform of Bluestein's algorithm, returns 11-smooth lengths, so a prime length often runs radix 7 or 11
+as well (n = 4099 uses an inner length of 8232 = 2^3 3 7^3, n = 10,007 one of 20,160 = 2^6 3^2 5 7; five of the six
+primes of the test matrix do, `correctness-report.md` section 4.6).
+
+* **Complex radix 7 and 11** (`bf7`, `bf11` in `pocketfft_rvv.h`): two more butterflies for the existing driver,
+  with the coefficient order of the scalar macros. With h = (ip-1)/2, s_j = CC(j)+CC(ip-j) and
+  d_j = CC(j)-CC(ip-j): CH(0) = CC(0) + sum s_j; CH(u), CH(ip-u) = ca +- cb with ca = CC(0) + sum cos(2 pi u j/ip) s_j
+  and cb = i sum sin(2 pi u j/ip) d_j, each sum a chain of vector-scalar FMAs. LMUL 1: radix 11 keeps 22 vectors
+  (11 complex sums and differences) live, which clang fits into the 32 registers and GCC 14 does not (it spills,
+  section 7).
+* **Complex generic radix** (`drive_g`, pocketfft's `passg`, any other prime): the same four steps as the scalar
+  code with the same use of the input array as scratch space. Every loop over `i`, `k` or the flattened `ik` is a
+  vector loop; the `ip x ip` rotation is one sweep per output plane with the accumulators in registers. Lanes run
+  along `i` when a row is long enough and along `k` (strided, broadcast twiddles) otherwise, the same two shapes
+  as section 2.4. LMUL 4: the loops are accumulate-and-store with at most 8 live register groups.
+* **Real generic radix** (`rg<T0,LM>::forward` / `backward`, pocketfft's `radfg` / `radbg`, every prime other than
+  2, 3, 5): `ido` is odd in these passes, so the columns `i >= 1` form (ido-1)/2 pairs that an nf=2 segment
+  access loads as two vectors; the mirrored column index `ic` of the half-complex layout becomes a segment store
+  with a negative stride.
+* **Bluestein** (`fftblue::fft`): the three element-wise chirp multiplications are vector loops
+  (`rvv::mul_arrays`, and `mul_arrays_rev` for the half that reads `bkf` backwards through a negative-stride
+  segment load). The two inner transforms were already served by the complex passes.
+
+With this, every pass that a single 1-D complex or real transform can execute has an RVV implementation.
+Still scalar: the plan constructors (factorisation, the Bluestein chirp table), the DCT/DST front ends, the
+batched generic-vector path, `long double`.
+
 ## 3. Optimisation strategy and the iterations we went through
 
 All numbers: dynamic instructions per transform under QEMU, double, c2c forward, n = 4096, VLEN 256 unless stated;
@@ -359,6 +425,10 @@ files in `results/` and `work/` (`performance-report.md` sections 4-5 hold the f
 | 8 | **Real passes** radix 2/3/4/5 (section 2.8), merged from the real-FFT agent's branch together with the GCC attribute below | r2c n = 65,536 with plan cache (GCC): 4.45 M -> 1.55 M / 1.02 M / 0.76 M at VLEN 128/256/512; per pass `radf4` in mode A 508 k -> 62 k (clang, 8.5x, `work-real/pass_bench.cpp`). |
 | 9 | **GCC `optimize("no-schedule-insns")` per entry point** (`POCKETFFT_RVV_NOSCHED`): GCC's pre-register-allocation scheduler hoisted all loads of a butterfly to the loop top and then spilled | GCC kernel 140,544 -> 96,171 (-32 %); the two compilers now execute the same 42,081 vector FP instructions per transform and GCC's remaining excess is `vsetvl` and register moves (`performance-report.md` section 4). |
 | 10 | **RVV pack/unpack of the half-complex layout** in `general_r2c`/`general_c2r` | r2c without plan cache n = 65,536 (clang): 5.51 M -> 0.70 M at VLEN 256 (`results/final_insns.csv`). |
+| 11 | **Function-level dispatch** (second round; section 2.2) | a CPU without V now runs the binary (scalar path) instead of SIGILL; counts with V unchanged: n = 4096 kernel at VLEN 256, whole-program build of the old header against dispatch build of the new one, clang 19 69,560 and 69,564, GCC 14 118,523 and 118,504 (`performance-report.md` section 11.2). |
+| 12 | **`always_inline` on the kernel lambdas** | GCC 14: radix 5 (`bf5`'s two-use `step` lambda was a call): kernel at VLEN 256, n = 5^5 246,505 -> 100,812, n = 1000 50,754 -> 22,901, n = 48,000 3,230,911 -> 1,910,929 (`performance-report.md` section 11.2); clang unchanged. This was the cause of the "GCC is 2.8x clang on radix-5 lengths" entry of section 7. |
+| 13 | **Complex radix 7, 11, generic; Bluestein multiplications** (section 2.10) | kernel, clang 19, VLEN 256 (`results/lengths_insns.csv`): n = 7^4 4.1x fewer instructions than scalar (the old header executed 14 % *more* than scalar there: 231,166 against 202,639), 11^3 5.0x, 13 17 19 13.0x, 44,100 4.3x, prime 4099 3.9x. |
+| 14 | **Real generic radix**; LMUL 4 for both generic passes | r2c without plan cache, clang 19, VLEN 256: n = 44,100 7.1x, 4410 7.1x, 7^4 6.6x; LMUL 4 against LMUL 2: n = 13 17 19 kernel 161,837 -> 90,953, r2c n = 4410 106,511 -> 83,068. |
 
 Design rules distilled from these iterations: (1) measure both compilers from the first day - GCC's RVV tuple
 handling is not representative of the algorithm; (2) make every access pattern a compile-time property; (3) never
@@ -451,14 +521,15 @@ Designed as the three-tier protocol the rubric asks for; details and tables in `
 | risk / limitation | impact | mitigation / status |
 |:---|:---|:---|
 | **QEMU is not timing.** Count ratios can over- or understate cycle ratios: segment and strided loads cost several cycles on the X60, LMUL > 1 is cracked, large n is memory-bound. | the >= 10 % bar must be shown on silicon | board protocol ready (`hardware-run-guide.md`), margins of 2-10x; the kernel's instruction mix (77 % vector, strided accesses limited to `ido == 1` / `i = 0` / mode B) is favourable; `perf stat` on the board validates the counts. |
-| **GCC code generation** (register moves, `vsetvl`, spills around tuple types) | GCC's complex kernels are ~1.4x clang's count (2x before the attribute; 2.8x on radix-5 lengths); real transforms and API-level small sizes are on par or better with GCC | correct in all cases; `POCKETFFT_RVV_NOSCHED` attribute; clang recommended for complex-heavy use; remaining gap (radix 5 first) to be reported upstream to GCC with the `work/p4_gcc.s` reproducer. |
-| **Batched / multi-D path untouched** (compiler-generated 256-bit generic vectors; `VLEN<double>=4`) | 2-D/batched transforms on RISC-V gain only what GCC 15/clang 23 make of the generic vectors (PR #31 numbers: 1.06-1.9x); under-uses VLEN 512; residual lines use our kernels | by design this round; the intrinsics kernels can be instantiated for the batched buffers later (section 8); ITK is the only consumer that compiles that path today. |
-| **Radix 7, 11, generic passes and Bluestein chirp loops scalar** | lengths with large prime factors (7, 11, 13, primes) gain only through the embedded power-of-two FFT (Bluestein) and the radix-2/3/4/5/8 passes they also contain | correct via the scalar code; radix 7/11 butterflies are mechanical additions to `pocketfft_rvv.h` (open item). |
-| **Real passes: `radfg`/`radbg` scalar; DCT/DST not separately vectorised** | real lengths with factors other than 2/3/5 partly scalar; DCT/DST inherit the radix 2/3/4/5 gains through `rfftp::exec` only | correct; same open item as above. |
+| **GCC code generation** (register moves, `vsetvl`, spills around tuple types) | GCC's complex kernels are ~1.4x clang's count (2x before the attribute; 2.8x on radix-5 lengths in the first round); real transforms and API-level small sizes are on par or better with GCC | correct in all cases; `POCKETFFT_RVV_NOSCHED` attribute; clang recommended for complex-heavy use. Second round: the radix-5 gap was an out-of-line lambda and is closed (section 3, step 12; GCC 14 is now 1.1x clang 19 at n = 5^5). Remaining with GCC 14: radix 8/4 (1.7x clang at n = 4096) and radix 11, whose 22 live vectors it spills (2.2x clang at n = 11^3, 2.6x at 3 11^3; `results/lengths_insns.csv`). |
+| ~~Batched / multi-D path untouched~~ (compiler-generated 256-bit generic vectors; `VLEN<double>=4`) | first round: 2-D/batched transforms in a unit compiled with V gained only what the compiler made of the generic vectors (measured in the second round: 0.9x to 1.8x with GCC 14, 1.8x to 3.2x with clang 19) | closed in the second round: lines go one by one through the RVV kernels (section 2.2 (c); 2.2x to 10.3x fewer instructions than scalar, `performance-report.md` section 11.6). Not done: kernels that transform several lines in lock-step. |
+| ~~Radix 7, 11, generic passes and Bluestein chirp loops scalar~~ | closed in the second round (section 2.10): before, lengths with a factor 7, 11 or a larger prime gained little or nothing (complex 7^4 and 11^3 executed exactly the instructions of a build with the RVV code compiled out) | `bf7`, `bf11`, `drive_g`, `mul_arrays`; `performance-report.md` section 11. |
+| ~~Real passes: `radfg`/`radbg` scalar~~; DCT/DST not separately vectorised | closed for `radfg`/`radbg` (section 2.10); DCT/DST inherit the gains of the real passes through `rfftp::exec` and are not separately measured | `rg<>::forward/backward`. |
+| **Plan construction scalar** (factorisation, Bluestein chirp table `bk`, its transform) | NumPy and PyTorch rebuild the plan on every call; for a prime length the Bluestein constructor is a large share of the call (r2c n = 4099 gains 3.0x at VLEN 256 where the kernel gains 3.9x) | twiddle generation is vectorised (section 2.7); the chirp table is not (its index sequence is quadratic); `POCKETFFT_CACHE_SIZE` removes the cost for repeated lengths (section 8). |
 | **Tiny transforms** (n <= 64) | per-pass fixed cost not amortised; the first version was at parity or worse for n = 64 | measure on hardware; add a length threshold in the dispatch (one comparison). |
 | **Numerical differences vs scalar** (FMA contraction and summation order differ) | results are not bit-identical to the scalar build | documented tolerance; measured 8e-17 (double) / 5e-8 (float) relative, below the reference libraries' own disagreement; forward/backward round-trips unaffected. |
 | **Register pressure at higher radices / VLEN-specific tuning** | radix 8 at LMUL 1 only; LMUL values tuned for instruction count, not for a specific core | macros `POCKETFFT_RVV_LMUL*`; re-tune on K1/SG2044 with cycles. |
-| **`rv64gc` distro builds** (Debian: V not in the default ISA string) | header compiles to scalar code there | `target("arch=+v")` + `enabled()` dispatch (GCC 14+/clang 19+), planned (section 8); Ubuntu 25.10+/26.04 (RVA23 baseline) gets the RVV paths with no change. |
+| ~~`rv64gc` distro builds~~ (Debian, Fedora, Ubuntu before 25.10: V not in the default ISA string) | closed in the second round: build mode (b) of section 2.2 compiles the kernels with `target("arch=+v")` inside an `rv64gc` unit and selects them at run time | needs GCC >= 14 or clang >= 19; with older compilers the header compiles to the scalar code as before. Ubuntu 25.10+/26.04 (RVA23 baseline) uses mode (a). |
 | **RVV 0.7.1 parts** (SG2042, TH1520) | RVV 1.0 binaries trap there | excluded by design; `enabled()` relies on the kernel's `HWCAP` V bit which those kernels do not set for 0.7.1. |
 | **Misaligned vector accesses** | slow or unsupported on some cores (`hwprobe MISALIGNED_VECTOR_PERF`) | all accesses are element-aligned; note in the hardware guide to record the hwprobe value. |
 | **Upstream acceptance** (maintainer prefers portable code) | the PR could stall | opt-in macro, zero effect on other ISAs, header-only, `POCKETFFT_NAMESPACE`/`POCKETFFT_NO_EXCEPTIONS` compatible, QEMU CI precedent (PFFFT #110), hardware numbers attached. |
@@ -484,9 +555,9 @@ Designed as the three-tier protocol the rubric asks for; details and tables in `
    Same `POCKETFFT_CACHE_SIZE` recommendation, plus passing `at::get_num_threads()` as `nthreads` (today 1).
 4. **ITK**: `UpdateFromUpstream.sh` to the merged commit (ITK already carries the post-PR-#31 header).
 5. **Distributions**: Ubuntu 25.10+/26.04 riscv64 (RVA23 baseline) picks the RVV paths up at the next NumPy/PyTorch
-   rebuild; for Debian/Fedora (`rv64gc` baseline) implement build mode (b) of section 2.2: `target("arch=+v")` on the
-   `rvv::` functions (GCC 14+/clang 19+) with the existing `enabled()` check - a mechanical change confined to the
-   two RVV headers.
+   rebuild; Debian/Fedora and Ubuntu 25.04 (`rv64gc` baseline) get them through build mode (b) of section 2.2,
+   implemented in the second round, with no build-flag change, provided the distribution compiler is GCC >= 14 or
+   clang >= 19. `docs/numpy-distro.md` shows this on Ubuntu 25.04's own NumPy package.
 6. **ducc0 / SciPy** (`integration.md` section 5): port `ops<T,LMUL>` into ducc0's `vtp<T,len>` SIMD class and the
    1-D passes into its `cfftp`/`rfftp` (same FFTPACK ancestry) - 2-3 weeks, then SciPy refreshes its vendored copy.
 7. **Toolchain follow-ups**: GCC bug report on RVV tuple register allocation with the `work/p4_gcc.s` reproducer;

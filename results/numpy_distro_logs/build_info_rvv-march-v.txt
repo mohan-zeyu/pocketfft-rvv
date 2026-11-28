@@ -1,0 +1,12 @@
+variant: rvv-march-v
+date: 2026-11-28T11:03:38Z
+compiler: riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0
+command: riscv64-linux-gnu-g++-14 -std=c++17 -fPIC -fvisibility=hidden -DNDEBUG -march=rv64gcv_zba_zbb_zbs -mabi=lp64d -O2 -fno-omit-frame-pointer -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -D_FORTIFY_SOURCE=3   -I/home/user/pocketfft-rvv/build/numpy_distro/shim -I/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/numpy/_core/include -I/home/user/env/distro/plucky-riscv64/usr/include/python3.13 -idirafter /home/user/env/distro/plucky-riscv64/usr/include -shared -Wl,--as-needed -Wl,-z,relro -Wl,-O1 /home/user/pocketfft-rvv/build/numpy_distro/obj/rvv-march-v/_pocketfft_umath.cpp -o /home/user/pocketfft-rvv/build/numpy_distro/obj/rvv-march-v/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so
+source: numpy/fft/_pocketfft_umath.cpp sha256 650f8b21072b84d092e41b5e9a931d6aabaa5a27aa1fa8c82c41774cf3e5f9f2
+headers: git HEAD 1b61131
+  pocketfft_hdronly.h sha256 87d7f1a8423d3b2f94c8c880a0e0b1deb5a4a9f95aa9797f22086ba20fe1e74c
+  pocketfft_rvv.h sha256 e98d4bf21662bf60e1510a4f04611fded626bd580e75cc4dd402592901fdb69e
+  pocketfft_rvv_real.h sha256 c9ea0d59aa0175a16eaea0dd421bd3eaf57ac7d561e4f0cdf1e604316422a06d
+module: _pocketfft_umath.cpython-313-riscv64-linux-gnu.so sha256 9bcc3c5025e6163b6d15c8318b9812687d2508f887f5e1bf52d0f9ec3331ede1 size 498720
+riscv arch attribute: "rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_v1p0_zicsr2p0_zifencei2p0_zmmul1p0_zba1p0_zbb1p0_zbs1p0_zve32f1p0_zve32x1p0_zve64d1p0_zve64f1p0_zve64x1p0_zvl128b1p0_zvl32b1p0_zvl64b1p0"
+vector instructions in the file (from the encodings): 19343

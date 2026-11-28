@@ -1,0 +1,17 @@
+# dynamic symbol interface vs the distribution module (/home/user/env/distro/plucky-riscv64/usr/lib/python3/dist-packages/numpy/fft/_pocketfft_umath.cpython-313-riscv64-linux-gnu.so)
+# distro: sha256 080e97f47bc1c6bd37d271eab872371d5fecb6ef74bc9039076157cc62fef839, Packaging Metadata: {"type":"deb","os":"ubuntu","name":"numpy","version":"1:2.2.3+ds-5","architecture":"riscv64"}
+# source: numpy/fft/_pocketfft_umath.cpp sha256 650f8b21072b84d092e41b5e9a931d6aabaa5a27aa1fa8c82c41774cf3e5f9f2 from numpy_2.2.3+ds.orig.tar.xz
+# Debian/Ubuntu patches of 1:2.2.3+ds-5 that touch numpy/fft: none (of 9 patches)
+distro: 70 dynamic symbols, exported functions: PyInit__pocketfft_umath 
+stock-rebuild: 71 dynamic symbols, exported functions: PyInit__pocketfft_umath 
+stock-rebuild: only in distro: []
+stock-rebuild: only in stock-rebuild: [W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE10_M_releaseEv;]
+norvv: 71 dynamic symbols, exported functions: PyInit__pocketfft_umath 
+norvv: only in distro: []
+norvv: only in norvv: [W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE10_M_releaseEv;]
+rvv: 75 dynamic symbols, exported functions: PyInit__pocketfft_umath 
+rvv: only in distro: []
+rvv: only in rvv: [U __cxa_guard_acquire;U __cxa_guard_release;U getauxval;U getenv;W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE10_M_releaseEv;]
+rvv-march-v: 74 dynamic symbols, exported functions: PyInit__pocketfft_umath 
+rvv-march-v: only in distro: [U memcpy;]
+rvv-march-v: only in rvv-march-v: [U __cxa_guard_acquire;U __cxa_guard_release;U getauxval;U getenv;W _ZNSt16_Sp_counted_baseILN9__gnu_cxx12_Lock_policyE1EE10_M_releaseEv;]

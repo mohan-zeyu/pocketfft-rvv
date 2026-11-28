@@ -1,0 +1,145 @@
+build,compiler,kind,rows,n,cpu,insns_per_call,max_rel_err_vs_numpy,result
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,8,4096,no-V,2639107,9.892e-18,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1000,no-V,5071519,5.921e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1024,no-V,4682909,1.918e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,512,256,no-V,8915047,3.657e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,4410,no-V,30090482,8.259e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,5,1024,no-V,397503,1.635e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,8,4096,no-V,1843508,8.573e-18,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1000,no-V,3455780,3.016e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1024,no-V,3345830,1.647e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,512,256,no-V,5430608,2.701e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,4410,no-V,30419297,1.681e-17,PASS
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,5,1024,no-V,283722,1.481e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,8,4096,vlen=128,1959604,1.038e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,8,4096,vlen=256,999841,1.038e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,8,4096,vlen=512,520061,1.038e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1000,vlen=128,2902208,5.921e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1000,vlen=256,1514751,5.921e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1000,vlen=512,961907,5.921e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1024,vlen=128,2997959,1.919e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1024,vlen=256,1553764,1.919e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1024,vlen=512,831768,1.919e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,512,256,vlen=128,6634159,3.657e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,512,256,vlen=256,4131715,3.657e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,512,256,vlen=512,2738669,3.657e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,4410,vlen=128,13741318,2.865e-16,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,4410,vlen=256,7602901,2.865e-16,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,4410,vlen=512,3930629,2.865e-16,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,5,1024,vlen=128,252866,1.541e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,5,1024,vlen=256,136643,1.541e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,5,1024,vlen=512,78633,1.541e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,8,4096,vlen=128,468318,8.530e-18,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,8,4096,vlen=256,251739,8.530e-18,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,8,4096,vlen=512,140325,8.530e-18,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1000,vlen=128,1357535,2.933e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1000,vlen=256,993648,2.933e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1000,vlen=512,617168,2.933e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1024,vlen=128,1030657,1.466e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1024,vlen=256,685022,1.466e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1024,vlen=512,512056,1.466e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,512,256,vlen=128,1650732,2.701e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,512,256,vlen=256,1116793,2.701e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,512,256,vlen=512,937419,2.701e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,4410,vlen=128,7346382,1.681e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,4410,vlen=256,3762622,1.681e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,4410,vlen=512,1953587,1.681e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,5,1024,vlen=128,96561,1.368e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,5,1024,vlen=256,67874,1.368e-17,PASS
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,5,1024,vlen=512,53559,1.368e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,8,4096,vlen=256,999755,1.038e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1000,vlen=256,1514725,5.921e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1024,vlen=256,1553735,1.919e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,512,256,vlen=256,4132647,3.657e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,4410,vlen=256,7602649,2.865e-16,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,5,1024,vlen=256,136555,1.541e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,8,4096,vlen=256,251521,8.530e-18,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1000,vlen=256,993283,2.933e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1024,vlen=256,684852,1.466e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,512,256,vlen=256,1117160,2.701e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,4410,vlen=256,3762260,1.681e-17,PASS
+gcc-whole,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,5,1024,vlen=256,67645,1.368e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,8,4096,vlen=256,2886076,8.442e-18,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1000,vlen=256,5117004,5.921e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,1024,vlen=256,4891870,1.919e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,512,256,vlen=256,8966377,3.649e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,64,4410,vlen=256,30935857,8.259e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,5,1024,vlen=256,345380,1.483e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,8,4096,vlen=256,1285906,1.024e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1000,vlen=256,2520734,2.933e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,1024,vlen=256,2348399,1.466e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,512,256,vlen=256,3428019,2.555e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,64,4410,vlen=256,16759019,1.681e-17,PASS
+gcc-whole-generic,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,5,1024,vlen=256,171542,1.501e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,8,4096,no-V,2945240,8.265e-18,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1000,no-V,5559805,5.921e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1024,no-V,5249129,1.933e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,512,256,no-V,9679738,3.649e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,4410,no-V,33666459,8.259e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,5,1024,no-V,449184,1.541e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,8,4096,no-V,1952820,8.573e-18,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1000,no-V,3658967,3.016e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1024,no-V,3511286,1.647e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,512,256,no-V,5721063,2.701e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,4410,no-V,32616689,1.681e-17,PASS
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,5,1024,no-V,301737,1.481e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,8,4096,vlen=128,1183003,1.038e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,8,4096,vlen=256,613767,1.038e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,8,4096,vlen=512,329247,1.038e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1000,vlen=128,2275198,5.921e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1000,vlen=256,1198514,5.921e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1000,vlen=512,778466,5.921e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1024,vlen=128,1857496,1.919e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1024,vlen=256,982772,1.919e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1024,vlen=512,545508,1.919e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,512,256,vlen=128,4530390,3.657e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,512,256,vlen=256,3068358,3.657e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,512,256,vlen=512,2280510,3.657e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,4410,vlen=128,10304612,2.865e-16,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,4410,vlen=256,5664856,2.865e-16,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,4410,vlen=512,2942488,2.865e-16,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,5,1024,vlen=128,166379,1.541e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,5,1024,vlen=256,94763,1.541e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,5,1024,vlen=512,59053,1.541e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,8,4096,vlen=128,419353,8.530e-18,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,8,4096,vlen=256,230765,8.530e-18,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,8,4096,vlen=512,132709,8.530e-18,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1000,vlen=128,1218439,2.933e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1000,vlen=256,913619,2.933e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1000,vlen=512,585491,2.933e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1024,vlen=128,951009,1.466e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1024,vlen=256,648637,1.466e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1024,vlen=512,495093,1.466e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,512,256,vlen=128,1543680,2.701e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,512,256,vlen=256,1071708,2.701e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,512,256,vlen=512,910772,2.701e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,4410,vlen=128,6122061,1.681e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,4410,vlen=256,3155021,1.681e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,4410,vlen=512,1661705,1.681e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,5,1024,vlen=128,92905,1.368e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,5,1024,vlen=256,67656,1.368e-17,PASS
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,5,1024,vlen=512,54886,1.368e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,8,4096,vlen=256,613341,1.038e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1000,vlen=256,1197717,5.921e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1024,vlen=256,982623,1.919e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,512,256,vlen=256,3064075,3.657e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,4410,vlen=256,5664588,2.865e-16,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,5,1024,vlen=256,94496,1.541e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,8,4096,vlen=256,230522,8.530e-18,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1000,vlen=256,912975,2.933e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1024,vlen=256,647990,1.466e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,512,256,vlen=256,1067521,2.701e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,4410,vlen=256,3154207,1.681e-17,PASS
+clang-whole,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,5,1024,vlen=256,67481,1.368e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,8,4096,vlen=256,1342980,8.153e-18,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1000,vlen=256,2509215,5.921e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,1024,vlen=256,2465321,1.918e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,512,256,vlen=256,5269199,3.649e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,64,4410,vlen=256,15743274,8.259e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,5,1024,vlen=256,187336,1.295e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,8,4096,vlen=256,666349,1.024e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1000,vlen=256,1397053,2.933e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,1024,vlen=256,1357028,1.466e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,512,256,vlen=256,1952944,2.555e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,64,4410,vlen=256,10150712,1.681e-17,PASS
+clang-whole-generic,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,5,1024,vlen=256,111705,1.501e-17,PASS

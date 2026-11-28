@@ -1,0 +1,921 @@
+build,compiler,kind,type,n,factors,cpu,insns_per_transform
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,64,2^6,no-V,2484
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,256,2^8,no-V,15534
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1024,2^10,no-V,65478
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4096,2^12,no-V,287556
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,65536,2^16,no-V,6609747
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1000,2^3 5^3,no-V,71725
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3125,5^5,no-V,304616
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3888,2^4 3^5,no-V,418407
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,48000,2^7 3 5^3,no-V,5947023
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2401,7^4,no-V,197325
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3087,3^2 7^3,no-V,300914
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4410,2 3^2 5 7^2,no-V,437399
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,44100,2^2 3^2 5^2 7^2,no-V,5678345
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1331,11^3,no-V,141137
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3993,3 11^3,no-V,451759
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2197,13^3,no-V,498548
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4199,13 17 19,no-V,1131597
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4099,prime (Bluestein),no-V,1911804
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,10007,prime (Bluestein),no-V,4711761
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4096,2^12,no-V,288266
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,44100,2^2 3^2 5^2 7^2,no-V,5512854
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4199,13 17 19,no-V,1118935
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4099,prime (Bluestein),no-V,1848799
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,64,2^6,no-V,9748
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,256,2^8,no-V,30948
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1024,2^10,no-V,106712
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4096,2^12,no-V,424965
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,65536,2^16,no-V,8572934
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1000,2^3 5^3,no-V,112345
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3125,5^5,no-V,413422
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3888,2^4 3^5,no-V,550347
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,48000,2^7 3 5^3,no-V,7396902
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2401,7^4,no-V,283649
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3087,3^2 7^3,no-V,408581
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4410,2 3^2 5 7^2,no-V,585454
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,44100,2^2 3^2 5^2 7^2,no-V,7014114
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1331,11^3,no-V,191880
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3993,3 11^3,no-V,586133
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2197,13^3,no-V,579672
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4199,13 17 19,no-V,1273217
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4099,prime (Bluestein),no-V,3203858
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,10007,prime (Bluestein),no-V,7824691
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4096,2^12,no-V,434352
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,44100,2^2 3^2 5^2 7^2,no-V,6941814
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4199,13 17 19,no-V,1269440
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4099,prime (Bluestein),no-V,3128906
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,64,2^6,no-V,9542
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,256,2^8,no-V,21684
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1024,2^10,no-V,75381
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4096,2^12,no-V,286755
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,65536,2^16,no-V,5358987
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1000,2^3 5^3,no-V,76969
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3125,5^5,no-V,235212
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3888,2^4 3^5,no-V,319010
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,48000,2^7 3 5^3,no-V,4059632
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2401,7^4,no-V,367892
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3087,3^2 7^3,no-V,426297
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4410,2 3^2 5 7^2,no-V,542970
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,44100,2^2 3^2 5^2 7^2,no-V,5934847
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1331,11^3,no-V,209192
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3993,3 11^3,no-V,645736
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2197,13^3,no-V,334418
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4199,13 17 19,no-V,735071
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4099,prime (Bluestein),no-V,3254115
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,10007,prime (Bluestein),no-V,7946559
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4096,2^12,no-V,289854
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,44100,2^2 3^2 5^2 7^2,no-V,5757899
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4199,13 17 19,no-V,732280
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4099,prime (Bluestein),no-V,3179538
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,64,2^6,no-V,9321
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,256,2^8,no-V,21529
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1024,2^10,no-V,75484
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4096,2^12,no-V,287884
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,65536,2^16,no-V,5380601
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1000,2^3 5^3,no-V,77737
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3125,5^5,no-V,238120
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3888,2^4 3^5,no-V,323676
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,48000,2^7 3 5^3,no-V,4115533
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2401,7^4,no-V,395151
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3087,3^2 7^3,no-V,463456
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4410,2 3^2 5 7^2,no-V,565162
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,44100,2^2 3^2 5^2 7^2,no-V,6159218
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1331,11^3,no-V,226455
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3993,3 11^3,no-V,669466
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2197,13^3,no-V,363044
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4199,13 17 19,no-V,791874
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4099,prime (Bluestein),no-V,3262085
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,10007,prime (Bluestein),no-V,7966346
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4096,2^12,no-V,291013
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,44100,2^2 3^2 5^2 7^2,no-V,6004641
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4199,13 17 19,no-V,782849
+gcc-scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4099,prime (Bluestein),no-V,3187470
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,64,2^6,no-V,2502
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,64,2^6,vlen=128,2263
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,64,2^6,vlen=256,1469
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,64,2^6,vlen=512,1072
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,256,2^8,no-V,15562
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,256,2^8,vlen=128,12605
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,256,2^8,vlen=256,7847
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,256,2^8,vlen=512,5191
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1024,2^10,no-V,65525
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1024,2^10,vlen=128,45498
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1024,2^10,vlen=256,23502
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1024,2^10,vlen=512,12504
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4096,2^12,no-V,287601
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4096,2^12,vlen=128,234574
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4096,2^12,vlen=256,118504
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4096,2^12,vlen=512,60469
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,65536,2^16,no-V,6609818
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,65536,2^16,vlen=128,4845747
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,65536,2^16,vlen=256,2432999
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,65536,2^16,vlen=512,1226625
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1000,2^3 5^3,no-V,71762
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1000,2^3 5^3,vlen=128,44031
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1000,2^3 5^3,vlen=256,22901
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1000,2^3 5^3,vlen=512,14538
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3125,5^5,no-V,304655
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3125,5^5,vlen=128,175568
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3125,5^5,vlen=256,100812
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3125,5^5,vlen=512,70122
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3888,2^4 3^5,no-V,418504
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3888,2^4 3^5,vlen=128,189590
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3888,2^4 3^5,vlen=256,105435
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3888,2^4 3^5,vlen=512,72414
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,48000,2^7 3 5^3,no-V,5947099
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,48000,2^7 3 5^3,vlen=128,3432721
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,48000,2^7 3 5^3,vlen=256,1910929
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,48000,2^7 3 5^3,vlen=512,1244593
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2401,7^4,no-V,197371
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2401,7^4,vlen=128,136166
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2401,7^4,vlen=256,74476
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2401,7^4,vlen=512,38431
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3087,3^2 7^3,no-V,300975
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3087,3^2 7^3,vlen=128,178085
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3087,3^2 7^3,vlen=256,108231
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3087,3^2 7^3,vlen=512,66830
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4410,2 3^2 5 7^2,no-V,437475
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4410,2 3^2 5 7^2,vlen=128,209381
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4410,2 3^2 5 7^2,vlen=256,115925
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4410,2 3^2 5 7^2,vlen=512,59773
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,44100,2^2 3^2 5^2 7^2,no-V,5678419
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,44100,2^2 3^2 5^2 7^2,vlen=128,3060726
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,44100,2^2 3^2 5^2 7^2,vlen=256,1793308
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,44100,2^2 3^2 5^2 7^2,vlen=512,1068292
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1331,11^3,no-V,141096
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1331,11^3,vlen=128,139587
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1331,11^3,vlen=256,80142
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,1331,11^3,vlen=512,50686
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3993,3 11^3,no-V,451571
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3993,3 11^3,vlen=128,402990
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3993,3 11^3,vlen=256,215426
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,3993,3 11^3,vlen=512,122209
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2197,13^3,no-V,495170
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2197,13^3,vlen=128,125413
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2197,13^3,vlen=256,64599
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,2197,13^3,vlen=512,42225
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4199,13 17 19,no-V,1125244
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4199,13 17 19,vlen=128,277481
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4199,13 17 19,vlen=256,148293
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4199,13 17 19,vlen=512,77084
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4099,prime (Bluestein),no-V,1911952
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4099,prime (Bluestein),vlen=128,1220304
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4099,prime (Bluestein),vlen=256,719287
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,4099,prime (Bluestein),vlen=512,433182
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,10007,prime (Bluestein),no-V,4711936
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,10007,prime (Bluestein),vlen=128,2656987
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,10007,prime (Bluestein),vlen=256,1431173
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,double,10007,prime (Bluestein),vlen=512,761932
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4096,2^12,no-V,288308
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4096,2^12,vlen=128,117493
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4096,2^12,vlen=256,59933
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4096,2^12,vlen=512,28795
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,44100,2^2 3^2 5^2 7^2,no-V,5512923
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,44100,2^2 3^2 5^2 7^2,vlen=128,1621051
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,44100,2^2 3^2 5^2 7^2,vlen=256,902879
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,44100,2^2 3^2 5^2 7^2,vlen=512,511158
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4199,13 17 19,no-V,1112815
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4199,13 17 19,vlen=128,141500
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4199,13 17 19,vlen=256,73618
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4199,13 17 19,vlen=512,55701
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4099,prime (Bluestein),no-V,1848933
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4099,prime (Bluestein),vlen=128,657815
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4099,prime (Bluestein),vlen=256,372784
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,x2c,float,4099,prime (Bluestein),vlen=512,218148
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,64,2^6,no-V,10211
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,64,2^6,vlen=128,8868
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,64,2^6,vlen=256,7839
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,64,2^6,vlen=512,7426
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,256,2^8,no-V,32205
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,256,2^8,vlen=128,23505
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,256,2^8,vlen=256,17807
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,256,2^8,vlen=512,14681
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1024,2^10,no-V,111134
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1024,2^10,vlen=128,66512
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1024,2^10,vlen=256,40321
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1024,2^10,vlen=512,27327
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4096,2^12,no-V,441711
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4096,2^12,vlen=128,288258
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4096,2^12,vlen=256,155321
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4096,2^12,vlen=512,88954
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,65536,2^16,no-V,8835554
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,65536,2^16,vlen=128,5450686
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,65536,2^16,vlen=256,2767631
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,65536,2^16,vlen=512,1426205
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1000,2^3 5^3,no-V,116627
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1000,2^3 5^3,vlen=128,64694
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1000,2^3 5^3,vlen=256,39675
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1000,2^3 5^3,vlen=512,29324
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3125,5^5,no-V,426231
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3125,5^5,vlen=128,220377
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3125,5^5,vlen=256,132925
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3125,5^5,vlen=512,95883
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3888,2^4 3^5,no-V,566281
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3888,2^4 3^5,vlen=128,241819
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3888,2^4 3^5,vlen=256,141771
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3888,2^4 3^5,vlen=512,100822
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,48000,2^7 3 5^3,no-V,7589342
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,48000,2^7 3 5^3,vlen=128,3887935
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,48000,2^7 3 5^3,vlen=256,2168259
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,48000,2^7 3 5^3,vlen=512,1403213
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2401,7^4,no-V,293586
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2401,7^4,vlen=128,173825
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2401,7^4,vlen=256,102235
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2401,7^4,vlen=512,61414
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3087,3^2 7^3,no-V,421282
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3087,3^2 7^3,vlen=128,222741
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3087,3^2 7^3,vlen=256,140207
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3087,3^2 7^3,vlen=512,92586
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4410,2 3^2 5 7^2,no-V,603474
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4410,2 3^2 5 7^2,vlen=128,266964
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4410,2 3^2 5 7^2,vlen=256,155379
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4410,2 3^2 5 7^2,vlen=512,90235
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,44100,2^2 3^2 5^2 7^2,no-V,7190948
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,44100,2^2 3^2 5^2 7^2,vlen=128,3482667
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,44100,2^2 3^2 5^2 7^2,vlen=256,2033469
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,44100,2^2 3^2 5^2 7^2,vlen=512,1217650
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1331,11^3,no-V,197489
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1331,11^3,vlen=128,164051
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1331,11^3,vlen=256,99302
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,1331,11^3,vlen=512,67190
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3993,3 11^3,no-V,602274
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3993,3 11^3,vlen=128,455963
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3993,3 11^3,vlen=256,252131
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,3993,3 11^3,vlen=512,150780
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2197,13^3,no-V,585639
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2197,13^3,vlen=128,161913
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2197,13^3,vlen=256,92173
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,2197,13^3,vlen=512,65332
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4199,13 17 19,no-V,1284350
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4199,13 17 19,vlen=128,333559
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4199,13 17 19,vlen=256,187253
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4199,13 17 19,vlen=512,107485
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4099,prime (Bluestein),no-V,3237321
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4099,prime (Bluestein),vlen=128,2096793
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4099,prime (Bluestein),vlen=256,1332649
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,4099,prime (Bluestein),vlen=512,897973
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,10007,prime (Bluestein),no-V,7905932
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,10007,prime (Bluestein),vlen=128,4594241
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,10007,prime (Bluestein),vlen=256,2710721
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,double,10007,prime (Bluestein),vlen=512,1684422
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4096,2^12,no-V,451094
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4096,2^12,vlen=128,170137
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4096,2^12,vlen=256,96223
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4096,2^12,vlen=512,57013
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,44100,2^2 3^2 5^2 7^2,no-V,7118648
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,44100,2^2 3^2 5^2 7^2,vlen=128,2031960
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,44100,2^2 3^2 5^2 7^2,vlen=256,1137524
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,44100,2^2 3^2 5^2 7^2,vlen=512,657761
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4199,13 17 19,no-V,1280804
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4199,13 17 19,vlen=128,196404
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4199,13 17 19,vlen=256,111934
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4199,13 17 19,vlen=512,85719
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4099,prime (Bluestein),no-V,3162352
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4099,prime (Bluestein),vlen=128,1276731
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4099,prime (Bluestein),vlen=256,826752
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2c,float,4099,prime (Bluestein),vlen=512,584376
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,64,2^6,no-V,9754
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,64,2^6,vlen=128,8174
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,64,2^6,vlen=256,7949
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,64,2^6,vlen=512,7931
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,256,2^8,no-V,21979
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,256,2^8,vlen=128,13002
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,256,2^8,vlen=256,11525
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,256,2^8,vlen=512,11001
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1024,2^10,no-V,75750
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1024,2^10,vlen=128,32499
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1024,2^10,vlen=256,25300
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1024,2^10,vlen=512,21741
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4096,2^12,no-V,287205
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4096,2^12,vlen=128,89212
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4096,2^12,vlen=256,55669
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4096,2^12,vlen=512,38545
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,65536,2^16,no-V,5359593
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,65536,2^16,vlen=128,1442484
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,65536,2^16,vlen=256,757645
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,65536,2^16,vlen=512,407013
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1000,2^3 5^3,no-V,77382
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1000,2^3 5^3,vlen=128,37569
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1000,2^3 5^3,vlen=256,30199
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1000,2^3 5^3,vlen=512,23403
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3125,5^5,no-V,235698
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3125,5^5,vlen=128,117304
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3125,5^5,vlen=256,82329
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3125,5^5,vlen=512,55027
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3888,2^4 3^5,no-V,319531
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3888,2^4 3^5,vlen=128,113188
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3888,2^4 3^5,vlen=256,79320
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3888,2^4 3^5,vlen=512,55951
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,48000,2^7 3 5^3,no-V,4060279
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,48000,2^7 3 5^3,vlen=128,1341677
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,48000,2^7 3 5^3,vlen=256,816271
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,48000,2^7 3 5^3,vlen=512,404077
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2401,7^4,no-V,368315
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2401,7^4,vlen=128,102541
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2401,7^4,vlen=256,64841
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2401,7^4,vlen=512,43501
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3087,3^2 7^3,no-V,426745
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3087,3^2 7^3,vlen=128,115785
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3087,3^2 7^3,vlen=256,71318
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3087,3^2 7^3,vlen=512,47048
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4410,2 3^2 5 7^2,no-V,543468
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4410,2 3^2 5 7^2,vlen=128,151216
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4410,2 3^2 5 7^2,vlen=256,87455
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4410,2 3^2 5 7^2,vlen=512,55335
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,44100,2^2 3^2 5^2 7^2,no-V,5935472
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,44100,2^2 3^2 5^2 7^2,vlen=128,1782800
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,44100,2^2 3^2 5^2 7^2,vlen=256,1003379
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,44100,2^2 3^2 5^2 7^2,vlen=512,615732
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1331,11^3,no-V,209671
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1331,11^3,vlen=128,65111
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1331,11^3,vlen=256,39250
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,1331,11^3,vlen=512,29718
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3993,3 11^3,no-V,646290
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3993,3 11^3,vlen=128,190510
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3993,3 11^3,vlen=256,108857
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,3993,3 11^3,vlen=512,76041
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2197,13^3,no-V,334899
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2197,13^3,vlen=128,104430
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2197,13^3,vlen=256,61282
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,2197,13^3,vlen=512,45240
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4199,13 17 19,no-V,735686
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4199,13 17 19,vlen=128,207692
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4199,13 17 19,vlen=256,118642
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4199,13 17 19,vlen=512,72802
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4099,prime (Bluestein),no-V,3283514
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4099,prime (Bluestein),vlen=128,2137615
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4099,prime (Bluestein),vlen=256,1373087
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,4099,prime (Bluestein),vlen=512,938219
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,10007,prime (Bluestein),no-V,8017828
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,10007,prime (Bluestein),vlen=128,4693011
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,10007,prime (Bluestein),vlen=256,2808544
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,double,10007,prime (Bluestein),vlen=512,1781785
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4096,2^12,no-V,292885
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4096,2^12,vlen=128,63405
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4096,2^12,vlen=256,42444
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4096,2^12,vlen=512,32290
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,44100,2^2 3^2 5^2 7^2,no-V,5787698
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,44100,2^2 3^2 5^2 7^2,vlen=128,997014
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,44100,2^2 3^2 5^2 7^2,vlen=256,572467
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,44100,2^2 3^2 5^2 7^2,vlen=512,368492
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4199,13 17 19,no-V,732888
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4199,13 17 19,vlen=128,122156
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4199,13 17 19,vlen=256,75172
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4199,13 17 19,vlen=512,55871
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4099,prime (Bluestein),no-V,3208928
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4099,prime (Bluestein),vlen=128,1317552
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4099,prime (Bluestein),vlen=256,867381
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,r2c,float,4099,prime (Bluestein),vlen=512,624909
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,64,2^6,no-V,9502
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,64,2^6,vlen=128,7955
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,64,2^6,vlen=256,7726
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,64,2^6,vlen=512,7708
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,256,2^8,no-V,21791
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,256,2^8,vlen=128,12858
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,256,2^8,vlen=256,11339
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,256,2^8,vlen=512,10800
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1024,2^10,no-V,75820
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1024,2^10,vlen=128,32687
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1024,2^10,vlen=256,25284
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1024,2^10,vlen=512,21700
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4096,2^12,no-V,288298
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4096,2^12,vlen=128,90893
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4096,2^12,vlen=256,56402
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4096,2^12,vlen=512,38980
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,65536,2^16,no-V,5381160
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,65536,2^16,vlen=128,1480843
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,65536,2^16,vlen=256,776720
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,65536,2^16,vlen=512,418602
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1000,2^3 5^3,no-V,77789
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1000,2^3 5^3,vlen=128,37667
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1000,2^3 5^3,vlen=256,30233
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1000,2^3 5^3,vlen=512,23250
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3125,5^5,no-V,237472
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3125,5^5,vlen=128,120417
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3125,5^5,vlen=256,84106
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3125,5^5,vlen=512,55628
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3888,2^4 3^5,no-V,324114
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3888,2^4 3^5,vlen=128,115135
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3888,2^4 3^5,vlen=256,80323
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3888,2^4 3^5,vlen=512,56287
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,48000,2^7 3 5^3,no-V,4096995
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,48000,2^7 3 5^3,vlen=128,1368170
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,48000,2^7 3 5^3,vlen=256,834234
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,48000,2^7 3 5^3,vlen=512,410070
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2401,7^4,no-V,395571
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2401,7^4,vlen=128,103518
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2401,7^4,vlen=256,65269
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2401,7^4,vlen=512,43563
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3087,3^2 7^3,no-V,463874
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3087,3^2 7^3,vlen=128,128381
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3087,3^2 7^3,vlen=256,83175
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3087,3^2 7^3,vlen=512,58444
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4410,2 3^2 5 7^2,no-V,565644
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4410,2 3^2 5 7^2,vlen=128,152509
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4410,2 3^2 5 7^2,vlen=256,87963
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4410,2 3^2 5 7^2,vlen=512,55436
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,44100,2^2 3^2 5^2 7^2,no-V,6159856
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,44100,2^2 3^2 5^2 7^2,vlen=128,1824120
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,44100,2^2 3^2 5^2 7^2,vlen=256,1024035
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,44100,2^2 3^2 5^2 7^2,vlen=512,626056
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1331,11^3,no-V,226857
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1331,11^3,vlen=128,70451
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1331,11^3,vlen=256,44176
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,1331,11^3,vlen=512,34542
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3993,3 11^3,no-V,669933
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3993,3 11^3,vlen=128,178130
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3993,3 11^3,vlen=256,95177
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,3993,3 11^3,vlen=512,61834
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2197,13^3,no-V,363502
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2197,13^3,vlen=128,113321
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2197,13^3,vlen=256,69548
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,2197,13^3,vlen=512,53325
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4199,13 17 19,no-V,792388
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4199,13 17 19,vlen=128,225406
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4199,13 17 19,vlen=256,134910
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4199,13 17 19,vlen=512,88440
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4099,prime (Bluestein),no-V,3295582
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4099,prime (Bluestein),vlen=128,2148670
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4099,prime (Bluestein),vlen=256,1384651
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,4099,prime (Bluestein),vlen=512,950038
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,10007,prime (Bluestein),no-V,8047617
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,10007,prime (Bluestein),vlen=128,4720324
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,10007,prime (Bluestein),vlen=256,2837099
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,double,10007,prime (Bluestein),vlen=512,1810960
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4096,2^12,no-V,291422
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4096,2^12,vlen=128,63986
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4096,2^12,vlen=256,42791
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4096,2^12,vlen=512,32367
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,44100,2^2 3^2 5^2 7^2,no-V,6005285
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,44100,2^2 3^2 5^2 7^2,vlen=128,1016276
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,44100,2^2 3^2 5^2 7^2,vlen=256,582086
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,44100,2^2 3^2 5^2 7^2,vlen=512,373654
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4199,13 17 19,no-V,783354
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4199,13 17 19,vlen=128,132221
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4199,13 17 19,vlen=256,83467
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4199,13 17 19,vlen=512,63857
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4099,prime (Bluestein),no-V,3220956
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4099,prime (Bluestein),vlen=128,1328435
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4099,prime (Bluestein),vlen=256,878838
+gcc-dispatch,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0,c2r,float,4099,prime (Bluestein),vlen=512,636652
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,64,2^6,no-V,2588
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,256,2^8,no-V,15955
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1024,2^10,no-V,70049
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4096,2^12,no-V,306172
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,65536,2^16,no-V,7111877
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1000,2^3 5^3,no-V,75177
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3125,5^5,no-V,317817
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3888,2^4 3^5,no-V,485514
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,48000,2^7 3 5^3,no-V,6391490
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2401,7^4,no-V,202639
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3087,3^2 7^3,no-V,321639
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4410,2 3^2 5 7^2,no-V,475151
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,44100,2^2 3^2 5^2 7^2,no-V,6095619
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1331,11^3,no-V,178904
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3993,3 11^3,no-V,576043
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2197,13^3,no-V,520927
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4199,13 17 19,no-V,1185122
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4099,prime (Bluestein),no-V,2026063
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,10007,prime (Bluestein),no-V,5163720
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4096,2^12,no-V,304968
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,44100,2^2 3^2 5^2 7^2,no-V,5920877
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4199,13 17 19,no-V,1177713
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4099,prime (Bluestein),no-V,1962952
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,64,2^6,no-V,11177
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,256,2^8,no-V,35274
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1024,2^10,no-V,123510
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4096,2^12,no-V,485721
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,65536,2^16,no-V,9686194
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1000,2^3 5^3,no-V,127754
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3125,5^5,no-V,459462
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3888,2^4 3^5,no-V,657587
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,48000,2^7 3 5^3,no-V,8292083
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2401,7^4,no-V,315351
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3087,3^2 7^3,no-V,461832
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4410,2 3^2 5 7^2,no-V,668334
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,44100,2^2 3^2 5^2 7^2,no-V,7846386
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1331,11^3,no-V,244734
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3993,3 11^3,no-V,751582
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2197,13^3,no-V,626750
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4199,13 17 19,no-V,1370039
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4099,prime (Bluestein),no-V,3508426
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,10007,prime (Bluestein),no-V,8804748
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4096,2^12,no-V,488542
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,44100,2^2 3^2 5^2 7^2,no-V,7715691
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4199,13 17 19,no-V,1366652
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4099,prime (Bluestein),no-V,3429495
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,64,2^6,no-V,10625
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,256,2^8,no-V,24511
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1024,2^10,no-V,83447
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4096,2^12,no-V,313998
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,65536,2^16,no-V,5795553
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1000,2^3 5^3,no-V,85535
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3125,5^5,no-V,256547
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3888,2^4 3^5,no-V,354124
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,48000,2^7 3 5^3,no-V,4439623
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2401,7^4,no-V,400178
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3087,3^2 7^3,no-V,465760
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4410,2 3^2 5 7^2,no-V,593646
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,44100,2^2 3^2 5^2 7^2,no-V,6413930
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1331,11^3,no-V,227639
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3993,3 11^3,no-V,700365
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2197,13^3,no-V,364102
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4199,13 17 19,no-V,793243
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4099,prime (Bluestein),no-V,3548530
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,10007,prime (Bluestein),no-V,8901695
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4096,2^12,no-V,316108
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,44100,2^2 3^2 5^2 7^2,no-V,6215637
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4199,13 17 19,no-V,788309
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4099,prime (Bluestein),no-V,3469988
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,64,2^6,no-V,10421
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,256,2^8,no-V,24533
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1024,2^10,no-V,84312
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4096,2^12,no-V,318205
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,65536,2^16,no-V,5866347
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1000,2^3 5^3,no-V,86001
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3125,5^5,no-V,259369
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3888,2^4 3^5,no-V,355825
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,48000,2^7 3 5^3,no-V,4475255
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2401,7^4,no-V,424262
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3087,3^2 7^3,no-V,499032
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4410,2 3^2 5 7^2,no-V,610981
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,44100,2^2 3^2 5^2 7^2,no-V,6601035
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1331,11^3,no-V,243074
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3993,3 11^3,no-V,717795
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2197,13^3,no-V,390154
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4199,13 17 19,no-V,843833
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4099,prime (Bluestein),no-V,3560532
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,10007,prime (Bluestein),no-V,8931421
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4096,2^12,no-V,320317
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,44100,2^2 3^2 5^2 7^2,no-V,6425585
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4199,13 17 19,no-V,832690
+clang-scalar,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4099,prime (Bluestein),no-V,3481956
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,64,2^6,no-V,2603
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,64,2^6,vlen=128,1517
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,64,2^6,vlen=256,1045
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,64,2^6,vlen=512,809
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,256,2^8,no-V,15975
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,256,2^8,vlen=128,8421
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,256,2^8,vlen=256,5695
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,256,2^8,vlen=512,4221
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1024,2^10,no-V,70085
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1024,2^10,vlen=128,27563
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1024,2^10,vlen=256,14463
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1024,2^10,vlen=512,7913
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4096,2^12,no-V,306208
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4096,2^12,vlen=128,136882
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4096,2^12,vlen=256,69564
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4096,2^12,vlen=512,35905
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,65536,2^16,no-V,7111921
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,65536,2^16,vlen=128,2833363
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,65536,2^16,vlen=256,1426151
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,65536,2^16,vlen=512,722545
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1000,2^3 5^3,no-V,75213
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1000,2^3 5^3,vlen=128,34120
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1000,2^3 5^3,vlen=256,17844
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1000,2^3 5^3,vlen=512,11555
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3125,5^5,no-V,317860
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3125,5^5,vlen=128,156028
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3125,5^5,vlen=256,90838
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3125,5^5,vlen=512,63960
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3888,2^4 3^5,no-V,485569
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3888,2^4 3^5,vlen=128,152074
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3888,2^4 3^5,vlen=256,86907
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3888,2^4 3^5,vlen=512,62572
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,48000,2^7 3 5^3,no-V,6391541
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,48000,2^7 3 5^3,vlen=128,2598262
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,48000,2^7 3 5^3,vlen=256,1490078
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,48000,2^7 3 5^3,vlen=512,1017506
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2401,7^4,no-V,202675
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2401,7^4,vlen=128,90389
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2401,7^4,vlen=256,49573
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2401,7^4,vlen=512,25690
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3087,3^2 7^3,no-V,321682
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3087,3^2 7^3,vlen=128,130438
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3087,3^2 7^3,vlen=256,81903
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3087,3^2 7^3,vlen=512,53323
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4410,2 3^2 5 7^2,no-V,475199
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4410,2 3^2 5 7^2,vlen=128,155543
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4410,2 3^2 5 7^2,vlen=256,85495
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4410,2 3^2 5 7^2,vlen=512,44181
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,44100,2^2 3^2 5^2 7^2,no-V,6095670
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,44100,2^2 3^2 5^2 7^2,vlen=128,2347526
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,44100,2^2 3^2 5^2 7^2,vlen=256,1403074
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,44100,2^2 3^2 5^2 7^2,vlen=512,870232
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1331,11^3,no-V,178935
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1331,11^3,vlen=128,56959
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1331,11^3,vlen=256,35720
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,1331,11^3,vlen=512,25207
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3993,3 11^3,no-V,576079
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3993,3 11^3,vlen=128,153639
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3993,3 11^3,vlen=256,82408
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,3993,3 11^3,vlen=512,47004
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2197,13^3,no-V,521041
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2197,13^3,vlen=128,77875
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2197,13^3,vlen=256,41020
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,2197,13^3,vlen=512,25706
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4199,13 17 19,no-V,1185236
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4199,13 17 19,vlen=128,168554
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4199,13 17 19,vlen=256,90954
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4199,13 17 19,vlen=512,48422
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4099,prime (Bluestein),no-V,2026209
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4099,prime (Bluestein),vlen=128,854719
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4099,prime (Bluestein),vlen=256,524480
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,4099,prime (Bluestein),vlen=512,336541
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,10007,prime (Bluestein),no-V,5163872
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,10007,prime (Bluestein),vlen=128,1866733
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,10007,prime (Bluestein),vlen=256,1029811
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,double,10007,prime (Bluestein),vlen=512,562917
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4096,2^12,no-V,304987
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4096,2^12,vlen=128,68754
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4096,2^12,vlen=256,35369
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4096,2^12,vlen=512,18069
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,44100,2^2 3^2 5^2 7^2,no-V,5920931
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,44100,2^2 3^2 5^2 7^2,vlen=128,1225128
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,44100,2^2 3^2 5^2 7^2,vlen=256,699719
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,44100,2^2 3^2 5^2 7^2,vlen=512,419860
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4199,13 17 19,no-V,1177810
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4199,13 17 19,vlen=128,86113
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4199,13 17 19,vlen=256,45763
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4199,13 17 19,vlen=512,31873
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4099,prime (Bluestein),no-V,1979479
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4099,prime (Bluestein),vlen=128,458331
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4099,prime (Bluestein),vlen=256,273061
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),x2c,float,4099,prime (Bluestein),vlen=512,174909
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,64,2^6,no-V,11471
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,64,2^6,vlen=128,8980
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,64,2^6,vlen=256,8280
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,64,2^6,vlen=512,8028
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,256,2^8,no-V,35578
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,256,2^8,vlen=128,20964
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,256,2^8,vlen=256,17326
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,256,2^8,vlen=512,15396
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1024,2^10,no-V,123921
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1024,2^10,vlen=128,51474
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1024,2^10,vlen=256,34306
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1024,2^10,vlen=512,25820
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4096,2^12,no-V,486198
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4096,2^12,vlen=128,194997
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4096,2^12,vlen=256,111323
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4096,2^12,vlen=512,69584
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,65536,2^16,no-V,9686790
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,65536,2^16,vlen=128,3443437
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,65536,2^16,vlen=256,1774109
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,65536,2^16,vlen=512,939543
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1000,2^3 5^3,no-V,128105
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1000,2^3 5^3,vlen=128,57597
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1000,2^3 5^3,vlen=256,37549
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1000,2^3 5^3,vlen=512,29332
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3125,5^5,no-V,459840
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3125,5^5,vlen=128,204874
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3125,5^5,vlen=256,127372
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3125,5^5,vlen=512,94334
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3888,2^4 3^5,no-V,657955
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3888,2^4 3^5,vlen=128,208524
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3888,2^4 3^5,vlen=256,127945
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3888,2^4 3^5,vlen=512,95922
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,48000,2^7 3 5^3,no-V,8292591
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,48000,2^7 3 5^3,vlen=128,3060331
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,48000,2^7 3 5^3,vlen=256,1760259
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,48000,2^7 3 5^3,vlen=512,1191967
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2401,7^4,no-V,315775
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2401,7^4,vlen=128,132373
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2401,7^4,vlen=256,81957
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2401,7^4,vlen=512,53442
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3087,3^2 7^3,no-V,462250
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3087,3^2 7^3,vlen=128,179192
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3087,3^2 7^3,vlen=256,118361
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3087,3^2 7^3,vlen=512,83749
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4410,2 3^2 5 7^2,no-V,668755
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4410,2 3^2 5 7^2,vlen=128,217572
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4410,2 3^2 5 7^2,vlen=256,129944
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4410,2 3^2 5 7^2,vlen=512,79910
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,44100,2^2 3^2 5^2 7^2,no-V,7846890
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,44100,2^2 3^2 5^2 7^2,vlen=128,2776685
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,44100,2^2 3^2 5^2 7^2,vlen=256,1655961
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,44100,2^2 3^2 5^2 7^2,vlen=512,1035067
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1331,11^3,no-V,245246
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1331,11^3,vlen=128,84420
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1331,11^3,vlen=256,58037
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,1331,11^3,vlen=512,44948
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3993,3 11^3,no-V,752130
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3993,3 11^3,vlen=128,211066
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3993,3 11^3,vlen=256,124059
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,3993,3 11^3,vlen=512,80767
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2197,13^3,no-V,627543
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2197,13^3,vlen=128,118972
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2197,13^3,vlen=256,73461
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,2197,13^3,vlen=512,53815
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4199,13 17 19,no-V,1370991
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4199,13 17 19,vlen=128,229362
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4199,13 17 19,vlen=256,135162
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4199,13 17 19,vlen=512,84330
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4099,prime (Bluestein),no-V,3509039
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4099,prime (Bluestein),vlen=128,1639983
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4099,prime (Bluestein),vlen=256,1129045
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,4099,prime (Bluestein),vlen=512,839455
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,10007,prime (Bluestein),no-V,8805397
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,10007,prime (Bluestein),vlen=128,3584564
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,10007,prime (Bluestein),vlen=256,2290768
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,double,10007,prime (Bluestein),vlen=512,1571293
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4096,2^12,no-V,489005
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4096,2^12,vlen=128,126826
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4096,2^12,vlen=256,77087
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4096,2^12,vlen=512,51715
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,44100,2^2 3^2 5^2 7^2,no-V,7716187
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,44100,2^2 3^2 5^2 7^2,vlen=128,1654247
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,44100,2^2 3^2 5^2 7^2,vlen=256,952574
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,44100,2^2 3^2 5^2 7^2,vlen=512,584673
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4199,13 17 19,no-V,1367628
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4199,13 17 19,vlen=128,146770
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4199,13 17 19,vlen=256,89832
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4199,13 17 19,vlen=512,67644
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4099,prime (Bluestein),no-V,3446493
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4099,prime (Bluestein),vlen=128,1071949
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4099,prime (Bluestein),vlen=256,769482
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2c,float,4099,prime (Bluestein),vlen=512,610100
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,64,2^6,no-V,10795
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,64,2^6,vlen=128,8892
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,64,2^6,vlen=256,8684
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,64,2^6,vlen=512,8667
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,256,2^8,no-V,24719
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,256,2^8,vlen=128,14326
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,256,2^8,vlen=256,12985
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,256,2^8,vlen=512,12503
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1024,2^10,no-V,83714
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1024,2^10,vlen=128,34043
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1024,2^10,vlen=256,27582
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1024,2^10,vlen=512,24356
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4096,2^12,no-V,314305
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4096,2^12,vlen=128,87208
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4096,2^12,vlen=256,57387
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4096,2^12,vlen=512,42043
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,65536,2^16,no-V,5795938
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,65536,2^16,vlen=128,1299497
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,65536,2^16,vlen=256,698796
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,65536,2^16,vlen=512,389252
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1000,2^3 5^3,no-V,85798
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1000,2^3 5^3,vlen=128,38133
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1000,2^3 5^3,vlen=256,31744
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1000,2^3 5^3,vlen=512,25735
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3125,5^5,no-V,256850
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3125,5^5,vlen=128,111394
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3125,5^5,vlen=256,81041
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3125,5^5,vlen=512,57047
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3888,2^4 3^5,no-V,354426
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3888,2^4 3^5,vlen=128,110325
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3888,2^4 3^5,vlen=256,80127
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3888,2^4 3^5,vlen=512,59243
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,48000,2^7 3 5^3,no-V,4439992
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,48000,2^7 3 5^3,vlen=128,1188534
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,48000,2^7 3 5^3,vlen=256,737850
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,48000,2^7 3 5^3,vlen=512,378250
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2401,7^4,no-V,400545
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2401,7^4,vlen=128,90681
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2401,7^4,vlen=256,60229
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2401,7^4,vlen=512,43587
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3087,3^2 7^3,no-V,466100
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3087,3^2 7^3,vlen=128,104258
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3087,3^2 7^3,vlen=256,66863
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3087,3^2 7^3,vlen=512,47307
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4410,2 3^2 5 7^2,no-V,593973
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4410,2 3^2 5 7^2,vlen=128,136926
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4410,2 3^2 5 7^2,vlen=256,83069
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4410,2 3^2 5 7^2,vlen=512,56015
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,44100,2^2 3^2 5^2 7^2,no-V,6414328
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,44100,2^2 3^2 5^2 7^2,vlen=128,1568423
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,44100,2^2 3^2 5^2 7^2,vlen=256,904576
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,44100,2^2 3^2 5^2 7^2,vlen=512,575491
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1331,11^3,no-V,228007
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1331,11^3,vlen=128,60691
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1331,11^3,vlen=256,39563
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,1331,11^3,vlen=512,30852
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3993,3 11^3,no-V,700765
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3993,3 11^3,vlen=128,170887
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3993,3 11^3,vlen=256,104255
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,3993,3 11^3,vlen=512,75764
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2197,13^3,no-V,364514
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2197,13^3,vlen=128,98879
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2197,13^3,vlen=256,61942
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,2197,13^3,vlen=512,47117
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4199,13 17 19,no-V,793699
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4199,13 17 19,vlen=128,191667
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4199,13 17 19,vlen=256,113312
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4199,13 17 19,vlen=512,72846
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4099,prime (Bluestein),no-V,3549165
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4099,prime (Bluestein),vlen=128,1684479
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4099,prime (Bluestein),vlen=256,1173413
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,4099,prime (Bluestein),vlen=512,883759
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,10007,prime (Bluestein),no-V,8902360
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,10007,prime (Bluestein),vlen=128,3692174
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,10007,prime (Bluestein),vlen=256,2398057
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,double,10007,prime (Bluestein),vlen=512,1678434
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4096,2^12,no-V,316378
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4096,2^12,vlen=128,65496
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4096,2^12,vlen=256,46081
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4096,2^12,vlen=512,36712
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,44100,2^2 3^2 5^2 7^2,no-V,6216014
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,44100,2^2 3^2 5^2 7^2,vlen=128,906494
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,44100,2^2 3^2 5^2 7^2,vlen=256,536404
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,44100,2^2 3^2 5^2 7^2,vlen=512,358398
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4199,13 17 19,no-V,788696
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4199,13 17 19,vlen=128,118422
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4199,13 17 19,vlen=256,75464
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4199,13 17 19,vlen=512,56761
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4099,prime (Bluestein),no-V,3486995
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4099,prime (Bluestein),vlen=128,1116564
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4099,prime (Bluestein),vlen=256,814097
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),r2c,float,4099,prime (Bluestein),vlen=512,654715
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,64,2^6,no-V,10586
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,64,2^6,vlen=128,8662
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,64,2^6,vlen=256,8452
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,64,2^6,vlen=512,8435
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,256,2^8,no-V,24730
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,256,2^8,vlen=128,14139
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,256,2^8,vlen=256,12786
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,256,2^8,vlen=512,12300
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1024,2^10,no-V,84565
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1024,2^10,vlen=128,33967
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1024,2^10,vlen=256,27454
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1024,2^10,vlen=512,24219
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4096,2^12,no-V,318497
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4096,2^12,vlen=128,87536
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4096,2^12,vlen=256,57503
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4096,2^12,vlen=512,42022
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,65536,2^16,no-V,5866721
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,65536,2^16,vlen=128,1307550
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,65536,2^16,vlen=256,703437
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,65536,2^16,vlen=512,391196
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1000,2^3 5^3,no-V,86250
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1000,2^3 5^3,vlen=128,37985
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1000,2^3 5^3,vlen=256,31540
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1000,2^3 5^3,vlen=512,25500
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3125,5^5,no-V,259658
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3125,5^5,vlen=128,111508
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3125,5^5,vlen=256,80959
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3125,5^5,vlen=512,56862
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3888,2^4 3^5,no-V,356111
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3888,2^4 3^5,vlen=128,110318
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3888,2^4 3^5,vlen=256,79999
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3888,2^4 3^5,vlen=512,59057
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,48000,2^7 3 5^3,no-V,4475613
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,48000,2^7 3 5^3,vlen=128,1194332
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,48000,2^7 3 5^3,vlen=256,740660
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,48000,2^7 3 5^3,vlen=512,379563
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2401,7^4,no-V,424616
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2401,7^4,vlen=128,92053
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2401,7^4,vlen=256,60803
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2401,7^4,vlen=512,43761
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3087,3^2 7^3,no-V,499360
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3087,3^2 7^3,vlen=128,117726
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3087,3^2 7^3,vlen=256,79047
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3087,3^2 7^3,vlen=512,58909
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4410,2 3^2 5 7^2,no-V,611293
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4410,2 3^2 5 7^2,vlen=128,140656
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4410,2 3^2 5 7^2,vlen=256,84821
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4410,2 3^2 5 7^2,vlen=512,56753
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,44100,2^2 3^2 5^2 7^2,no-V,6601423
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,44100,2^2 3^2 5^2 7^2,vlen=128,1607931
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,44100,2^2 3^2 5^2 7^2,vlen=256,924227
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,44100,2^2 3^2 5^2 7^2,vlen=512,585212
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1331,11^3,no-V,243432
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1331,11^3,vlen=128,66238
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1331,11^3,vlen=256,44861
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,1331,11^3,vlen=512,35882
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3993,3 11^3,no-V,718180
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3993,3 11^3,vlen=128,158601
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3993,3 11^3,vlen=256,91245
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,3993,3 11^3,vlen=512,61957
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2197,13^3,no-V,390556
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2197,13^3,vlen=128,108200
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2197,13^3,vlen=256,70771
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,2197,13^3,vlen=512,55553
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4199,13 17 19,no-V,844279
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4199,13 17 19,vlen=128,209379
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4199,13 17 19,vlen=256,129681
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4199,13 17 19,vlen=512,89005
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4099,prime (Bluestein),no-V,3561159
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4099,prime (Bluestein),vlen=128,1696472
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4099,prime (Bluestein),vlen=256,1185406
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,4099,prime (Bluestein),vlen=512,895752
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,10007,prime (Bluestein),no-V,8932083
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,10007,prime (Bluestein),vlen=128,3721896
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,10007,prime (Bluestein),vlen=256,2427779
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,double,10007,prime (Bluestein),vlen=512,1708156
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4096,2^12,no-V,320575
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4096,2^12,vlen=128,65514
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4096,2^12,vlen=256,46002
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4096,2^12,vlen=512,36581
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,44100,2^2 3^2 5^2 7^2,no-V,6425947
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,44100,2^2 3^2 5^2 7^2,vlen=128,926141
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,44100,2^2 3^2 5^2 7^2,vlen=256,546121
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,44100,2^2 3^2 5^2 7^2,vlen=512,363171
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4199,13 17 19,no-V,833070
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4199,13 17 19,vlen=128,127377
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4199,13 17 19,vlen=256,84147
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4199,13 17 19,vlen=512,65078
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4099,prime (Bluestein),no-V,3498957
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4099,prime (Bluestein),vlen=128,1128524
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4099,prime (Bluestein),vlen=256,826057
+clang-dispatch,Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2),c2r,float,4099,prime (Bluestein),vlen=512,666675
