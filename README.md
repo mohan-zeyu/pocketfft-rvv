@@ -103,6 +103,7 @@ does):
 ```sh
 python3 scripts/check_numpy.py --quick      # 2,240 transforms against NumPy: both build modes, VLEN 128-1024, no V, guard pages
 python3 scripts/check_numpy.py              # the full matrix -> results/check_numpy.csv
+python3 scripts/check_batch.py              # (rows, n) batches against NumPy (+ counts with PLUGIN_INSN) -> results/batch_insns.csv
 scripts/check_other_isa.sh                  # the same test program on x86-64 and AArch64
 PLUGIN_INSN=/path/to/libinsn.so python3 scripts/count_lengths.py --clang clang++-19   # -> results/lengths_insns.csv
 python3 docs/gen_tables.py                  # regenerate the tables of the reports from results/
@@ -157,8 +158,10 @@ taskset -c 2 ./fft_check_rvv --csv board.csv && taskset -c 2 ./fft_bench_rvv --t
 
 Vectorised: complex passes radix 2/3/4/5/7/8/11 and generic, real passes radix 2/3/4/5 and generic, Bluestein's
 multiplications, twiddle generation, contiguous copies, half-complex pack/unpack, scaling. Scalar (unchanged):
-plan construction other than the twiddles (factorisation, Bluestein's chirp table), DCT/DST front-ends, the
-batched generic-vector path (compiler-generated), `long double`. GCC output is correct; on the complex kernel
+plan construction other than the twiddles (factorisation, Bluestein's chirp table), DCT/DST front-ends,
+`long double`. Batched and multi-dimensional calls go line by line through the same kernels (upstream's
+compiler-generated 256-bit path is switched off on RISC-V when the kernels are present; it was 1.5x to 5.1x
+behind them in every measured case; `POCKETFFT_RVV_KEEP_GENERIC_VECTORS` brings it back). GCC output is correct; on the complex kernel
 it needs about 1.4x (GCC 15.3, first round) to 1.7x (GCC 14.2) the instructions of clang's, and 2.2x on radix 11
 (GCC 14 spills that butterfly), but is on par or better for real transforms and small sizes. A dispatch-mode
 binary on a CPU without V executes up to 2.6 % (clang) or 4.8 % (GCC) more instructions than a build without

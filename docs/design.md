@@ -210,10 +210,15 @@ chooses one of two build modes, or none:
 * Tuning macros: `POCKETFFT_RVV_LMUL{2,3,4,5,7,8,11,G}` and `POCKETFFT_RVV_RLMUL{2,3,4,5,G,_EDGE}` (LMUL per
   radix), `POCKETFFT_RVV_SPLIT_STORE` (0, section 3), `POCKETFFT_RVV_NOSCHED` (GCC attribute, section 3).
 
-(c) The upstream generic-vector batched path is **left as is**: with GCC 15/clang 23 in the default scalable mode
-the 256-bit `vector_size` types lower to RVV safely at any VLEN
+(c) The upstream generic-vector batched path was left as it was in the first round: with GCC 15/clang 23 in the
+default scalable mode the 256-bit `vector_size` types lower to RVV safely at any VLEN
 (`/home/user/research/notes/orchestrator-calibration.md`), the VLEN-specific crash only happens with
-`-mrvv-vector-bits=zvl`, which we do not use.
+`-mrvv-vector-bits=zvl`, which we do not use. **Second round: that path is no longer taken on RISC-V when the RVV
+kernels are compiled in.** In a unit compiled with V, upstream's `VLEN<double>::val = 4` made batched and
+multi-dimensional calls, and NumPy's batched branch, bypass the kernels; measured, the generic route was no
+better than scalar code with GCC 14 and 1.5x to 5.1x behind the per-row RVV route in every case
+(`performance-report.md` section 11.6). The header now defines `POCKETFFT_NO_VECTORS` there, so every line goes
+through the kernels; `POCKETFFT_RVV_KEEP_GENERIC_VECTORS` restores the upstream behaviour.
 
 ### 2.3 The helper layer (`pocketfft_rvv.h`)
 
@@ -517,7 +522,7 @@ Designed as the three-tier protocol the rubric asks for; details and tables in `
 |:---|:---|:---|
 | **QEMU is not timing.** Count ratios can over- or understate cycle ratios: segment and strided loads cost several cycles on the X60, LMUL > 1 is cracked, large n is memory-bound. | the >= 10 % bar must be shown on silicon | board protocol ready (`hardware-run-guide.md`), margins of 2-10x; the kernel's instruction mix (77 % vector, strided accesses limited to `ido == 1` / `i = 0` / mode B) is favourable; `perf stat` on the board validates the counts. |
 | **GCC code generation** (register moves, `vsetvl`, spills around tuple types) | GCC's complex kernels are ~1.4x clang's count (2x before the attribute; 2.8x on radix-5 lengths in the first round); real transforms and API-level small sizes are on par or better with GCC | correct in all cases; `POCKETFFT_RVV_NOSCHED` attribute; clang recommended for complex-heavy use. Second round: the radix-5 gap was an out-of-line lambda and is closed (section 3, step 12; GCC 14 is now 1.1x clang 19 at n = 5^5). Remaining with GCC 14: radix 8/4 (1.7x clang at n = 4096) and radix 11, whose 22 live vectors it spills (2.2x clang at n = 11^3, 2.6x at 3 11^3; `results/lengths_insns.csv`). |
-| **Batched / multi-D path untouched** (compiler-generated 256-bit generic vectors; `VLEN<double>=4`) | 2-D/batched transforms on RISC-V gain only what GCC 15/clang 23 make of the generic vectors (PR #31 numbers: 1.06-1.9x); under-uses VLEN 512; residual lines use our kernels | by design this round; the intrinsics kernels can be instantiated for the batched buffers later (section 8); ITK is the only consumer that compiles that path today. |
+| ~~Batched / multi-D path untouched~~ (compiler-generated 256-bit generic vectors; `VLEN<double>=4`) | first round: 2-D/batched transforms in a unit compiled with V gained only what the compiler made of the generic vectors (measured in the second round: 0.9x to 1.8x with GCC 14, 1.8x to 3.2x with clang 19) | closed in the second round: lines go one by one through the RVV kernels (section 2.2 (c); 2.2x to 10.3x fewer instructions than scalar, `performance-report.md` section 11.6). Not done: kernels that transform several lines in lock-step. |
 | ~~Radix 7, 11, generic passes and Bluestein chirp loops scalar~~ | closed in the second round (section 2.10): before, lengths with a factor 7, 11 or a larger prime gained little or nothing (complex 7^4 and 11^3 executed exactly the instructions of a build with the RVV code compiled out) | `bf7`, `bf11`, `drive_g`, `mul_arrays`; `performance-report.md` section 11. |
 | ~~Real passes: `radfg`/`radbg` scalar~~; DCT/DST not separately vectorised | closed for `radfg`/`radbg` (section 2.10); DCT/DST inherit the gains of the real passes through `rfftp::exec` and are not separately measured | `rg<>::forward/backward`. |
 | **Plan construction scalar** (factorisation, Bluestein chirp table `bk`, its transform) | NumPy and PyTorch rebuild the plan on every call; for a prime length the Bluestein constructor is a large share of the call (r2c n = 4099 gains 3.0x at VLEN 256 where the kernel gains 3.9x) | twiddle generation is vectorised (section 2.7); the chirp table is not (its index sequence is quadratic); `POCKETFFT_CACHE_SIZE` removes the cost for repeated lengths (section 8). |

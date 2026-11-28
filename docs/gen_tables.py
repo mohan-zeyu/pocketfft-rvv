@@ -629,6 +629,38 @@ def t_check_numpy():
     return table(["build", "CPU", "cases", "pass", "max rel. error, double", "float"], out, ["l", "l", "r", "r", "r", "r"]) + note + source(CHECK)
 
 
+BATCH = os.path.join(ROOT, "results", "batch_insns.csv")
+
+
+def t_batch():
+    """scripts/check_batch.py: (rows, n) transforms over the last axis, VLEN 256"""
+    if not os.path.exists(BATCH):
+        return placeholder("batched transforms", BATCH)
+    with open(BATCH, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+
+    def g(build, kind, r, n, cpu):
+        return next(int(x["insns_per_call"]) for x in rows
+                    if (x["build"], x["kind"], x["rows"], x["n"], x["cpu"]) == (build, kind, str(r), str(n), cpu))
+    out = []
+    shapes = []
+    for x in rows:
+        k = (x["kind"], int(x["rows"]), int(x["n"]))
+        if k not in shapes:
+            shapes.append(k)
+    for kind, r, n in shapes:
+        line = [kind, f"{r} x {fi(n)}"]
+        for comp in ("clang", "gcc"):
+            sc = g(f"{comp}-scalar", kind, r, n, "no-V")
+            ge = g(f"{comp}-whole-generic", kind, r, n, "vlen=256")
+            pr = g(f"{comp}-whole", kind, r, n, "vlen=256")
+            line += [fi(sc), fi(ge), fi(pr), fx(sc, ge), fx(sc, pr)]
+        out.append(line)
+    return table(["kind", "rows x n", "clang scalar", "generic vectors", "per-row RVV", "fewer (generic)", "fewer (per-row)",
+                  "GCC scalar", "generic vectors", "per-row RVV", "fewer (generic)", "fewer (per-row)"], out,
+                 ["l", "l"] + ["r"] * 10) + source(BATCH)
+
+
 TABLES = {
     "final-summary": t_final_summary,
     "final-kernel": lambda: kind_cache_table("x2c", "16"),
@@ -660,6 +692,7 @@ TABLES = {
     "dispatch-cost": t_dispatch_cost,
     "before-after": t_before_after,
     "check-numpy": t_check_numpy,
+    "batch": t_batch,
     "re-api": lambda: t_remeasured(["c2c", "r2c", "c2r"], "API", ["c0_scalar_clang_rv64gc"], ["c0_rvv_clang", "c0_rvv_gcc"], ("double",), "api_insns_remeasured.txt"),
 }
 

@@ -908,6 +908,7 @@ section 4.
 | `results/lengths_insns.csv` | 2026-11-28 | 19 lengths, kernel + three public calls, scalar and dispatch builds, clang 19.1 / GCC 14.2 | `scripts/count_lengths.py --clang clang++-19`; section 11 |
 | `results/lengths_insns_before.csv` | 2026-11-28 | the same lengths with the headers of `a583b75`, whole-program V builds | `scripts/count_lengths.py --include <headers of a583b75> --builds clang-whole,gcc-whole`; section 11.2 |
 | `results/lmul_generic_experiment.txt` | 2026-11-28 | LMUL 1 / 2 / 4 of the generic passes | section 11.5 |
+| `results/batch_insns.csv` | 2026-11-28 | batched transforms: scalar, generic-vector route, per-row RVV, dispatch | `scripts/check_batch.py --clang clang++-19`; section 11.6 |
 | `results/check_numpy.csv` | 2026-11-28 | correctness matrix of the second round | `scripts/check_numpy.py`; `correctness-report.md` section 4.6 |
 
 All times are 2026-11-08 UTC; "API" means `tests/fftdump.cpp` calling the public `pocketfft::c2c/r2c/c2r`.
@@ -1113,3 +1114,42 @@ copy code of the larger unit).
 * Function-level dispatch against whole-program V: section 11.2 compares a whole-program build of the old header
   with the dispatch build of the new one; for the lengths whose passes did not change the counts agree
   (n = 4096 kernel at VLEN 256: clang 69,560 and 69,564, GCC 118,523 and 118,504).
+
+### 11.6 Batched transforms: per-row RVV kernels against upstream's generic vectors
+
+A call on a two-dimensional array (`np.fft.fft(x, axis=-1)`, or `pocketfft::c2c` with several lines) has two
+possible routes when the translation unit is compiled with V. Upstream transforms four lines at a time in
+256-bit compiler-generated vectors (`VLEN<double>::val = 4`), and NumPy's own batched branch keys on the same
+constant. The first round left that path alone, so in such a build batches never reached the hand-written
+kernels. The distribution-NumPy test showed what that costs (`docs/numpy-distro.md`), and
+`scripts/check_batch.py` measured it directly. Instructions per call at VLEN 256, double, public call without
+plan cache; "generic vectors" is the upstream route (`-DPOCKETFFT_RVV_KEEP_GENERIC_VECTORS`), "per-row RVV" the
+route the header takes now:
+
+<!-- gen:batch -->
+| kind | rows x n | clang scalar | generic vectors | per-row RVV | fewer (generic) | fewer (per-row) | GCC scalar | generic vectors | per-row RVV | fewer (generic) | fewer (per-row) |
+|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| c2c | 8 x 4,096 | 2,945,240 | 1,342,980 | 613,341 | 2.19x | 4.80x | 2,639,107 | 2,886,076 | 999,755 | 0.91x | 2.64x |
+| c2c | 64 x 1,000 | 5,559,805 | 2,509,215 | 1,197,717 | 2.22x | 4.64x | 5,071,519 | 5,117,004 | 1,514,725 | 0.99x | 3.35x |
+| c2c | 64 x 1,024 | 5,249,129 | 2,465,321 | 982,623 | 2.13x | 5.34x | 4,682,909 | 4,891,870 | 1,553,735 | 0.96x | 3.01x |
+| c2c | 512 x 256 | 9,679,738 | 5,269,199 | 3,064,075 | 1.84x | 3.16x | 8,915,047 | 8,966,377 | 4,132,647 | 0.99x | 2.16x |
+| c2c | 64 x 4,410 | 33,666,459 | 15,743,274 | 5,664,588 | 2.14x | 5.94x | 30,090,482 | 30,935,857 | 7,602,649 | 0.97x | 3.96x |
+| c2c | 5 x 1,024 | 449,184 | 187,336 | 94,496 | 2.40x | 4.75x | 397,503 | 345,380 | 136,555 | 1.15x | 2.91x |
+| r2c | 8 x 4,096 | 1,952,820 | 666,349 | 230,522 | 2.93x | 8.47x | 1,843,508 | 1,285,906 | 251,521 | 1.43x | 7.33x |
+| r2c | 64 x 1,000 | 3,658,967 | 1,397,053 | 912,975 | 2.62x | 4.01x | 3,455,780 | 2,520,734 | 993,283 | 1.37x | 3.48x |
+| r2c | 64 x 1,024 | 3,511,286 | 1,357,028 | 647,990 | 2.59x | 5.42x | 3,345,830 | 2,348,399 | 684,852 | 1.42x | 4.89x |
+| r2c | 512 x 256 | 5,721,063 | 1,952,944 | 1,067,521 | 2.93x | 5.36x | 5,430,608 | 3,428,019 | 1,117,160 | 1.58x | 4.86x |
+| r2c | 64 x 4,410 | 32,616,689 | 10,150,712 | 3,154,207 | 3.21x | 10.34x | 30,419,297 | 16,759,019 | 3,762,260 | 1.82x | 8.09x |
+| r2c | 5 x 1,024 | 301,737 | 111,705 | 67,481 | 2.70x | 4.47x | 283,722 | 171,542 | 67,645 | 1.65x | 4.19x |
+Source: `results/batch_insns.csv`.
+<!-- /gen -->
+
+* With GCC 14 the generic-vector route is no better than scalar code for complex batches (0.91x to 1.15x) and
+  1.4x to 1.8x for real ones; with clang 19 it gains 1.8x to 3.2x.
+* Going line by line through the RVV kernels needs 1.5x to 5.1x fewer instructions than the generic route in
+  all 24 cases, with either compiler.
+* The header therefore defines `POCKETFFT_NO_VECTORS` on RISC-V whenever the RVV kernels are compiled in. The
+  dispatch build always took the per-row route (its unit has no V, so `VLEN` was 1 there already); its counts
+  are within 0.4 % of the whole-program build's and are in the CSV, as are VLEN 128 and 512.
+* All 144 configurations of the CSV agree with `numpy.fft` (largest relative error 2.9e-16).
+
