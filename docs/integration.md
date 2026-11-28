@@ -333,7 +333,11 @@ asking SciPy to refresh its vendored copy. Estimated 2-3 weeks on top of the poc
 **Status, second round (2026-11-28): mechanism 1 below is implemented** (`design.md` section 2.2). An
 `-march=rv64gc` translation unit that includes the header now contains the RVV kernels, selected at run time,
 with no change to the consumer's build flags; `docs/numpy-distro.md` shows it with Ubuntu 25.04's riscv64 NumPy
-package (rv64gc baseline), whose FFT extension module alone was rebuilt on this header. What the survey below
+package (rv64gc baseline), whose FFT extension module alone was rebuilt on this header: NumPy's 156 FFT tests
+pass with and without V, and whole `numpy.fft` calls need 1.69x / 2.42x / 3.23x fewer instructions (geometric
+mean of 19 calls) at VLEN 128 / 256 / 512. The same experiment showed that a module compiled with V everywhere
+lost on batched calls, because upstream's generic-vector path bypassed the kernels; the header now routes
+batches through them (`design.md` section 2.2 (c)). What the survey below
 left open was settled by experiment: GCC 14.2 has no usable `#pragma GCC target` on RISC-V (it warns "not
 supported for this machine" and then fails with an internal error), so the attribute is per function; clang
 19 and 20 need the 64-bit-element `vsetvl` macros supplied because their header hides them behind a

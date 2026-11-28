@@ -35,8 +35,10 @@ nothing before, now need 4.1x (7^4), 5.0x (11^3), 13.0x (13 17 19), 4.3x (44,100
 fewer instructions than scalar in the kernel at VLEN 256, and `r2c` of 44,100 points 7.1x. Correctness of that
 round: 86 lengths against NumPy in every build mode at VLEN 128 to 1024, on a CPU without V, and with guard
 pages around every heap block, all passing (`docs/correctness-report.md` section 4.6). The riscv64 NumPy package
-of Ubuntu 25.04 with only its FFT module rebuilt on this header passes NumPy's own FFT tests
-(`docs/numpy-distro.md`). Hardware timing on a board is the remaining step (`docs/hardware-run-guide.md`).
+of Ubuntu 25.04 with only its FFT module rebuilt on this header (GCC 14, the distribution's `-O2`) passes all 156
+of NumPy's own FFT tests at VLEN 128 to 1024 and on a CPU without V, and a complete `numpy.fft` call, Python
+overhead and per-call plan construction included, needs 1.5x to 5.3x fewer instructions than with the
+distribution's module at VLEN 256 (geometric mean of 19 calls 2.4x; `docs/numpy-distro.md`). Hardware timing on a board is the remaining step (`docs/hardware-run-guide.md`).
 
 ## Deliverables (competition items)
 
