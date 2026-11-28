@@ -319,8 +319,14 @@ What the rows establish beyond the error values:
 * **Bit-identical outputs across vector lengths**, as in section 5 item 2, now including the generic passes,
   whose choice of loop shape depends on VLEN.
 
-CI runs the quick tier of this matrix (20 lengths, 2,240 cases) on every push, with QEMU 8.2 from the
-distribution: `.github/workflows/ci.yml`.
+**Batched transforms** (`scripts/check_batch.py`, `results/batch_insns.csv`): six (rows, n) shapes, c2c and r2c
+over the last axis, compared with `numpy.fft.fft(x, axis=-1)` / `rfft`: the scalar build, the dispatch build at
+VLEN 128 / 256 / 512, the whole-program build (lines one by one through the RVV kernels, the default since
+this round) and the whole-program build with upstream's generic-vector path kept. 144 configurations over two
+compilers, all passing, largest relative error 2.9e-16.
+
+CI runs the quick tier of the matrix above (20 lengths, 2,240 cases) and the batched check on every push, with
+QEMU 8.2 from the distribution: `.github/workflows/ci.yml`.
 
 ## 5. Observations
 
