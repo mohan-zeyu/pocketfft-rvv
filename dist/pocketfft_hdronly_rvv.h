@@ -4167,6 +4167,8 @@ template<sums_kind K, typename T0> POCKETFFT_RVV_ENTRY void prime_sums(const T0 
 template<typename T0> class prime_line
   {
   private:
+    // for the plain sum of all elements: that of n equal floats would collect n/2 rounding errors of the same sign
+    using wide = double;
     size_t n, m;
     arr<T0> w;                    // cos and sin of 2 pi g^e/n for 0 <= e < 2m-1; for each k: 1 if it is below n/2, -1 otherwise
     uint8_t pos[127];             // the order of the j and the k: g^0, ..., g^(m-1) mod n, one of each pair k, n-k
@@ -4196,7 +4198,7 @@ template<typename T0> class prime_line
       const ptrdiff_t xs = x.p!=nullptr ? 2 : 1;
       const T0 *const xr = x.p!=nullptr ? x.p : x.r, *const xi = x.p!=nullptr ? x.p+1 : x.i;
       const T0 r0=xr[0], i0=xi[0];
-      T0 r=r0, i=i0, *q=s;
+      wide r=r0, i=i0; T0 *q=s;
       for (size_t j=0; j<m; ++j, q+=4)
         {
         const ptrdiff_t a=ptrdiff_t(pos[j])*xs, b=ptrdiff_t(n-pos[j])*xs;
@@ -4205,7 +4207,7 @@ template<typename T0> class prime_line
         r += q[0]; i += q[2];
         }
       prime_sums<sums_complex>(w.data(), sines(), signs(), m, s, r0, i0, q, fct, fct);
-      yr[0] = r*fct; yi[0] = i*fct;
+      yr[0] = T0(r)*fct; yi[0] = T0(i)*fct;
       const T0 *const u = q+(fwd ? 0 : 2*m), *const v = q+(fwd ? 2*m : 0);      // backward: X_k and X_(n-k) exchanged
       for (size_t k=0; k<m; ++k)
         {
@@ -4217,19 +4219,19 @@ template<typename T0> class prime_line
     void forward(const T0 *in, T0 *x, T0 &x0, T0 fct, bool cj, T0 *s) const
       {
       const T0 r0=in[0];
-      T0 r=r0, *q=s;
+      wide r=r0; T0 *q=s;
       for (size_t j=0; j<m; ++j, q+=2) { const T0 a=in[pos[j]], b=in[n-pos[j]]; q[0] = a+b; q[1] = a-b; r += a+b; }
-      x0 = r*fct;
+      x0 = T0(r)*fct;
       prime_sums<sums_to_half>(w.data(), sines(), signs(), m, s, r0, T0(0), q, fct, cj ? fct : -fct);
       for (size_t k=0; k<m; ++k) { T0 *const o = x+2*std::min(size_t(pos[k]), n-pos[k]); o[0] = q[k]; o[1] = q[m+k]; }
       }
     void backward(const T0 *x, T0 x0, T0 *out, T0 fct, bool cj, T0 *s) const
       {
       const T0 g = cj ? T0(-2) : T0(2), *const sg = signs();
-      T0 r=x0, *q=s;
+      wide r=x0; T0 *q=s;
       for (size_t j=0; j<m; ++j, q+=2)
         { const T0 *const i = x+2*std::min(size_t(pos[j]), n-pos[j]); q[0] = 2*i[0]; q[1] = g*i[1]*sg[j]; r += q[0]; }
-      out[0] = r*fct;
+      out[0] = T0(r)*fct;
       prime_sums<sums_from_half>(w.data(), sines(), sg, m, s, x0, T0(0), q, fct, fct);
       for (size_t k=0; k<m; ++k) { out[pos[k]] = q[k]; out[n-pos[k]] = q[m+k]; }
       }

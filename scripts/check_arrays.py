@@ -6,7 +6,8 @@
 
 tests/nd_check.cpp makes the arrays (contiguous, padded, any order of the axes, negative, odd and zero strides, misaligned, in place)
 and tests/long_check.cpp single lines up to 65,536 elements and the real transforms in long double.  Both compare with the scalar code
-in double precision, which is compiled on its own under another namespace.  Tolerance: a relative rms error of 6 epsilon per line.
+in double precision, which is compiled on its own under another namespace.  Tolerance, relative rms error: 4e-15 (double) and 2e-6
+(float) for the arrays, 6 epsilon for the single lines.
 tests/lifetime_check.cpp lets every single allocation fail once, moves plans, transforms at the end of threads and of the program and
 links files with and without the RVV code into one program.
 
