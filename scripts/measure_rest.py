@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Remainder of the final matrix (cache=16 API rows, kernel rows, missing cache=0 rows), 3 parallel workers."""
 import subprocess, concurrent.futures, os, pathlib
-root = pathlib.Path('/home/user/fft-rvv'); os.chdir(root)
+root = pathlib.Path(__file__).resolve().parent.parent; os.chdir(root)
 jobs = []
 for v in (128, 256, 512): jobs.append(('rvv','gcc',0,'c2r','float',1048576,v,'build/c0_rvv_gcc'))
 for cc in ('clang','gcc'):

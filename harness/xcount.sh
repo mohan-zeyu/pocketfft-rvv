@@ -2,9 +2,9 @@
 # xcount.sh <name> <source.c> [extra cflags...]
 # Builds one C source for x86-64 (native), aarch64 and riscv64 (gcc -O3), runs each under QEMU user-mode with the libinsn
 # plugin and prints dynamic instruction counts + native x86 wall time. For cross-ISA comparison tables.
-. /home/user/harness/env.sh
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 NAME=$1; SRC=$2; shift 2; EXTRA="$@"
-OUT=/home/user/harness/out; mkdir -p $OUT
+OUT=${OUT:-$(dirname "${BASH_SOURCE[0]}")/../build/xcount}; mkdir -p "$OUT"
 set -e
 gcc -O3 -march=x86-64-v3 $EXTRA -o $OUT/$NAME.x86 $SRC -lm
 $A64_GCC -O3 -march=armv8.2-a $EXTRA -o $OUT/$NAME.a64 $SRC -lm

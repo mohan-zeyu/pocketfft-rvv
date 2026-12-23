@@ -107,6 +107,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 #endif
 
+// RISC-V Vector backend: compile-time gate (defines POCKETFFT_RVV) and the system headers it needs
+#define POCKETFFT_RVV_GATE_ONLY
+#include "pocketfft_rvv.h"
+#undef POCKETFFT_RVV_GATE_ONLY
+
 #if defined(__GNUC__)
 #define POCKETFFT_NOINLINE __attribute__((noinline))
 #define POCKETFFT_RESTRICT __restrict__
@@ -121,6 +126,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 namespace POCKETFFT_NAMESPACE {
 
 namespace detail {
+#ifdef POCKETFFT_RVV
+// The plans look different than without the vector code. Names of their own keep them apart from those in other files or libraries of
+// the same program that were compiled without it, or with another version of this header.
+inline namespace POCKETFFT_RVV_ABI {
+#endif
 using std::size_t;
 using std::ptrdiff_t;
 
@@ -158,13 +168,13 @@ constexpr bool FORWARD  = true,
 
 template<typename T> struct VLEN { static constexpr size_t val=1; };
 
-// RVV backend: evaluate its compile-time gate here, at global scope (also pulls in the system headers it needs).
-#define POCKETFFT_RVV_GATE_ONLY
-#include "pocketfft_rvv.h"
-#undef POCKETFFT_RVV_GATE_ONLY
-
 #ifndef POCKETFFT_NO_VECTORS
-#if (defined(__AVX512F__))
+#ifdef POCKETFFT_RVV
+// The backend batches lines by itself and the generic vector code is not compiled. VLEN only tells the users of this header
+// from how many lines on one call for all of them pays off: NumPy hands over its rows at once if there are so many.
+template<> struct VLEN<float> { static constexpr size_t val=8; };
+template<> struct VLEN<double> { static constexpr size_t val=8; };
+#elif (defined(__AVX512F__))
 template<> struct VLEN<float> { static constexpr size_t val=16; };
 template<> struct VLEN<double> { static constexpr size_t val=8; };
 #elif (defined(__AVX__))
@@ -180,16 +190,8 @@ template<> struct VLEN<double> { static constexpr size_t val=2; };
 template<> struct VLEN<float> { static constexpr size_t val=4; };
 template<> struct VLEN<double> { static constexpr size_t val=2; };
 #elif (defined(__riscv_vector) || defined(__riscv_v_intrinsic))
-#if defined(POCKETFFT_RVV) && !defined(POCKETFFT_RVV_KEEP_GENERIC_VECTORS)
-// With the RVV kernels present, batched and multi-dimensional transforms go line by line through them instead of
-// through the 256-bit compiler-generated vectors of this path: 1.5x to 5x fewer instructions in every measured
-// case (results/batch_insns.csv), and NumPy's own batched branch, which tests VLEN<T>::val, takes its per-row
-// path as well. Define POCKETFFT_RVV_KEEP_GENERIC_VECTORS to keep the upstream behaviour.
-#define POCKETFFT_NO_VECTORS
-#else
 template<> struct VLEN<float> { static constexpr size_t val=8; };
 template<> struct VLEN<double> { static constexpr size_t val=4; };
-#endif
 #else
 #define POCKETFFT_NO_VECTORS
 #endif
@@ -246,7 +248,7 @@ template<typename T> class arr
     T *p;
     size_t sz;
 
-#if defined(POCKETFFT_NO_VECTORS)
+#if defined(POCKETFFT_NO_VECTORS) && !defined(POCKETFFT_RVV)
     static T *ralloc(size_t num)
       {
       if (num==0) return nullptr;
@@ -273,6 +275,10 @@ template<typename T> class arr
     arr(arr &&other) noexcept
       : p(other.p), sz(other.sz)
       { other.p=nullptr; other.sz=0; }
+#ifdef POCKETFFT_RVV
+    arr &operator=(arr &&other) noexcept      // for the plans of the backend: pocketfft_c and pocketfft_r can be moved
+      { std::swap(p, other.p); std::swap(sz, other.sz); return *this; }
+#endif
     ~arr() { dealloc(p); }
 
     void resize(size_t n)
@@ -352,10 +358,6 @@ template<typename T> void ROT90(cmplx<T> &a)
 template<bool fwd, typename T> void ROTX90(cmplx<T> &a)
   { auto tmp_= fwd ? -a.r : a.r; a.r = fwd ? a.i : -a.i; a.i=tmp_; }
 
-#define POCKETFFT_RVV_INSIDE_DETAIL
-#include "pocketfft_rvv.h"
-#undef POCKETFFT_RVV_INSIDE_DETAIL
-
 //
 // twiddle factor section
 //
@@ -430,20 +432,6 @@ template<typename T> class sincos_2pibyn
       idx = N-idx;
       auto x1=v1[idx&mask], x2=v2[idx>>shift];
       return cmplx<T>(T(x1.r*x2.r-x1.i*x2.i), -T(x1.r*x2.i+x1.i*x2.r));
-      }
-
-    // dst[2t], dst[2t+1] = (*this)[start+t*step] for t < count (interleaved re/im storage)
-    void fill(T *dst, size_t count, size_t start, size_t step) const
-      {
-#ifdef POCKETFFT_RVV
-      if (rvv::enabled() && rvv::fill_twiddles(dst, count, start, step, v1.data(), v2.data(), mask, shift, N))
-        return;
-#endif
-      for (size_t t=0; t<count; ++t)
-        {
-        auto v = (*this)[start+t*step];
-        dst[2*t] = v.r; dst[2*t+1] = v.i;
-        }
       }
   };
 
@@ -734,6 +722,9 @@ struct util // hack to avoid duplicate symbols
     size_t axis, size_t vlen)
     {
     if (nthreads==1) return 1;
+#ifdef POCKETFFT_RVV
+    vlen = 1; // single lines are vectorized, too: a thread need not have a batch
+#endif
     size_t size = prod(shape);
     size_t parallel = size / (shape[axis] * vlen);
     if (shape[axis] < 1000)
@@ -1669,48 +1660,6 @@ template<bool fwd, typename T> void passg (size_t ido, size_t ip,
     }
   }
 
-// ---- dispatch between the scalar/generic-vector passes and the RVV passes --------------------
-// Generic element type T (incl. the batched generic-vector type): scalar template code.
-template<bool fwd, typename T> void pass2_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass2<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd, typename T> void pass3_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass3<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd, typename T> void pass4_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass4<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd, typename T> void pass5_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass5<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd, typename T> void pass8_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass8<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd, typename T> void pass7_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass7<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd, typename T> void pass11_d(size_t ido, size_t l1, const T *cc, T *ch, const cmplx<T0> *wa) const { pass11<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd, typename T> void passg_d(size_t ido, size_t ip, size_t l1, T *cc, T *ch, const cmplx<T0> *wa, const cmplx<T0> *csarr) const
-  { passg<fwd>(ido,ip,l1,cc,ch,wa,csarr); }
-template<typename T> void scale_copy_d(T *c, const T *src, size_t n, T0 fct) const
-  { for (size_t i=0; i<n; ++i) c[i] = src[i]*fct; }
-#ifdef POCKETFFT_RVV
-// Plain cmplx<T0> arrays (single 1-D transforms): RVV passes when the V extension is available.
-template<bool fwd> void pass2_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
-  { if (rvv::enabled()) rvv::pass2<fwd>(ido,l1,cc,ch,wa); else pass2<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd> void pass3_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
-  { if (rvv::enabled()) rvv::pass3<fwd>(ido,l1,cc,ch,wa); else pass3<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd> void pass4_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
-  { if (rvv::enabled()) rvv::pass4<fwd>(ido,l1,cc,ch,wa); else pass4<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd> void pass5_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
-  { if (rvv::enabled()) rvv::pass5<fwd>(ido,l1,cc,ch,wa); else pass5<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd> void pass8_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
-  { if (rvv::enabled()) rvv::pass8<fwd>(ido,l1,cc,ch,wa); else pass8<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd> void pass7_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
-  { if (rvv::enabled()) rvv::pass7<fwd>(ido,l1,cc,ch,wa); else pass7<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd> void pass11_d(size_t ido, size_t l1, const cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa) const
-  { if (rvv::enabled()) rvv::pass11<fwd>(ido,l1,cc,ch,wa); else pass11<fwd>(ido,l1,cc,ch,wa); }
-template<bool fwd> void passg_d(size_t ido, size_t ip, size_t l1, cmplx<rvv::real_t<T0>> *cc, cmplx<rvv::real_t<T0>> *ch, const cmplx<T0> *wa, const cmplx<T0> *csarr) const
-  {
-  if (!rvv::enabled()) { passg<fwd>(ido,ip,l1,cc,ch,wa,csarr); return; }
-  arr<cmplx<T0>> wal(ip);
-  wal[0] = cmplx<T0>(1., 0.);
-  for (size_t i=1; i<ip; ++i)
-    wal[i]=cmplx<T0>(csarr[i].r,fwd ? -csarr[i].i : csarr[i].i);
-  rvv::passg<fwd>(ido,ip,l1,cc,ch,wa,wal.data());
-  }
-void scale_copy_d(cmplx<rvv::real_t<T0>> *c, const cmplx<rvv::real_t<T0>> *src, size_t n, T0 fct) const
-  { if (rvv::enabled()) rvv::scale_copy(c, src, n, fct); else for (size_t i=0; i<n; ++i) c[i] = src[i]*fct; }
-#endif
-
 template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
   {
   if (length==1) { c[0]*=fct; return; }
@@ -1724,22 +1673,22 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
     size_t l2=ip*l1;
     size_t ido = length/l2;
     if     (ip==4)
-      pass4_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass4<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==8)
-      pass8_d<fwd>(ido, l1, p1, p2, fact[k1].tw);
+      pass8<fwd>(ido, l1, p1, p2, fact[k1].tw);
     else if(ip==2)
-      pass2_d<fwd>(ido, l1, p1, p2, fact[k1].tw);
+      pass2<fwd>(ido, l1, p1, p2, fact[k1].tw);
     else if(ip==3)
-      pass3_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass3<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==5)
-      pass5_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass5<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==7)
-      pass7_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass7<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else if(ip==11)
-      pass11_d<fwd> (ido, l1, p1, p2, fact[k1].tw);
+      pass11<fwd> (ido, l1, p1, p2, fact[k1].tw);
     else
       {
-      passg_d<fwd>(ido, ip, l1, p1, p2, fact[k1].tw, fact[k1].tws);
+      passg<fwd>(ido, ip, l1, p1, p2, fact[k1].tw, fact[k1].tws);
       std::swap(p1,p2);
       }
     std::swap(p1,p2);
@@ -1748,13 +1697,15 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
   if (p1!=c)
     {
     if (fct!=1.)
-      scale_copy_d(c, ch.data(), length, fct);
+      for (size_t i=0; i<length; ++i)
+        c[i] = ch[i]*fct;
     else
       std::copy_n (p1, length, c);
     }
   else
     if (fct!=1.)
-      scale_copy_d(c, c, length, fct);
+      for (size_t i=0; i<length; ++i)
+        c[i] *= fct;
   }
 
   public:
@@ -1810,12 +1761,14 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
         fact[k].tw=mem.data()+memofs;
         memofs+=(ip-1)*(ido-1);
         for (size_t j=1; j<ip; ++j)
-          twiddle.fill(reinterpret_cast<T0 *>(fact[k].tw+(j-1)*(ido-1)), ido-1, j*l1, j*l1);
+          for (size_t i=1; i<ido; ++i)
+            fact[k].tw[(j-1)*(ido-1)+i-1] = twiddle[j*l1*i];
         if (ip>11)
           {
           fact[k].tws=mem.data()+memofs;
           memofs+=ip;
-          twiddle.fill(reinterpret_cast<T0 *>(fact[k].tws), ip, 0, l1*ido);
+          for (size_t j=0; j<ip; ++j)
+            fact[k].tws[j] = twiddle[j*l1*ido];
           }
         l1*=ip;
         }
@@ -1832,13 +1785,6 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
       comp_twiddle();
       }
   };
-
-} // namespace detail
-} // namespace POCKETFFT_NAMESPACE
-#include "pocketfft_rvv.h"
-#include "pocketfft_rvv_real.h"
-namespace POCKETFFT_NAMESPACE {
-namespace detail {
 
 //
 // real-valued FFTPACK transforms
@@ -2502,91 +2448,6 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
     }
   }
 
-// dispatch helpers: the generic template forwards to the scalar pass; for plain real arrays
-// (T == T0 == float/double, i.e. single 1-D transforms) the RVV implementation is used when available.
-template<typename T> void radfg_d(size_t ido, size_t ip, size_t l1, T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
-  { radfg(ido, ip, l1, cc, ch, wa, csarr); }
-template<typename T> void radbg_d(size_t ido, size_t ip, size_t l1, T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
-  { radbg(ido, ip, l1, cc, ch, wa, csarr); }
-template<typename T> void radf2_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radf2(ido, l1, cc, ch, wa); }
-template<typename T> void radf3_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radf3(ido, l1, cc, ch, wa); }
-template<typename T> void radf4_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radf4(ido, l1, cc, ch, wa); }
-template<typename T> void radf5_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radf5(ido, l1, cc, ch, wa); }
-template<typename T> void radb2_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radb2(ido, l1, cc, ch, wa); }
-template<typename T> void radb3_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radb3(ido, l1, cc, ch, wa); }
-template<typename T> void radb4_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radb4(ido, l1, cc, ch, wa); }
-template<typename T> void radb5_d(size_t ido, size_t l1,
-  const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { radb5(ido, l1, cc, ch, wa); }
-#ifdef POCKETFFT_RVV
-void radf2_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radf2(ido, l1, cc, ch, wa); else radf2(ido, l1, cc, ch, wa); }
-void radf3_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radf3(ido, l1, cc, ch, wa); else radf3(ido, l1, cc, ch, wa); }
-void radf4_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radf4(ido, l1, cc, ch, wa); else radf4(ido, l1, cc, ch, wa); }
-void radf5_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radf5(ido, l1, cc, ch, wa); else radf5(ido, l1, cc, ch, wa); }
-void radb2_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radb2(ido, l1, cc, ch, wa); else radb2(ido, l1, cc, ch, wa); }
-void radb3_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radb3(ido, l1, cc, ch, wa); else radb3(ido, l1, cc, ch, wa); }
-void radb4_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radb4(ido, l1, cc, ch, wa); else radb4(ido, l1, cc, ch, wa); }
-void radb5_d(size_t ido, size_t l1,
-  const rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa) const
-  { if (rvv::enabled()) rvv::radb5(ido, l1, cc, ch, wa); else radb5(ido, l1, cc, ch, wa); }
-void radfg_d(size_t ido, size_t ip, size_t l1, rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
-  { if (rvv::enabled()) rvv::radfg(ido, ip, l1, cc, ch, wa, csarr); else radfg(ido, ip, l1, cc, ch, wa, csarr); }
-void radbg_d(size_t ido, size_t ip, size_t l1, rvv::real_t<T0> * POCKETFFT_RESTRICT cc, rvv::real_t<T0> * POCKETFFT_RESTRICT ch,
-  const T0 * POCKETFFT_RESTRICT wa, const T0 * POCKETFFT_RESTRICT csarr) const
-  { if (rvv::enabled()) rvv::radbg(ido, ip, l1, cc, ch, wa, csarr); else radbg(ido, ip, l1, cc, ch, wa, csarr); }
-void copy_and_norm_d(rvv::real_t<T0> *c, rvv::real_t<T0> *p1, T0 fct) const
-  { if (rvv::enabled() && fct!=T0(1)) rvv::real_scale_copy(c, p1, length, fct); else copy_and_norm(c, p1, fct); }
-#endif
-template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
-  { copy_and_norm(c, p1, fct); }
-
     template<typename T> void copy_and_norm(T *c, T *p1, T0 fct) const
       {
       if (p1!=c)
@@ -2619,15 +2480,15 @@ template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
           size_t ido=length / l1;
           l1 /= ip;
           if(ip==4)
-            radf4_d(ido, l1, p1, p2, fact[k].tw);
+            radf4(ido, l1, p1, p2, fact[k].tw);
           else if(ip==2)
-            radf2_d(ido, l1, p1, p2, fact[k].tw);
+            radf2(ido, l1, p1, p2, fact[k].tw);
           else if(ip==3)
-            radf3_d(ido, l1, p1, p2, fact[k].tw);
+            radf3(ido, l1, p1, p2, fact[k].tw);
           else if(ip==5)
-            radf5_d(ido, l1, p1, p2, fact[k].tw);
+            radf5(ido, l1, p1, p2, fact[k].tw);
           else
-            { radfg_d(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws); std::swap (p1,p2); }
+            { radfg(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws); std::swap (p1,p2); }
           std::swap (p1,p2);
           }
       else
@@ -2636,20 +2497,20 @@ template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
           size_t ip = fact[k].fct,
                  ido= length/(ip*l1);
           if(ip==4)
-            radb4_d(ido, l1, p1, p2, fact[k].tw);
+            radb4(ido, l1, p1, p2, fact[k].tw);
           else if(ip==2)
-            radb2_d(ido, l1, p1, p2, fact[k].tw);
+            radb2(ido, l1, p1, p2, fact[k].tw);
           else if(ip==3)
-            radb3_d(ido, l1, p1, p2, fact[k].tw);
+            radb3(ido, l1, p1, p2, fact[k].tw);
           else if(ip==5)
-            radb5_d(ido, l1, p1, p2, fact[k].tw);
+            radb5(ido, l1, p1, p2, fact[k].tw);
           else
-            radbg_d(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws);
+            radbg(ido, ip, l1, p1, p2, fact[k].tw, fact[k].tws);
           std::swap (p1,p2);
           l1*=ip;
           }
 
-      copy_and_norm_d(c,p1,fct);
+      copy_and_norm(c,p1,fct);
       }
 
   private:
@@ -2699,7 +2560,11 @@ template<typename T> void copy_and_norm_d(T *c, T *p1, T0 fct) const
           {
           fact[k].tw=ptr; ptr+=(ip-1)*(ido-1);
           for (size_t j=1; j<ip; ++j)
-            twid.fill(fact[k].tw+(j-1)*(ido-1), (ido-1)/2, j*l1, j*l1);
+            for (size_t i=1; i<=(ido-1)/2; ++i)
+              {
+              fact[k].tw[(j-1)*(ido-1)+2*i-2] = twid[j*l1*i].r;
+              fact[k].tw[(j-1)*(ido-1)+2*i-1] = twid[j*l1*i].i;
+              }
           }
         if (ip>5) // special factors required by *g functions
           {
@@ -2742,14 +2607,20 @@ template<typename T0> class fftblue
     arr<cmplx<T0>> mem;
     cmplx<T0> *bk, *bkf;
 
-    // The three element-wise multiplications of Bluestein's algorithm. Generic element type: scalar code.
-    template<bool fwd, typename T> void mul_in(const cmplx<T> *c, cmplx<T> *akf) const
+    template<bool fwd, typename T> void fft(cmplx<T> c[], T0 fct) const
       {
+      arr<cmplx<T>> akf(n2);
+
+      /* initialize a_k and FFT it */
       for (size_t m=0; m<n; ++m)
         special_mul<fwd>(c[m],bk[m],akf[m]);
-      }
-    template<bool fwd, typename T> void mul_conv(cmplx<T> *akf) const
-      {
+      auto zero = akf[0]*T0(0);
+      for (size_t m=n; m<n2; ++m)
+        akf[m]=zero;
+
+      plan.exec (akf.data(),1.,true);
+
+      /* do the convolution */
       akf[0] = akf[0].template special_mul<!fwd>(bkf[0]);
       for (size_t m=1; m<(n2+1)/2; ++m)
         {
@@ -2758,53 +2629,13 @@ template<typename T0> class fftblue
         }
       if ((n2&1)==0)
         akf[n2/2] = akf[n2/2].template special_mul<!fwd>(bkf[n2/2]);
-      }
-    template<bool fwd, typename T> void mul_out(cmplx<T> *c, const cmplx<T> *akf, T0 fct) const
-      {
-      for (size_t m=0; m<n; ++m)
-        c[m] = akf[m].template special_mul<fwd>(bk[m])*fct;
-      }
-#ifdef POCKETFFT_RVV
-    // Plain cmplx<T0> arrays (single 1-D transforms): RVV loops when the V extension is available.
-    template<bool fwd> void mul_in(const cmplx<rvv::real_t<T0>> *c, cmplx<rvv::real_t<T0>> *akf) const
-      {
-      if (rvv::enabled()) rvv::mul_arrays(fwd, akf, c, bk, n, T0(1), false);
-      else mul_in<fwd, T0>(c, akf);
-      }
-    template<bool fwd> void mul_conv(cmplx<rvv::real_t<T0>> *akf) const
-      {
-      if (!rvv::enabled()) { mul_conv<fwd, T0>(akf); return; }
-      const size_t cnt = (n2+1)/2-1;                              // akf[n2-m] *= bkf[m] for m = 1..cnt
-      rvv::mul_arrays(!fwd, akf, akf, bkf, n2/2+1, T0(1), false); // akf[m] *= bkf[m] for m = 0..n2/2
-      rvv::mul_arrays_rev(!fwd, akf+(n2-cnt), bkf+cnt, cnt);
-      }
-    template<bool fwd> void mul_out(cmplx<rvv::real_t<T0>> *c, const cmplx<rvv::real_t<T0>> *akf, T0 fct) const
-      {
-      if (rvv::enabled()) rvv::mul_arrays(fwd, c, akf, bk, n, fct, fct!=T0(1));
-      else mul_out<fwd, T0>(c, akf, fct);
-      }
-#endif
-
-    template<bool fwd, typename T> void fft(cmplx<T> c[], T0 fct) const
-      {
-      arr<cmplx<T>> akf(n2);
-
-      /* initialize a_k and FFT it */
-      mul_in<fwd>(c, akf.data());
-      auto zero = akf[0]*T0(0);
-      for (size_t m=n; m<n2; ++m)
-        akf[m]=zero;
-
-      plan.exec (akf.data(),1.,true);
-
-      /* do the convolution */
-      mul_conv<fwd>(akf.data());
 
       /* inverse FFT */
       plan.exec (akf.data(),1.,false);
 
       /* multiply by b_k */
-      mul_out<fwd>(c, akf.data(), fct);
+      for (size_t m=0; m<n; ++m)
+        c[m] = akf[m].template special_mul<fwd>(bk[m])*fct;
       }
 
   public:
@@ -2866,6 +2697,8 @@ template<typename T0> class fftblue
       }
   };
 
+#include "pocketfft_rvv.h"
+
 //
 // flexible (FFTPACK/Bluestein) complex 1D transform
 //
@@ -2876,12 +2709,21 @@ template<typename T0> class pocketfft_c
     std::unique_ptr<cfftp<T0>> packplan;
     std::unique_ptr<fftblue<T0>> blueplan;
     size_t len;
+#ifdef POCKETFFT_RVV
+    rvv::plan_c<T0> vplan; // if it does single lines, the other two stay empty
+#endif
 
   public:
     POCKETFFT_NOINLINE explicit pocketfft_c(size_t length)
       : len(length)
+#ifdef POCKETFFT_RVV
+      , vplan(length)
+#endif
       {
       if (length==0) POCKETFFT_THROW(std::runtime_error("zero-length FFT requested"));
+#ifdef POCKETFFT_RVV
+      if (vplan.line()) return;
+#endif
       size_t tmp = (length<50) ? 0 : util::largest_prime_factor(length);
       if (tmp*tmp <= length)
         {
@@ -2898,9 +2740,18 @@ template<typename T0> class pocketfft_c
       }
 
     template<typename T> POCKETFFT_NOINLINE void exec(cmplx<T> c[], T0 fct, bool fwd) const
-      { packplan ? packplan->exec(c,fct,fwd) : blueplan->exec(c,fct,fwd); }
+      {
+#ifdef POCKETFFT_RVV
+      static_assert(std::is_same<T,T0>::value, "no transforms of vector types with the RVV backend (see POCKETFFT_NO_RVV)");
+      if (vplan.line()) { vplan.exec(c,fct,fwd); return; }
+#endif
+      packplan ? packplan->exec(c,fct,fwd) : blueplan->exec(c,fct,fwd);
+      }
 
     size_t length() const { return len; }
+#ifdef POCKETFFT_RVV
+    const rvv::plan_c<T0> &rvv_plan() const { return vplan; }
+#endif
   };
 
 //
@@ -2913,12 +2764,21 @@ template<typename T0> class pocketfft_r
     std::unique_ptr<rfftp<T0>> packplan;
     std::unique_ptr<fftblue<T0>> blueplan;
     size_t len;
+#ifdef POCKETFFT_RVV
+    rvv::plan_r<T0> vplan; // if it does single lines, the other two stay empty
+#endif
 
   public:
     POCKETFFT_NOINLINE explicit pocketfft_r(size_t length)
       : len(length)
+#ifdef POCKETFFT_RVV
+      , vplan(length)
+#endif
       {
       if (length==0) POCKETFFT_THROW(std::runtime_error("zero-length FFT requested"));
+#ifdef POCKETFFT_RVV
+      if (vplan.line()) return;
+#endif
       size_t tmp = (length<50) ? 0 : util::largest_prime_factor(length);
       if (tmp*tmp <= length)
         {
@@ -2935,9 +2795,18 @@ template<typename T0> class pocketfft_r
       }
 
     template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct, bool fwd) const
-      { packplan ? packplan->exec(c,fct,fwd) : blueplan->exec_r(c,fct,fwd); }
+      {
+#ifdef POCKETFFT_RVV
+      static_assert(std::is_same<T,T0>::value, "no transforms of vector types with the RVV backend (see POCKETFFT_NO_RVV)");
+      if (vplan.line()) { vplan.exec(c,fct,fwd); return; }
+#endif
+      packplan ? packplan->exec(c,fct,fwd) : blueplan->exec_r(c,fct,fwd);
+      }
 
     size_t length() const { return len; }
+#ifdef POCKETFFT_RVV
+    const rvv::plan_r<T0> &rvv_plan() const { return vplan; }
+#endif
   };
 
 
@@ -2953,6 +2822,10 @@ template<typename T0> class T_dct1
   public:
     POCKETFFT_NOINLINE explicit T_dct1(size_t length)
       : fftplan(2*(length-1)) {}
+
+#ifdef POCKETFFT_RVV
+    const pocketfft_r<T0> &rvv_fftplan() const { return fftplan; }
+#endif
 
     template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct, bool ortho,
       int /*type*/, bool /*cosine*/) const
@@ -2985,6 +2858,10 @@ template<typename T0> class T_dst1
     POCKETFFT_NOINLINE explicit T_dst1(size_t length)
       : fftplan(2*(length+1)) {}
 
+#ifdef POCKETFFT_RVV
+    const pocketfft_r<T0> &rvv_fftplan() const { return fftplan; }
+#endif
+
     template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct,
       bool /*ortho*/, int /*type*/, bool /*cosine*/) const
       {
@@ -3015,6 +2892,10 @@ template<typename T0> class T_dcst23
       for (size_t i=0; i<length; ++i)
         twiddle[i] = tw[i+1].r;
       }
+#ifdef POCKETFFT_RVV
+    const pocketfft_r<T0> &rvv_fftplan() const { return fftplan; }
+    const T0 *rvv_twiddle() const { return twiddle.data(); }
+#endif
 
     template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct, bool ortho,
       int type, bool cosine) const
@@ -3095,6 +2976,12 @@ template<typename T0> class T_dcst4
           C2[i] = conj(tw[8*i+1]);
         }
       }
+
+#ifdef POCKETFFT_RVV
+    const pocketfft_c<T0> *rvv_fft() const { return fft.get(); }
+    const pocketfft_r<T0> *rvv_rfft() const { return rfft.get(); }
+    const cmplx<T0> *rvv_twiddle() const { return C2.data(); }
+#endif
 
     template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct,
       bool /*ortho*/, int /*type*/, bool cosine) const
@@ -3441,7 +3328,7 @@ class rev_iter
 template<typename T> struct VTYPE {};
 template <typename T> using vtype_t = typename VTYPE<T>::type;
 
-#ifndef POCKETFFT_NO_VECTORS
+#if !defined(POCKETFFT_NO_VECTORS) && !defined(POCKETFFT_RVV)
 template<> struct VTYPE<float>
   {
   using type = float __attribute__ ((vector_size (VLEN<float>::val*sizeof(float))));
@@ -3501,10 +3388,6 @@ template <typename T, size_t vlen> void copy_input(const multi_iter<vlen> &it,
   const cndarr<T> &src, T *POCKETFFT_RESTRICT dst)
   {
   if (dst == &src[it.iofs(0)]) return;  // in-place
-#ifdef POCKETFFT_RVV
-  if (it.stride_in()==ptrdiff_t(sizeof(T)) && rvv::enabled())
-    { rvv::copy_bytes(dst, &src[it.iofs(0)], it.length_in()*sizeof(T)); return; }
-#endif
   for (size_t i=0; i<it.length_in(); ++i)
     dst[i] = src[it.iofs(i)];
   }
@@ -3529,10 +3412,6 @@ template<typename T, size_t vlen> void copy_output(const multi_iter<vlen> &it,
   const T *POCKETFFT_RESTRICT src, ndarr<T> &dst)
   {
   if (src == &dst[it.oofs(0)]) return;  // in-place
-#ifdef POCKETFFT_RVV
-  if (it.stride_out()==ptrdiff_t(sizeof(T)) && rvv::enabled())
-    { rvv::copy_bytes(&dst[it.oofs(0)], src, it.length_out()*sizeof(T)); return; }
-#endif
   for (size_t i=0; i<it.length_out(); ++i)
     dst[it.oofs(i)] = src[i];
   }
@@ -3559,10 +3438,13 @@ POCKETFFT_NOINLINE void general_nd(const cndarr<T> &in, ndarr<T> &out,
       util::thread_count(nthreads, in.shape(), axes[iax], VLEN<T>::val),
       [&] {
         constexpr auto vlen = VLEN<T0>::val;
-        auto storage = alloc_tmp<T0>(in.shape(), len, sizeof(T));
         const auto &tin(iax==0? in : out);
+#ifdef POCKETFFT_RVV
+        if (rvv::nd_any(exec, tin, out, axes[iax], *plan, fct)) return;
+#endif
+        auto storage = alloc_tmp<T0>(in.shape(), len, sizeof(T));
         multi_iter<vlen> it(tin, out, axes[iax]);
-#ifndef POCKETFFT_NO_VECTORS
+#if !defined(POCKETFFT_NO_VECTORS) && !defined(POCKETFFT_RVV)
         if (vlen>1)
           while (it.remaining()>=vlen)
             {
@@ -3661,6 +3543,9 @@ template <typename T, size_t vlen> void copy_FHT(const multi_iter<vlen> &it,
 
 struct ExecHartley
   {
+#ifdef POCKETFFT_RVV
+  rvv::real_order rvv_order() const { return {rvv::real_order::hartley, false, false}; }
+#endif
   template <typename T0, typename T, size_t vlen> void operator () (
     const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out,
     T * buf, const pocketfft_r<T0> &plan, T0 fct) const
@@ -3672,6 +3557,9 @@ struct ExecHartley
   };
 struct ExecFHT
   {
+#ifdef POCKETFFT_RVV
+  rvv::real_order rvv_order() const { return {rvv::real_order::fht, false, false}; }
+#endif
   template <typename T0, typename T, size_t vlen> void operator () (
     const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out,
     T * buf, const pocketfft_r<T0> &plan, T0 fct) const
@@ -3708,9 +3596,12 @@ template<typename T> POCKETFFT_NOINLINE void general_r2c(
     util::thread_count(nthreads, in.shape(), axis, VLEN<T>::val),
     [&] {
     constexpr auto vlen = VLEN<T>::val;
+#ifdef POCKETFFT_RVV
+    if (rvv::nd_r2c(in, out, axis, *plan, fct, forward)) return;
+#endif
     auto storage = alloc_tmp<T>(in.shape(), len, sizeof(T));
     multi_iter<vlen> it(in, out, axis);
-#ifndef POCKETFFT_NO_VECTORS
+#if !defined(POCKETFFT_NO_VECTORS) && !defined(POCKETFFT_RVV)
     if (vlen>1)
       while (it.remaining()>=vlen)
         {
@@ -3742,15 +3633,6 @@ template<typename T> POCKETFFT_NOINLINE void general_r2c(
       plan->exec(tdata, fct, true);
       out[it.oofs(0)].Set(tdata[0]);
       size_t i=1, ii=1;
-#ifdef POCKETFFT_RVV
-      if (len>2 && it.stride_out()==ptrdiff_t(sizeof(cmplx<T>)) && rvv::enabled())
-        {
-        size_t npairs = (len-1)/2;
-        rvv::unpack_halfcomplex(reinterpret_cast<cmplx<rvv::real_t<T>> *>(&out[it.oofs(0)]), tdata, npairs, !forward);
-        i += 2*npairs; ii += npairs;
-        }
-      else
-#endif
       if (forward)
         for (; i<len-1; i+=2, ++ii)
           out[it.oofs(ii)].Set(tdata[i], tdata[i+1]);
@@ -3772,9 +3654,12 @@ template<typename T> POCKETFFT_NOINLINE void general_c2r(
     util::thread_count(nthreads, in.shape(), axis, VLEN<T>::val),
     [&] {
       constexpr auto vlen = VLEN<T>::val;
+#ifdef POCKETFFT_RVV
+      if (rvv::nd_c2r(in, out, axis, *plan, fct, forward)) return;
+#endif
       auto storage = alloc_tmp<T>(out.shape(), len, sizeof(T));
       multi_iter<vlen> it(in, out, axis);
-#ifndef POCKETFFT_NO_VECTORS
+#if !defined(POCKETFFT_NO_VECTORS) && !defined(POCKETFFT_RVV)
       if (vlen>1)
         while (it.remaining()>=vlen)
           {
@@ -3813,15 +3698,6 @@ template<typename T> POCKETFFT_NOINLINE void general_c2r(
         tdata[0]=in[it.iofs(0)].r;
         {
         size_t i=1, ii=1;
-#ifdef POCKETFFT_RVV
-        if (len>2 && it.stride_in()==ptrdiff_t(sizeof(cmplx<T>)) && rvv::enabled())
-          {
-          size_t npairs = (len-1)/2;
-          rvv::pack_halfcomplex(reinterpret_cast<rvv::real_t<T> *>(tdata), &in[it.iofs(0)], npairs, forward);
-          i += 2*npairs; ii += npairs;
-          }
-        else
-#endif
         if (forward)
           for (; i<len-1; i+=2, ++ii)
             {
@@ -3846,6 +3722,9 @@ template<typename T> POCKETFFT_NOINLINE void general_c2r(
 struct ExecR2R
   {
   bool r2h, forward;
+#ifdef POCKETFFT_RVV
+  rvv::real_order rvv_order() const { return {rvv::real_order::fftpack, !r2h, r2h!=forward}; }
+#endif
 
   template <typename T0, typename T, size_t vlen> void operator () (
     const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out, T * buf,
@@ -4080,6 +3959,9 @@ template<typename T> void r2r_genuine_fht(const shape_t &shape,
     }
   }
 
+#ifdef POCKETFFT_RVV
+} // namespace POCKETFFT_RVV_ABI
+#endif
 } // namespace detail
 
 using detail::FORWARD;

@@ -1,4 +1,4 @@
-# Source this file: . /home/user/harness/env.sh
+# Source this file: . harness/env.sh
 # Toolchains
 export RV_GCC=riscv64-linux-gnu-gcc
 export RV_GXX=riscv64-linux-gnu-g++
@@ -11,9 +11,9 @@ export RV_CLANG_FLAGS="--target=riscv64-linux-gnu --gcc-toolchain=/usr -isystem 
 if [ -x /opt/riscv-gcc-bootlin/bin/riscv64-linux-gcc ]; then export RV_GCC15=/opt/riscv-gcc-bootlin/bin/riscv64-linux-gcc; export RV_GXX15=/opt/riscv-gcc-bootlin/bin/riscv64-linux-g++; export RV_GFORTRAN15=/opt/riscv-gcc-bootlin/bin/riscv64-linux-gfortran; export RV_SYSROOT15=/opt/riscv-gcc-bootlin/riscv64-buildroot-linux-gnu/sysroot; fi
 # aarch64 cross (for cross-ISA comparison)
 export A64_GCC=aarch64-linux-gnu-gcc; export A64_GXX=aarch64-linux-gnu-g++; export A64_SYSROOT=/usr/aarch64-linux-gnu
-export RVVCLASS_PLUGIN=/home/user/harness/plugins/librvvclass.so
+export RVVCLASS_PLUGIN=${RVVCLASS_PLUGIN:-$(dirname "${BASH_SOURCE[0]}")/../build/plugins/librvvclass.so}
 # QEMU (prefer our build with plugins)
-if [ -x /opt/qemu/bin/qemu-riscv64 ]; then export QEMU_RV=/opt/qemu/bin/qemu-riscv64; export QEMU_AARCH64=/opt/qemu/bin/qemu-aarch64; export QEMU_X86=/opt/qemu/bin/qemu-x86_64; export QEMU_PLUGINS=/home/user/research/work/qemu/build/tests/tcg/plugins; export QEMU_CONTRIB_PLUGINS=/home/user/research/work/qemu/build/contrib/plugins; else export QEMU_RV=qemu-riscv64; fi
+if [ -x /opt/qemu/bin/qemu-riscv64 ]; then export QEMU_RV=/opt/qemu/bin/qemu-riscv64; export QEMU_AARCH64=/opt/qemu/bin/qemu-aarch64; export QEMU_X86=/opt/qemu/bin/qemu-x86_64; export QEMU_PLUGINS=${QEMU_BUILD:-/home/user/env/qemu-11.1.3/build}/tests/tcg/plugins; export QEMU_CONTRIB_PLUGINS=${QEMU_BUILD:-/home/user/env/qemu-11.1.3/build}/contrib/plugins; else export QEMU_RV=qemu-riscv64; fi
 # Default march strings
 export RV_MARCH_BASE=rv64gc_zba_zbb_zbs
 export RV_MARCH_V=rv64gcv_zba_zbb_zbs

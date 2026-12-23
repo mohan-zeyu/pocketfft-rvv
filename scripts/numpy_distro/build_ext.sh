@@ -23,8 +23,8 @@
 #                  (V everywhere: the compiler may use vector instructions anywhere, so no V -> SIGILL)
 #
 # parameters (environment)
-#   PFFT_HEADERS   directory holding pocketfft_hdronly.h, pocketfft_rvv.h, pocketfft_rvv_real.h
-#                  (default: the three files of git HEAD, extracted into $WORK/headers-HEAD)
+#   PFFT_HEADERS   directory holding pocketfft_hdronly.h and pocketfft_rvv.h
+#                  (default: the two files of git HEAD, extracted into $WORK/headers-HEAD)
 #   CXX            C++ cross compiler, may contain options (default: riscv64-linux-gnu-g++-14;
 #                  e.g. CXX="clang++-20 --target=riscv64-linux-gnu")
 #   MARCH          -march of the rvv variant            (default: rv64gc, the distribution baseline)
@@ -63,7 +63,8 @@ if [ "$REPORT_ONLY" = 1 ]; then
 elif [ -z "${PFFT_HEADERS:-}" ]; then
   PFFT_HEADERS=$WORK/headers-HEAD
   mkdir -p "$PFFT_HEADERS"
-  for h in pocketfft_hdronly.h pocketfft_rvv.h pocketfft_rvv_real.h; do
+  rm -f "$PFFT_HEADERS"/pocketfft*.h
+  for h in pocketfft_hdronly.h pocketfft_rvv.h; do
     git -C "$ND_ROOT" show "HEAD:$h" > "$PFFT_HEADERS/$h"
   done
   HEADERS_ORIGIN="git HEAD $(git -C "$ND_ROOT" rev-parse --short HEAD)"
@@ -124,7 +125,8 @@ build_one() {
   if [ "$hdrsrc" = vendored ]; then
     cp "$VENDORED" "$bdir/pocketfft/pocketfft_hdronly.h"
   else
-    cp "$PFFT_HEADERS"/pocketfft*.h "$bdir/pocketfft/"
+    rm -f "$bdir"/pocketfft/pocketfft*.h
+    cp "$PFFT_HEADERS"/pocketfft_hdronly.h "$PFFT_HEADERS"/pocketfft_rvv.h "$bdir/pocketfft/"
   fi
   local so=$bdir/$EXT_NAME
   local cmd="$CXX -std=c++17 -fPIC -fvisibility=hidden -DNDEBUG -march=$march -mabi=lp64d $CXXFLAGS_COMMON $defs $extra \

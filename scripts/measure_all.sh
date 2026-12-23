@@ -1,6 +1,6 @@
 #!/bin/bash
 # Final instruction-count matrix -> results/final_insns.csv (variant,compiler,cache,kind,type,n,vlen,insns)
-cd /home/user/fft-rvv; OUT=results/final_insns.csv; echo "variant,compiler,cache,kind,type,n,vlen,insns_per_transform" > $OUT
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1; OUT=results/final_insns.csv; echo "variant,compiler,cache,kind,type,n,vlen,insns_per_transform" > $OUT
 SIZES="1024 4096 65536 1048576"
 for cache in 0 16; do for cc in clang gcc; do
   pre=c${cache}; sc=build/${pre}_scalar_${cc}_rv64gc; rv=build/${pre}_rvv_${cc}

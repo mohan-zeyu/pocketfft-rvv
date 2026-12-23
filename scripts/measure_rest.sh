@@ -1,7 +1,7 @@
 #!/bin/bash
 # Remainder of the final matrix, run 3 jobs in parallel: cache=16 API rows (sizes 1k/4k/64k; 1M for clang c2c only),
 # kernel (x2c) rows, and the 3 missing cache=0 rows. Each job writes one CSV row file; rows are appended at the end.
-cd /home/user/fft-rvv; P=results/final_parts
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1; P=results/final_parts
 job(){ # variant compiler cache kind type n vlen bin
   local out="$P/$1_$2_$3_$4_$5_$6_$7.row"; [ -s "$out" ] && return
   local fwd=1; [ "$4" = c2r ] && fwd=0; local v=$7; [ "$v" = "-" ] && v=256

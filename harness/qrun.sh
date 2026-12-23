@@ -1,7 +1,7 @@
 #!/bin/bash
 # qrun.sh [-v VLEN] [-c cpu-extra] [-p insn|howvec|none] [-o out.csv] [-t tag] -- <riscv64 binary> [args...]
 # Runs a riscv64 binary under QEMU user-mode; optionally collects TCG plugin instruction statistics.
-. /home/user/harness/env.sh
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 VLEN=256; CPUX=""; PLUGIN=insn; OUT=""; TAG=""
 while [ $# -gt 0 ]; do case "$1" in
   -v) VLEN=$2; shift 2;; -c) CPUX=",$2"; shift 2;; -p) PLUGIN=$2; shift 2;; -o) OUT=$2; shift 2;; -t) TAG=$2; shift 2;; --) shift; break;; *) break;; esac; done

@@ -7,9 +7,7 @@ and dynamic instructions per call.
 Builds of bench/batch_dump.cpp:
   scalar            rv64gc, RVV compiled out                                   (CPU without V)
   dispatch          rv64gc unit, kernels selected at run time                  (VLEN 128 / 256 / 512)
-  whole             unit compiled with V: lines go one by one through the RVV kernels (the default)
-  whole-generic     the same with -DPOCKETFFT_RVV_KEEP_GENERIC_VECTORS: upstream's path, batches of four lines
-                    in 256-bit compiler-generated vectors                      (VLEN 256)
+  whole             unit compiled with V, no run-time check                      (VLEN 256)
 Counts: (instructions of 5 repetitions - instructions of 1) / 4, QEMU libinsn plugin. Each configuration's
 output is also compared with numpy.fft; the CSV holds the largest relative error.
 Without the plugin (PLUGIN_INSN unset, as in CI) only the comparison with NumPy is made and no file is written.
@@ -72,8 +70,7 @@ def main():
     names = []
     for comp in ("gcc", "clang"):
         if f"{comp}-whole" in tc.BUILDS:
-            tc.BUILDS[f"{comp}-whole-generic"] = tc.BUILDS[f"{comp}-whole"] + ["-DPOCKETFFT_RVV_KEEP_GENERIC_VECTORS"]
-            names += [f"{comp}-scalar", f"{comp}-dispatch", f"{comp}-whole", f"{comp}-whole-generic"]
+            names += [f"{comp}-scalar", f"{comp}-dispatch", f"{comp}-whole"]
     exes = tc.build(names, os.path.join(tc.ROOT, "build", "batch"), src="bench/batch_dump.cpp", exe="batch_dump")
     ver = {"gcc": tc.version(tc.GXX) if tc.GXX else "", "clang": tc.version(a.clang) if a.clang else ""}
     jobs = []

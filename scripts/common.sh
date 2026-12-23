@@ -26,8 +26,8 @@ FFTW_A64=$WORK/fftw-aarch64
 QEMU_RV=${QEMU_RV:-/opt/qemu/bin/qemu-riscv64}
 QEMU_A64=${QEMU_A64:-/opt/qemu/bin/qemu-aarch64}
 QEMU_X86=${QEMU_X86:-/opt/qemu/bin/qemu-x86_64}
-PLUGIN_INSN=${PLUGIN_INSN:-/home/user/research/work/qemu/build/tests/tcg/plugins/libinsn.so}
-PLUGIN_RVVCLASS=${PLUGIN_RVVCLASS:-/home/user/harness/plugins/librvvclass.so}
+PLUGIN_INSN=${PLUGIN_INSN:-}                  # libinsn.so of a QEMU build tree (build/tests/tcg/plugins)
+PLUGIN_RVVCLASS=${PLUGIN_RVVCLASS:-$BUILD/plugins/librvvclass.so}   # plugins/build.sh
 RV_CPU_BASE=${RV_CPU_BASE:-"rv64,v=true,elen=64,zba=true,zbb=true,zbs=true"}
 rv_cpu() { echo "$RV_CPU_BASE,vlen=$1"; }
 

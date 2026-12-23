@@ -272,7 +272,7 @@ static int check(int argc, char **argv)
   if (argc>3) { dio.out = fopen(argv[3], "wb"); if (!dio.out) { perror(argv[3]); return 1; } }
   if (argc>4) { dio.cmp = fopen(argv[4], "rb"); if (!dio.cmp) { perror(argv[4]); return 1; } }
 #ifdef POCKETFFT_RVV
-  printf("build: RVV enabled (runtime enabled()=%d, vlmax e64m1=%zu)\n", int(detail::rvv::enabled()), detail::rvv::traits<double,1>::vlmax());
+  printf("build: RVV enabled (runtime enabled()=%d)\n", int(detail::rvv::enabled()));
 #else
   printf("build: scalar (no RVV)\n");
 #endif
@@ -290,7 +290,7 @@ static int check(int argc, char **argv)
   printf("worst float : r2c l2=%.3g max=%.3g | c2r l2=%.3g max=%.3g\n", wff.l2, wff.maxabs, wbf.l2, wbf.maxabs);
   if (dio.cmp) printf("cross-build comparison: worst rel diff %.3g (n=%zu %s %s)\n", dio.worst, dio.worst_n, dio.worst_typ?"float":"double", dio.worst_what);
   bool nd = test_nd<double>(1e-13) && test_nd<float>(2e-5);
-  printf("multi-D (generic vector path) check: %s\n", nd ? "ok" : "FAILED");
+  printf("multi-D check: %s\n", nd ? "ok" : "FAILED");
   ok &= nd;
   printf("%s\n", ok ? "ALL PASSED" : "FAILURES");
   if (dio.out) fclose(dio.out);
