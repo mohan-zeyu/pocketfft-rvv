@@ -13,7 +13,6 @@
  *      Needs per-function target support for intrinsics: GCC >= 14 or clang >= 19, Linux, rv64 with D.
  *
  * Macros: POCKETFFT_NO_RVV compiles the RVV code out, and so does pocketfft's own POCKETFFT_NO_VECTORS.
- * POCKETFFT_RVV_NO_DISPATCH disables mode (2) only.
  * At run time the environment variable POCKETFFT_DISABLE_RVV (any value) selects the scalar code
  * (A/B measurements with one binary).
  * GCC 14 cannot compile vector intrinsics with -flto (internal errors at link time): add -fno-lto for the files that
@@ -27,7 +26,7 @@
  *   evenplan, oddplan           real transforms on top of them
  *   plan_c, plan_r              what pocketfft_c and pocketfft_r use
  *   line_groups, line_pair      arrays: which lines to transform together, by which thread, from where to where
- *   c2c_lines, r2c_lines, c2r_lines, dct_lines    the arrays of these four transforms, short lines also one by one
+ *   c2c_lines, r2c_lines, c2r_lines, dct_lines, dct4_lines    the arrays of these transforms, in lock step or line by line
  *   side_by_side, *_job         all transforms with real results in lock step: DCT and DST 1-4, Hartley, FFTPACK's order
  *   nd_any, nd_r2c, nd_c2r      entry points for the drivers in pocketfft_hdronly.h
  *
@@ -42,19 +41,41 @@
 #  if defined(__riscv_vector)         // also for the subsets of V for embedded cores, which are not enough
 #    if defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000) && defined(__riscv_v_elen_fp) && (__riscv_v_elen_fp >= 64)
 #      define POCKETFFT_RVV 1
-#      define POCKETFFT_RVV_ABI rvv3_static
+#      define POCKETFFT_RVV_MODE static
 #      define POCKETFFT_RVV_TARGET
 #    endif
-#  elif !defined(POCKETFFT_RVV_NO_DISPATCH) && defined(__linux__) && (__riscv_xlen == 64) \
+#  elif defined(__linux__) && (__riscv_xlen == 64) \
         && defined(__riscv_flen) && (__riscv_flen >= 64) \
         && ((defined(__clang__) && (__clang_major__ >= 19)) || (!defined(__clang__) && defined(__GNUC__) && (__GNUC__ >= 14)))
 #    define POCKETFFT_RVV 1
 #    define POCKETFFT_RVV_DISPATCH 1
-#    define POCKETFFT_RVV_ABI rvv3_dispatch
+#    define POCKETFFT_RVV_MODE dispatch
 #    define POCKETFFT_RVV_TARGET __attribute__((target("arch=+v")))
 #  endif
 #endif
 #ifdef POCKETFFT_RVV
+// The name of the inline namespace around pocketfft::detail: version, mode, and the options that change plans or shared functions. Files that
+// differ in one of them must not use each other's.
+#if defined(POCKETFFT_NO_MULTITHREADING)
+#define POCKETFFT_RVV_THREADS _1thread
+#elif defined(POCKETFFT_PTHREADS)
+#define POCKETFFT_RVV_THREADS _pthreads
+#else
+#define POCKETFFT_RVV_THREADS
+#endif
+#ifdef POCKETFFT_USE_POSIX_MEMALIGN
+#define POCKETFFT_RVV_ALLOC _memalign
+#else
+#define POCKETFFT_RVV_ALLOC
+#endif
+#ifdef POCKETFFT_NO_EXCEPTIONS
+#define POCKETFFT_RVV_FAIL _abort
+#else
+#define POCKETFFT_RVV_FAIL
+#endif
+#define POCKETFFT_RVV_JOIN(a, b, c, d) rvv4_##a##b##c##d
+#define POCKETFFT_RVV_NAME(a, b, c, d) POCKETFFT_RVV_JOIN(a, b, c, d)
+#define POCKETFFT_RVV_ABI POCKETFFT_RVV_NAME(POCKETFFT_RVV_MODE, POCKETFFT_RVV_THREADS, POCKETFFT_RVV_ALLOC, POCKETFFT_RVV_FAIL)
 #include <riscv_vector.h>
 #include <atomic>
 #include <cmath>
@@ -72,30 +93,30 @@
 // ELEN >= 64 (#if __riscv_v_elen >= 64 in its riscv_vector.h); the builtins behind them are available to
 // target("arch=+v") functions, so supply the missing macros in dispatch mode.
 #if defined(POCKETFFT_RVV_DISPATCH) && defined(__clang__) && !defined(__riscv_vsetvl_e64m1)
-#define __riscv_vsetvl_e64m1(avl) __builtin_rvv_vsetvli((size_t)(avl), 3, 0)
-#define __riscv_vsetvl_e64m2(avl) __builtin_rvv_vsetvli((size_t)(avl), 3, 1)
+#define __riscv_vsetvl_e64m1(avl) __builtin_rvv_vsetvli(static_cast<size_t>(avl), 3, 0)
+#define __riscv_vsetvl_e64m2(avl) __builtin_rvv_vsetvli(static_cast<size_t>(avl), 3, 1)
 #define __riscv_vsetvlmax_e64m1() __builtin_rvv_vsetvlimax(3, 0)
 #define __riscv_vsetvlmax_e64m2() __builtin_rvv_vsetvlimax(3, 1)
 #endif
-// Force inlining of the small functions: GCC's size estimate for functions taking RVV types is huge and it
-// otherwise leaves traits::add etc. out of line ("max-inline-insns-single limit reached").
+// Every small function that vector code calls needs this. GCC otherwise leaves traits::add etc. out of line, because its size
+// estimate for functions with RVV types is huge ("max-inline-insns-single limit reached"). And with dispatch it never inlines a
+// function without V into one with V: std::min() would be a call in every iteration, with vector registers saved around it.
 #define POCKETFFT_RVV_INLINE inline __attribute__((always_inline)) POCKETFFT_RVV_TARGET
-// Every out-of-line function with vector code: the target attribute (empty in whole-program mode) and, for GCC, no scheduling
-// before register allocation: it hoists all vector loads to the loop top and spills.
-#if defined(__GNUC__) && !defined(__clang__)
-#define POCKETFFT_RVV_ENTRY __attribute__((optimize("no-schedule-insns"))) POCKETFFT_RVV_TARGET
-#else
-#define POCKETFFT_RVV_ENTRY POCKETFFT_RVV_TARGET
-#endif
 #endif // POCKETFFT_RVV
 #endif // POCKETFFT_RVV_GATE_H
 
-#if !defined(POCKETFFT_RVV_GATE_ONLY) && !defined(POCKETFFT_RVV_H)
-#define POCKETFFT_RVV_H
+#ifndef POCKETFFT_RVV_GATE_ONLY
 #ifdef POCKETFFT_RVV
 namespace rvv {
 
-// Runtime availability of the V extension, evaluated once. Every hook in pocketfft_hdronly.h tests it before it enters
+// The kernels of some boards report V for the draft V 0.7.1. There, "ta, ma" are reserved bits, so that vtype becomes negative (vill).
+POCKETFFT_RVV_TARGET inline bool ratified()
+  {
+  long vtype;
+  __asm__ volatile ("vsetvli %0, zero, e8, m1, ta, ma\n\tcsrr %0, vtype" : "=r" (vtype) : : "vl", "vtype");
+  return vtype>=0;
+  }
+// Runtime availability of the V extension, evaluated once. Every hook in pocketfft_hdronly.h tests it before it enters the rest of
 // namespace rvv, which is what makes a dispatch-mode binary safe on a CPU without V.
 inline bool enabled()
   {
@@ -104,13 +125,16 @@ inline bool enabled()
 #if defined(__linux__)
     if (std::getenv("POCKETFFT_DISABLE_RVV")) return false;
     unsigned long hw = getauxval(AT_HWCAP);
-    return (hw & (1UL << ('V' - 'A'))) != 0;   // COMPAT_HWCAP_ISA_V: the kernel has V enabled for this task
+    if ((hw & (1UL << ('V' - 'A'))) == 0) return false;   // COMPAT_HWCAP_ISA_V: the kernel has V enabled for this task
+    return ratified();
 #else
     return true;                               // whole-program V build on a non-Linux system
 #endif
     }();
   return ok;
   }
+
+POCKETFFT_RVV_INLINE size_t least(size_t a, size_t b) { return b<a ? b : a; }
 
 // ---- vectors -----------------------------------------------------------------------------------------------------
 template<typename T, size_t LMUL> struct traits;
@@ -220,8 +244,8 @@ template<typename T> struct tw_vec              // one twiddle per lane
 template<typename T> struct tw_one              // the same twiddle for all lanes, read from the table
   {
   const T *w;
-  T cos(ptrdiff_t j) const { return w[(2*j-2)*tw_chunk<T>()]; }
-  T sin(ptrdiff_t j) const { return w[(2*j-1)*tw_chunk<T>()]; }
+  POCKETFFT_RVV_INLINE T cos(ptrdiff_t j) const { return w[(2*j-2)*tw_chunk<T>()]; }
+  POCKETFFT_RVV_INLINE T sin(ptrdiff_t j) const { return w[(2*j-1)*tw_chunk<T>()]; }
   template<typename R, typename Out> static POCKETFFT_RVV_INLINE void put(tw_one t, const Out &o, ptrdiff_t j, typename R::vec a, typename R::vec b, size_t vl)
     {
     const T x = t.cos(j), y = t.sin(j);
@@ -250,13 +274,20 @@ template<typename R_, typename In, typename Out, typename Tw> struct ctx
     { \
     using R = typename C::R; using T = typename R::T; using vec = typename R::vec; (void)sizeof(T); \
     const size_t vl = c.vl;
-#define PFR_RD(v, j) const auto v##_t = c.in.get(j, vl); const vec v##r = c.in.re(v##_t, vl), v##i = c.in.im(v##_t, vl)
+// GCC's scheduler moves all loads to the beginning and all stores to the end, and starts all sums at the same time. The larger radices have no
+// registers left for that. Loads and stores do not move across this.
+#if defined(__clang__)
+#define PFR_FENCE
+#else
+#define PFR_FENCE __asm__ volatile ("" : : : "memory")
+#endif
+#define PFR_RD(v, j) const auto v##_t = c.in.get(j, vl); const vec v##r = c.in.re(v##_t, vl), v##i = c.in.im(v##_t, vl); PFR_FENCE
 #define PFR_ADD(o, a, b) const vec o##r = R::add(a##r, b##r, vl), o##i = R::add(a##i, b##i, vl)
 #define PFR_SUB(o, a, b) const vec o##r = R::sub(a##r, b##r, vl), o##i = R::sub(a##i, b##i, vl)
 #define PFR_ADDMI(o, a, b) const vec o##r = R::add(a##r, b##i, vl), o##i = R::sub(a##i, b##r, vl)   /* a - i*b */
 #define PFR_SUBMI(o, a, b) const vec o##r = R::sub(a##r, b##i, vl), o##i = R::add(a##i, b##r, vl)   /* a + i*b */
-#define PFR_ST0(v) c.out.put(0, v##r, v##i, vl)
-#define PFR_ST(j, v) c.put(j, v##r, v##i)
+#define PFR_ST0(v) c.out.put(0, v##r, v##i, vl); PFR_FENCE
+#define PFR_ST(j, v) c.put(j, v##r, v##i); PFR_FENCE
 
 struct bf2
   {
@@ -405,11 +436,16 @@ template<typename T> struct bfg
     PFR_RD(a,0);
     vec xr = ar, xi = ai;
     T *t = tmp;
-    for (size_t j=1; j<=h; ++j, t+=4*vl)
+    for (size_t j=1; j<=h; )                    // the sum of all legs in parts of 16: one running sum of similar numbers collects errors of one sign
       {
-      PFR_RD(b,ptrdiff_t(j)); PFR_RD(e,ptrdiff_t(ip-j)); PFR_ADD(p,b,e); PFR_SUB(d,b,e);
-      R::store(t, pr, vl); R::store(t+vl, pi, vl); R::store(t+2*vl, dr, vl); R::store(t+3*vl, di, vl);
-      xr = R::add(xr, pr, vl); xi = R::add(xi, pi, vl);
+      vec yr = R::set(T(0), vl), yi = yr;
+      for (const size_t e_=least(j+15, h); j<=e_; ++j, t+=4*vl)
+        {
+        PFR_RD(b,ptrdiff_t(j)); PFR_RD(e,ptrdiff_t(ip-j)); PFR_ADD(p,b,e); PFR_SUB(d,b,e);
+        R::store(t, pr, vl); R::store(t+vl, pi, vl); R::store(t+2*vl, dr, vl); R::store(t+3*vl, di, vl);
+        yr = R::add(yr, pr, vl); yi = R::add(yi, pi, vl);
+        }
+      xr = R::add(xr, yr, vl); xi = R::add(xi, yi, vl);
       }
     PFR_ST0(x);
     for (size_t u=1; u<=h; u+=2)
@@ -448,7 +484,7 @@ POCKETFFT_RVV_INLINE void put2_f64(double *p, vfloat64m2_t a, vfloat64m2_t b, si
 POCKETFFT_RVV_INLINE void put2_f64(float *p, vfloat64m2_t a, vfloat64m2_t b, size_t vl)
   { __riscv_vsseg2e32_v_f32m1x2(p, __riscv_vcreate_v_f32m1x2(__riscv_vfncvt_f_f_w_f32m1(a, vl), __riscv_vfncvt_f_f_w_f32m1(b, vl)), vl); }
 // w[t] = (sc*cos x, ss*sin x), or (ss*sin x, sc*cos x) if swap, with x = (r0+t*step) * (kh+kl) in [0, pi/4]
-template<typename T0> POCKETFFT_RVV_ENTRY inline void sincos_run(T0 *w, size_t cnt, double r0, double step, double kh, double kl,
+template<typename T0> POCKETFFT_RVV_TARGET inline void sincos_run(T0 *w, size_t cnt, double r0, double step, double kh, double kl,
   double sc, double ss, bool swap)
   {
 #define PFR_HORNER(p, c) p = __riscv_vfadd_vf_f64m2(__riscv_vfmul_vv_f64m2(p, z, vl), c, vl)
@@ -480,7 +516,7 @@ template<typename T0> POCKETFFT_RVV_ENTRY inline void sincos_run(T0 *w, size_t c
 #undef PFR_HORNER
   }
 // w[t] = (sr*w[c-t].r, si*w[c-t].i) for first <= t <= last, components of the source exchanged if swap
-template<typename T0> POCKETFFT_RVV_ENTRY inline void mirror(T0 *w, size_t first, size_t last, size_t c, T0 sr, T0 si, bool swap)
+template<typename T0> POCKETFFT_RVV_TARGET inline void mirror(T0 *w, size_t first, size_t last, size_t c, T0 sr, T0 si, bool swap)
   {
   using R = traits<T0,1>;
   const T0 *a = w+2*(c-first)+(swap ? 1 : 0), *b = w+2*(c-first)+(swap ? 0 : 1); const ptrdiff_t bs = -ptrdiff_t(2*sizeof(T0));
@@ -516,12 +552,14 @@ template<typename T0> void roots(T0 *w, size_t n, size_t last, size_t m=1)
 // ---- memory at a distance in bytes ------------------------------------------------------------------------------------------------
 template<typename T> inline T *at(void *p, ptrdiff_t o) { return reinterpret_cast<T *>(static_cast<char *>(p)+o); }
 template<typename T> inline const T *at(const void *p, ptrdiff_t o) { return reinterpret_cast<const T *>(static_cast<const char *>(p)+o); }
+template<typename T> POCKETFFT_RVV_INLINE T *vat(void *p, ptrdiff_t o) { return reinterpret_cast<T *>(static_cast<char *>(p)+o); }         // in vector code
+template<typename T> POCKETFFT_RVV_INLINE const T *vat(const void *p, ptrdiff_t o) { return reinterpret_cast<const T *>(static_cast<const char *>(p)+o); }
 // one line of complex numbers st bytes apart -> separate arrays
-template<typename T0> POCKETFFT_RVV_ENTRY void gather_split(T0 *r, T0 *i, const T0 *p, ptrdiff_t st, size_t n)
+template<typename T0> POCKETFFT_RVV_TARGET void gather_split(T0 *r, T0 *i, const T0 *p, ptrdiff_t st, size_t n)
   {
   using R = traits<T0,1>;
   for (size_t k=0, vl; k<n; k+=vl)
-    { vl = R::setvl(n-k); R::store(r+k, R::loads(at<T0>(p, ptrdiff_t(k)*st), st, vl), vl); R::store(i+k, R::loads(at<T0>(p, ptrdiff_t(k)*st)+1, st, vl), vl); }
+    { vl = R::setvl(n-k); R::store(r+k, R::loads(vat<T0>(p, ptrdiff_t(k)*st), st, vl), vl); R::store(i+k, R::loads(vat<T0>(p, ptrdiff_t(k)*st)+1, st, vl), vl); }
   }
 
 // ---- passes ------------------------------------------------------------------------------------------------------------
@@ -532,8 +570,8 @@ template<typename T0> struct twtab
   {
   const T0 *w; size_t legs;
   static size_t size(size_t legs, size_t ido) { const size_t C = size_t(tw_chunk<T0>()); return 2*legs*((ido+C-1)&~(C-1)); }
-  const T0 *chunk(size_t i) const { return w+2*legs*i; }                       // i: first lane of a chunk
-  tw_one<T0> at(size_t i) const { const size_t k = i&size_t(tw_chunk<T0>()-1); return {chunk(i-k)+k}; }
+  POCKETFFT_RVV_INLINE const T0 *chunk(size_t i) const { return w+2*legs*i; }                       // i: first lane of a chunk
+  POCKETFFT_RVV_INLINE tw_one<T0> at(size_t i) const { const size_t k = i&size_t(tw_chunk<T0>()-1); return {chunk(i-k)+k}; }
   };
 template<typename BF, typename T> struct one_twiddle            // fixed radix: load them into registers
   {
@@ -557,17 +595,22 @@ template<typename T> struct one_twiddle<bfg<T>, T>
 // 0 <= i < ido; the twiddles depend on i and j only. From the second pass on the lanes run along k: consecutive elements with one
 // and the same twiddle. Segment loads and stores occur in the first and last pass only and stay at LMUL 1: larger groups cost more
 // than their share on several cores.
+// The price of a register group does not depend on the number of its active lanes, so loops of a single vector use one register.
+// cnt: the most lanes that they need at once
+template<typename T0> POCKETFFT_RVV_INLINE bool one_register(size_t cnt) { return cnt<=traits<T0,1>::vlmax(); }
+// lanes along the twiddles: at most a chunk of them at once
+template<typename T0> POCKETFFT_RVV_INLINE bool one_register_tw(size_t cnt) { return one_register<T0>(least(cnt, size_t(tw_chunk<T0>()))); }
 // first pass (l1 = 1): lanes along i; from interleaved numbers or separate arrays
 template<typename R, bool swap> POCKETFFT_RVV_INLINE in_seg<R,swap> lanes_from(const in_seg<R,swap> &a, size_t i) { return {a.p+2*i, a.leg}; }
 template<typename R> POCKETFFT_RVV_INLINE in_unit<R> lanes_from(const in_unit<R> &a, size_t i) { return {a.r+i, a.i+i, a.leg}; }
-template<typename T0, typename BF, typename In> POCKETFFT_RVV_ENTRY void pass_first(const BF bf, size_t ido, const In in, T0 *qr, T0 *qi, const twtab<T0> tw)
+template<typename T0, typename BF, typename In> POCKETFFT_RVV_TARGET void pass_first(const BF bf, size_t ido, const In in, T0 *qr, T0 *qi, const twtab<T0> tw)
   {
   using R = traits<T0,1>; const size_t C = size_t(tw_chunk<T0>());
   const ptrdiff_t bo = ptrdiff_t(bf.ip*sizeof(T0));
   for (size_t i=0; i<ido; i+=C)
     {
     const T0 *w = tw.chunk(i);
-    for (size_t l=i, vl, end=std::min(i+C, ido); l<end; l+=vl, w+=vl)
+    for (size_t l=i, vl, end=least(i+C, ido); l<end; l+=vl, w+=vl)
       {
       vl = R::setvl(end-l);
       const ctx<R, In, out_strided<R>, tw_vec<T0>> c{vl, lanes_from(in, l), {qr+bf.ip*l, qi+bf.ip*l, 1, bo}, {w}};
@@ -575,10 +618,9 @@ template<typename T0, typename BF, typename In> POCKETFFT_RVV_ENTRY void pass_fi
       }
     }
   }
-template<typename T0, typename BF, typename Tw> POCKETFFT_RVV_INLINE void pass_mid1(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi,
+template<typename R, typename T0, typename BF, typename Tw> POCKETFFT_RVV_INLINE void pass_mid1(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi,
   T0 *qr, T0 *qi, const Tw &tw)
   {
-  using R = traits<T0,BF::lmul>;
   for (size_t k=0, vl; k<l1; k+=vl)
     {
     vl = R::setvl(l1-k);
@@ -586,24 +628,30 @@ template<typename T0, typename BF, typename Tw> POCKETFFT_RVV_INLINE void pass_m
     bf.run(c);
     }
   }
-template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void pass_mid(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi, T0 *qr, T0 *qi,
+template<typename R, typename T0, typename BF> POCKETFFT_RVV_INLINE void pass_mid_with(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi, T0 *qr, T0 *qi,
+  const twtab<T0> &tw)
+  {
+  pass_mid1<R>(bf, ido, l1, pr, pi, qr, qi, tw_none());
+  for (size_t i=1; i<ido; ++i)
+    pass_mid1<R>(bf, ido, l1, pr+l1*i, pi+l1*i, qr+l1*bf.ip*i, qi+l1*bf.ip*i, one_twiddle<BF,T0>::get(tw.at(i)));
+  }
+template<typename T0, typename BF> POCKETFFT_RVV_TARGET void pass_mid(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi, T0 *qr, T0 *qi,
   const twtab<T0> tw)
   {
-  pass_mid1(bf, ido, l1, pr, pi, qr, qi, tw_none());
-  for (size_t i=1; i<ido; ++i)
-    pass_mid1(bf, ido, l1, pr+l1*i, pi+l1*i, qr+l1*bf.ip*i, qi+l1*bf.ip*i, one_twiddle<BF,T0>::get(tw.at(i)));
+  if ((BF::lmul==1) || one_register<T0>(l1)) pass_mid_with<traits<T0,1>>(bf, ido, l1, pr, pi, qr, qi, tw);
+  else pass_mid_with<traits<T0,BF::lmul>>(bf, ido, l1, pr, pi, qr, qi, tw);
   }
 // inner pass with a k loop much shorter than the vectors: lanes along i, strided
-template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void pass_mid_i(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi, T0 *qr, T0 *qi,
-  const twtab<T0> tw)
+template<typename R, typename T0, typename BF> POCKETFFT_RVV_INLINE void pass_mid_i_with(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi, T0 *qr, T0 *qi,
+  const twtab<T0> &tw)
   {
-  using R = traits<T0,BF::lmul>; const size_t C = size_t(tw_chunk<T0>());
+  const size_t C = size_t(tw_chunk<T0>());
   const ptrdiff_t bi = ptrdiff_t(l1*sizeof(T0)), bo = bi*ptrdiff_t(bf.ip);
   for (size_t k=0; k<l1; ++k, ++pr, ++pi, ++qr, ++qi)
     for (size_t i=0; i<ido; i+=C)
       {
       const T0 *w = tw.chunk(i);
-      for (size_t l=i, vl, end=std::min(i+C, ido); l<end; l+=vl, w+=vl)
+      for (size_t l=i, vl, end=least(i+C, ido); l<end; l+=vl, w+=vl)
         {
         vl = R::setvl(end-l); const size_t p=l1*l, q=p*bf.ip;
         const ctx<R, in_strided<R>, out_strided<R>, tw_vec<T0>> c{vl, {pr+p, pi+p, ptrdiff_t(l1*ido), bi}, {qr+q, qi+q, ptrdiff_t(l1), bo}, {w}};
@@ -611,8 +659,14 @@ template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void pass_mid_i(const BF 
         }
       }
   }
+template<typename T0, typename BF> POCKETFFT_RVV_TARGET void pass_mid_i(const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi, T0 *qr, T0 *qi,
+  const twtab<T0> tw)
+  {
+  if ((BF::lmul==1) || one_register_tw<T0>(ido)) pass_mid_i_with<traits<T0,1>>(bf, ido, l1, pr, pi, qr, qi, tw);
+  else pass_mid_i_with<traits<T0,BF::lmul>>(bf, ido, l1, pr, pi, qr, qi, tw);
+  }
 // last pass (ido = 1): separate arrays -> interleaved numbers
-template<typename T0, typename BF, typename Swap, typename Scale> POCKETFFT_RVV_ENTRY void pass_last(const BF bf, Swap, Scale, size_t l1,
+template<typename T0, typename BF, typename Swap, typename Scale> POCKETFFT_RVV_TARGET void pass_last(const BF bf, Swap, Scale, size_t l1,
   const T0 *pr, const T0 *pi, T0 *out, T0 fct)
   {
   using R = traits<T0,1>;
@@ -631,11 +685,12 @@ template<typename T0, typename BF, typename Swap, typename Scale> POCKETFFT_RVV_
 template<typename T0> struct rows_mem
   {
   T0 *s; ptrdiff_t leg, row, blk;               // from one leg, butterfly, block of a pass to the next
-  bool swap;                                    // exchange re and im
+  size_t swap;                                  // all bits set: exchange re and im. No bool, for which compilers make two copies of the loops
+  rows_mem(T0 *s_, ptrdiff_t leg_, ptrdiff_t row_, ptrdiff_t blk_, bool sw) : s(s_), leg(leg_), row(row_), blk(blk_), swap(size_t(0)-size_t(sw)) {}
   template<typename R> POCKETFFT_RVV_INLINE in_unit<R> in(ptrdiff_t o, size_t l, size_t vl) const
-    { const T0 *a = s+o+2*l, *b = a+vl; return {swap ? b : a, swap ? a : b, leg}; }
+    { const T0 *a = s+o+2*l; return {a+(vl&swap), a+(vl&~swap), leg}; }
   template<typename R> POCKETFFT_RVV_INLINE out_unit<R> out(ptrdiff_t o, size_t l, size_t vl) const
-    { T0 *a = s+o+2*l, *b = a+vl; return {swap ? b : a, swap ? a : b, leg}; }
+    { T0 *a = s+o+2*l; return {a+(vl&swap), a+(vl&~swap), leg}; }
   };
 template<typename T0> struct rows_split
   {
@@ -643,11 +698,27 @@ template<typename T0> struct rows_split
   template<typename R> POCKETFFT_RVV_INLINE in_unit<R> in(ptrdiff_t o, size_t l, size_t) const { return {r+o+l, i+o+l, leg}; }
   template<typename R> POCKETFFT_RVV_INLINE out_unit<R> out(ptrdiff_t o, size_t l, size_t) const { return {r+o+l, i+o+l, leg}; }
   };
-template<typename T0, bool scale> struct rows_inter
+template<typename T0> struct rows_inter
   {
-  T0 *p; ptrdiff_t leg, row, blk; typename std::remove_const<T0>::type fct;
+  const T0 *p; ptrdiff_t leg, row, blk;
   template<typename R> POCKETFFT_RVV_INLINE in_seg<R,false> in(ptrdiff_t o, size_t l, size_t) const { return {p+o+2*l, leg}; }
-  template<typename R> POCKETFFT_RVV_INLINE out_seg<R,false,scale> out(ptrdiff_t o, size_t l, size_t) const { return {p+o+2*l, leg, fct}; }
+  };
+// Output 0 of a butterfly goes to p, output j > 0 to q + j*leg: the backward transform is the forward one with element k in row n-k,
+// but element 0 stays where it is.
+template<typename R, bool scale> struct out_turned
+  {
+  using T = typename R::T; using vec = typename R::vec;
+  T *p, *q; ptrdiff_t leg; T fct;
+  POCKETFFT_RVV_INLINE void put(ptrdiff_t j, vec a, vec b, size_t vl) const
+    {
+    if (scale) { a = R::mul(a, fct, vl); b = R::mul(b, fct, vl); }
+    R::sseg2(j==0 ? p : q+j*leg, a, b, vl);
+    }
+  };
+template<typename T0, bool scale> struct rows_result
+  {
+  T0 *p, *q; ptrdiff_t leg, row, blk; T0 fct;
+  template<typename R> POCKETFFT_RVV_INLINE out_turned<R,scale> out(ptrdiff_t o, size_t l, size_t) const { return {p+o+2*l, q+o+2*l, leg, fct}; }
   };
 template<typename R, typename BF, typename P, typename Q, typename Tw> POCKETFFT_RVV_INLINE void rows_butterfly(const BF bf, const P &p, ptrdiff_t po,
   const Q &q, ptrdiff_t qo, size_t lanes, const Tw &tw)
@@ -660,7 +731,7 @@ template<typename R, typename BF, typename P, typename Q, typename Tw> POCKETFFT
     bf.run(c);
     }
   }
-template<typename T0, typename BF, typename P, typename Q> POCKETFFT_RVV_ENTRY void rows_pass(const BF bf, size_t blocks, size_t ido, const P src, const Q dst,
+template<typename T0, typename BF, typename P, typename Q> POCKETFFT_RVV_TARGET void rows_pass(const BF bf, size_t blocks, size_t ido, const P src, const Q dst,
   size_t lanes, const twtab<T0> tw)
   {
   using R = traits<T0,1>;
@@ -675,7 +746,7 @@ template<typename T0, typename BF, typename P, typename Q> POCKETFFT_RVV_ENTRY v
   }
 // One row of a matrix, scratch format -> a column of the transposed one: element l goes to r[l*bs], i[l*bs] (bs in bytes), times
 // exp(-+ i(x + y[l])) with (ca, sa) = cos, sin x and cos y[], sin y[] in tb; + if sg = -1.
-template<typename T0> POCKETFFT_RVV_ENTRY void turn_row(const T0 *z, T0 *r, T0 *i, ptrdiff_t bs, const T0 *tb, T0 ca, T0 sa, T0 sg, size_t lanes)
+template<typename T0> POCKETFFT_RVV_TARGET void turn_row(const T0 *z, T0 *r, T0 *i, ptrdiff_t bs, const T0 *tb, T0 ca, T0 sa, T0 sg, size_t lanes)
   {
   using R = traits<T0,1>; using V = typename R::vec; constexpr ptrdiff_t B = tw_chunk<T0>();
   for (size_t l=0, vl; l<lanes; l+=vl)
@@ -683,16 +754,34 @@ template<typename T0> POCKETFFT_RVV_ENTRY void turn_row(const T0 *z, T0 *r, T0 *
     vl = R::setvl(lanes-l);
     const V cb = R::load(tb+l, vl), sb = R::load(tb+B+l, vl), x = R::load(z+2*l, vl), y = R::load(z+2*l+vl, vl);
     const V c = R::fms(R::mul(cb, ca, vl), sb, sa, vl), s = R::fma(R::mul(sb, sg*ca, vl), cb, sg*sa, vl);
-    R::stores(at<T0>(r, ptrdiff_t(l)*bs), bs, R::fma(R::mul(x, c, vl), y, s, vl), vl);
-    R::stores(at<T0>(i, ptrdiff_t(l)*bs), bs, R::fms(R::mul(y, c, vl), x, s, vl), vl);
+    R::stores(vat<T0>(r, ptrdiff_t(l)*bs), bs, R::fma(R::mul(x, c, vl), y, s, vl), vl);
+    R::stores(vat<T0>(i, ptrdiff_t(l)*bs), bs, R::fms(R::mul(y, c, vl), x, s, vl), vl);
     }
   }
-// one row, scratch format -> interleaved complex numbers
-template<typename T0> POCKETFFT_RVV_ENTRY inline void row_put(T0 *out, const T0 *s, size_t lanes, T0 fct)
+// a row of complex numbers outside, ls bytes apart; 0 is possible, too: one spectrum for all lanes
+template<typename T0> struct cx_row
+  {
+  T0 *p; ptrdiff_t ls;
+  template<typename R> POCKETFFT_RVV_INLINE void put(size_t l, typename R::vec a, typename R::vec b, size_t vl) const
+    {
+    if (ls==ptrdiff_t(2*sizeof(T0))) { R::sseg2(p+2*l, a, b, vl); return; }
+    T0 *const q = vat<T0>(p, ptrdiff_t(l)*ls);
+    R::stores(q, ls, a, vl); R::stores(q+1, ls, b, vl);
+    }
+  template<typename R> POCKETFFT_RVV_INLINE void get(size_t l, typename R::vec &a, typename R::vec &b, size_t vl) const
+    {
+    if (ls==ptrdiff_t(2*sizeof(T0))) { const auto v = R::lseg2(p+2*l, vl); a = R::get0(v); b = R::get1(v); return; }
+    T0 *const q = vat<T0>(p, ptrdiff_t(l)*ls);
+    a = R::loads(q, ls, vl); b = R::loads(q+1, ls, vl);
+    }
+  };
+template<typename T0> cx_row<T0> packed_row(T0 *p) { return {p, ptrdiff_t(2*sizeof(T0))}; }
+// scratch format -> such a row; factors fr and fi for the re and im parts
+template<typename T0, typename X> POCKETFFT_RVV_TARGET void cx_put_row(const X x, const T0 *z, size_t lanes, T0 fr, T0 fi)
   {
   using R = traits<T0,1>;
   for (size_t l=0, vl; l<lanes; l+=vl)
-    { vl = R::setvl(lanes-l); R::sseg2(out+2*l, R::mul(R::load(s+2*l, vl), fct, vl), R::mul(R::load(s+2*l+vl, vl), fct, vl), vl); }
+    { vl = R::setvl(lanes-l); x.template put<R>(l, R::mul(R::load(z+2*l, vl), fr, vl), R::mul(R::load(z+2*l+vl, vl), fi, vl), vl); }
   }
 
 // ---- scratch memory ----------------------------------------------------------------------------------------------------------
@@ -708,7 +797,12 @@ template<typename T0> inline size_t scratch_dist(size_t len)
 // transform would have to have its pages mapped and cleared anew.
 struct thread_block
   {
+#ifdef POCKETFFT_RVV_EXACT_SCRATCH     // for tests with guard pages: every block is on the heap and as large as was asked for
+  static constexpr size_t limit = 0, stack = sizeof(double);
+#else
   static constexpr size_t limit = size_t(1)<<20;            // bytes that a thread may keep
+  static constexpr size_t stack = 4096;                     // bytes that each function has on the stack
+#endif
   arr<char> mem; bool used;
   thread_block() : used(false) {}
   ~thread_block() { gone() = true; }
@@ -721,7 +815,7 @@ template<typename T> void grow(arr<T> &a, size_t n) { a.resize(0); a.resize(n); 
 template<typename T> class scratch_mem
   {
   private:
-    static constexpr size_t small = 4096/sizeof(T);
+    static constexpr size_t small = thread_block::stack/sizeof(T);
     alignas(64) T own[small];
     arr<T> heap; thread_block *kept; T *p; size_t sz;
     scratch_mem(const scratch_mem &) = delete;
@@ -745,7 +839,7 @@ template<typename T> class scratch_mem
       return p;
       }
   };
-template<typename T0> POCKETFFT_RVV_ENTRY inline size_t vlmax1() { return traits<T0,1>::vlmax(); }
+template<typename T0> POCKETFFT_RVV_TARGET inline size_t vlmax1() { return traits<T0,1>::vlmax(); }
 
 // ---- twiddle tables ------------------------------------------------------------------------------------------------------------
 // Tables of roots of unity with a regular structure are products of two short tables, calculated in double precision: with C lanes
@@ -753,7 +847,7 @@ template<typename T0> POCKETFFT_RVV_ENTRY inline size_t vlmax1() { return traits
 POCKETFFT_RVV_INLINE void put_f64(double *p, vfloat64m2_t a, size_t vl) { __riscv_vse64_v_f64m2(p, a, vl); }
 POCKETFFT_RVV_INLINE void put_f64(float *p, vfloat64m2_t a, size_t vl) { __riscv_vse32_v_f32m1(p, __riscv_vfncvt_f_f_w_f32m1(a, vl), vl); }
 // c[l], s[l] = (a[l], b[l]) * (x, y) as complex numbers
-template<typename T0> POCKETFFT_RVV_ENTRY void rotate(T0 *c, T0 *s, const double *a, const double *b, double x, double y, size_t cnt)
+template<typename T0> POCKETFFT_RVV_TARGET void rotate(T0 *c, T0 *s, const double *a, const double *b, double x, double y, size_t cnt)
   {
   for (size_t l=0, vl; l<cnt; l+=vl)
     {
@@ -840,13 +934,11 @@ template<typename T0> class cplan
     static constexpr size_t B = size_t(tw_chunk<T0>());
 
     static bool generic(size_t ip) { return radices::generic(ip); }
-    static size_t lmul(size_t ip) { return ip<=4 ? 2 : 1; }
+    // the lanes that the vectors of a loop over cnt elements offer, see one_register
+    static size_t lanes(size_t ip, size_t cnt, size_t v1) { const size_t v = (ip<=4) && (cnt>v1) ? 2*v1 : v1; return (cnt+v-1)/v*v; }
     // strided accesses make a pass dearer than unit-stride ones: up to 1.5 times for double, 1.8 times for float
     static bool lanes_along_i(size_t ip, size_t l1, size_t ido, size_t v1)
-      {
-      const size_t v=v1*lmul(ip);
-      return (l1>1) && (ido>1) && (l1*((ido+v-1)/v)*(sizeof(T0)==8 ? 6 : 7) < ido*((l1+v-1)/v)*4);
-      }
+      { return (l1>1) && (ido>1) && (l1*lanes(ip, ido, v1)*(sizeof(T0)==8 ? 13 : 14) < ido*lanes(ip, l1, v1)*8); }
 
     // the number of rows of the matrix: at most sqrt(n), and like n divided by it a product of at least two radices; or 0
     size_t split(const radices &f) const
@@ -871,9 +963,8 @@ template<typename T0> class cplan
       double res=0; size_t l1=lot;
       for (size_t q=0; q<f.cnt; ++q)
         {
-        const size_t ip=f.f[q], ido=len*lot/(l1*ip), v=v1*lmul(ip);
-        const size_t lanes = std::min(l1*((ido+v-1)/v), ido*((l1+v-1)/v))*v;
-        res += double(lanes*ip)*(generic(ip) ? 10+0.9*double(ip) : small[ip]);
+        const size_t ip=f.f[q], ido=len*lot/(l1*ip);
+        res += double(std::min(l1*lanes(ip, ido, v1), ido*lanes(ip, l1, v1))*ip)*(generic(ip) ? 10+0.9*double(ip) : small[ip]);
         l1*=ip;
         }
       return res;
@@ -886,6 +977,9 @@ template<typename T0> class cplan
     explicit cplan(size_t length, size_t lot=1, bool rows=false)
       : n(length), np(0), maxgen(0), ta(nullptr), tb(nullptr)
       { if (n>0) make(lot, rows); }
+    cplan(cplan &&) = default;
+    cplan &operator=(cplan &&) = default;
+    POCKETFFT_NOINLINE ~cplan() {}          // GCC would put a copy of it, with those of cols and rws inside, in dozens of places
 
   private:
     void make(size_t lot, bool rows)
@@ -1020,18 +1114,19 @@ template<typename T0> class cplan
     size_t rows_scratch(size_t lanes) const { return 2*n*lanes + line_tmp(); }
     void rows(const T0 *in, ptrdiff_t is, T0 *out, ptrdiff_t os, size_t lanes, T0 fct, bool fwd, T0 *s) const
       {
-      first_rows(rows_inter<const T0,false>{in, ptrdiff_t(ps[0].ido)*is, is, 0, T0(1)}, lanes, s);
-      if (np>1) rows_rest(1, s, 0, 1, lanes, rows_end{rows_end::interleaved, out, nullptr, os, fct, fwd}, s+2*n*lanes);
-      else for (size_t m=0; m<n; ++m) row_put(out+ptrdiff_t(fwd||(m==0) ? m : n-m)*os, s+2*m*lanes, lanes, fct);
+      const pass &p(ps[0]); const rows_inter<T0> x{in, ptrdiff_t(p.ido)*is, is, 0};
+      if (np>1)
+        { first_rows(x, lanes, s); rows_rest(1, s, 0, 1, lanes, rows_end{rows_end::interleaved, out, nullptr, os, fct, fwd}, s+2*n*lanes); return; }
+      last_rows(p, bfg<T0>{p.ip, p.cs, s}, 1, x, out, fwd ? out : out+ptrdiff_t(n)*os, fwd ? os : -os, 0, fct, lanes);
       }
     // Forward or backward in scratch memory; element k of the result ends up in scratch row digit_reversed(k), see row_index.
     // tmp: line_tmp() elements
     void rows_in_place(T0 *s, size_t lanes, bool fwd, T0 *tmp) const
-      { if (np>0) rows_rest(0, s, 0, 1, lanes, rows_end::in_scratch(fwd), tmp); }
+      { if (n>1) rows_rest(0, s, 0, 1, lanes, rows_end::in_scratch(fwd), tmp); }
     // the same (forward), from rows of interleaved numbers elsewhere, is elements of T0 apart (at least two passes)
     void rows_from_inter(const T0 *in, ptrdiff_t is, size_t lanes, T0 *s) const
       {
-      first_rows(rows_inter<const T0,false>{in, ptrdiff_t(ps[0].ido)*is, is, 0, T0(1)}, lanes, s);
+      first_rows(rows_inter<T0>{in, ptrdiff_t(ps[0].ido)*is, is, 0}, lanes, s);
       rows_rest(1, s, 0, 1, lanes, rows_end::in_scratch(true), s+2*n*lanes);
       }
     // the same from rows of re parts and rows of im parts
@@ -1095,24 +1190,17 @@ template<typename T0> class cplan
           rows_split<T0>{(sw ? e.i : e.r)+ptrdiff_t(o)*e.os, (sw ? e.r : e.i)+ptrdiff_t(o)*e.os, n1*e.os, 0, ptrdiff_t(st)*e.os}, lanes, p.tw)
       else
         {
+        const ptrdiff_t os = e.fwd ? e.os : -e.os, step = ptrdiff_t(st)*os;
+        T0 *to = (e.fwd ? e.r : e.r+ptrdiff_t(n)*e.os)+ptrdiff_t(o)*os;
         size_t b=0;
-        ptrdiff_t first = ptrdiff_t(o), step = ptrdiff_t(st), l = n1;
-        if (!e.fwd)                             // the backward transform is the forward one with output k going to row n-k
-          {
-          if (o==0)                             // k = 0 stays where it is: this block row by row
-            {
-            PFR_DISPATCH(p.ip, g, rows_pass, 1, 1, rows_mem<const T0>{s, leg, row, 0, false}, rows_mem<T0>{s, leg, row, 0, false}, lanes, p.tw)
-            for (size_t j=0; j<p.ip; ++j)
-              row_put(e.r+ptrdiff_t(j==0 ? 0 : n-j*(n/p.ip))*e.os, s+ptrdiff_t(j)*row, lanes, e.fct);
-            b = 1; s += blk;
-            }
-          first = ptrdiff_t(n-o-b*st); step = -step; l = -l;
-          }
-        if (b==blocks) return;
-        const auto in = rows_mem<const T0>{s, leg, row, blk, false};
-        if (e.fct!=T0(1)) PFR_DISPATCH(p.ip, g, rows_pass, blocks-b, 1, in, rows_inter<T0,true>{e.r+first*e.os, l*e.os, 0, step*e.os, e.fct}, lanes, p.tw)
-        else              PFR_DISPATCH(p.ip, g, rows_pass, blocks-b, 1, in, rows_inter<T0,false>{e.r+first*e.os, l*e.os, 0, step*e.os, e.fct}, lanes, p.tw)
+        if (!e.fwd && (o==0)) { last_rows(p, g, 1, rows_mem<const T0>{s, leg, row, 0, false}, e.r, to, n1*os, 0, e.fct, lanes); b = 1; s += blk; to += step; }
+        if (b<blocks) last_rows(p, g, blocks-b, rows_mem<const T0>{s, leg, row, blk, false}, to, to, n1*os, step, e.fct, lanes);
         }
+      }
+    template<typename In> void last_rows(const pass &p, const bfg<T0> &g, size_t blocks, const In &in, T0 *r, T0 *q, ptrdiff_t leg, ptrdiff_t blk, T0 fct, size_t lanes) const
+      {
+      if (fct!=T0(1)) PFR_DISPATCH(p.ip, g, rows_pass, blocks, 1, in, (rows_result<T0,true>{r, q, leg, 0, blk, fct}), lanes, p.tw)
+      else            PFR_DISPATCH(p.ip, g, rows_pass, blocks, 1, in, (rows_result<T0,false>{r, q, leg, 0, blk, fct}), lanes, p.tw)
       }
   };
 // ---- real transforms of even length ----------------------------------------------------------------------------------------
@@ -1144,50 +1232,34 @@ template<typename R, bool cj> struct real_pair
   };
 
 // cnt lines of n elements of E numbers, st bytes from element to element, ls from line to line <-> consecutive elements, d numbers
-// from line to line. Neighbouring lines are read and written together, as many as a vector holds.
-template<size_t E, typename T0> POCKETFFT_RVV_ENTRY void gather_lines(T0 *buf, size_t d, const T0 *p, ptrdiff_t st, ptrdiff_t ls, size_t n, size_t cnt)
+// from line to line. One vector of each line in turn, because neighbouring lines share their cache lines.
+template<size_t E, typename T0> POCKETFFT_RVV_TARGET void gather_lines(T0 *buf, size_t d, const T0 *p, ptrdiff_t st, ptrdiff_t ls, size_t n, size_t cnt)
   {
-  using R = traits<T0,1>; const ptrdiff_t T = sizeof(T0), bd = ptrdiff_t(d)*T;
-  if (ls==ptrdiff_t(E)*T)
-    for (size_t k=0; k<n; ++k, buf+=E, p=at<T0>(p, st))
-      for (size_t q=0, vl; q<cnt; q+=vl)
-        {
-        vl = R::setvl(cnt-q);
-        if (E==1) { R::stores(buf+q*d, bd, R::load(p+q, vl), vl); continue; }
-        const auto v = R::lseg2(p+2*q, vl);
-        R::stores(buf+q*d, bd, R::get0(v), vl); R::stores(buf+q*d+1, bd, R::get1(v), vl);
-        }
-  else
-    for (size_t q=0; q<cnt; ++q, buf+=d, p=at<T0>(p, ls))
-      for (size_t k=0, vl; k<n; k+=vl)
-        {
-        vl = R::setvl(n-k); const T0 *a = at<T0>(p, ptrdiff_t(k)*st);
-        if (E==1) R::store(buf+k, R::loads(a, st, vl), vl); else R::sseg2(buf+2*k, R::loads(a, st, vl), R::loads(a+1, st, vl), vl);
-        }
+  using R = traits<T0,1>;
+  for (size_t k=0, vl; k<n; k+=vl, buf+=E*vl, p=vat<T0>(p, ptrdiff_t(vl)*st))
+    {
+    vl = R::setvl(n-k); const T0 *a = p; T0 *o = buf;
+    for (size_t q=0; q<cnt; ++q, a=vat<T0>(a, ls), o+=d)
+      if (E==1) R::store(o, R::loads(a, st, vl), vl); else R::sseg2(o, R::loads(a, st, vl), R::loads(a+1, st, vl), vl);
+    }
   }
-template<size_t E, typename T0> POCKETFFT_RVV_ENTRY void scatter_lines(T0 *p, ptrdiff_t st, ptrdiff_t ls, const T0 *buf, size_t d, size_t n, size_t cnt)
+template<size_t E, typename T0> POCKETFFT_RVV_TARGET void scatter_lines(T0 *p, ptrdiff_t st, ptrdiff_t ls, const T0 *buf, size_t d, size_t n, size_t cnt)
   {
-  using R = traits<T0,1>; const ptrdiff_t T = sizeof(T0), bd = ptrdiff_t(d)*T;
-  if (ls==ptrdiff_t(E)*T)
-    for (size_t k=0; k<n; ++k, buf+=E, p=at<T0>(p, st))
-      for (size_t q=0, vl; q<cnt; q+=vl)
-        {
-        vl = R::setvl(cnt-q);
-        if (E==1) R::store(p+q, R::loads(buf+q*d, bd, vl), vl); else R::sseg2(p+2*q, R::loads(buf+q*d, bd, vl), R::loads(buf+q*d+1, bd, vl), vl);
-        }
-  else
-    for (size_t q=0; q<cnt; ++q, buf+=d, p=at<T0>(p, ls))
-      for (size_t k=0, vl; k<n; k+=vl)
-        {
-        vl = R::setvl(n-k); T0 *a = at<T0>(p, ptrdiff_t(k)*st);
-        if (E==1) { R::stores(a, st, R::load(buf+k, vl), vl); continue; }
-        const auto v = R::lseg2(buf+2*k, vl);
-        R::stores(a, st, R::get0(v), vl); R::stores(a+1, st, R::get1(v), vl);
-        }
+  using R = traits<T0,1>;
+  for (size_t k=0, vl; k<n; k+=vl, buf+=E*vl, p=vat<T0>(p, ptrdiff_t(vl)*st))
+    {
+    vl = R::setvl(n-k); T0 *a = p; const T0 *o = buf;
+    for (size_t q=0; q<cnt; ++q, a=vat<T0>(a, ls), o+=d)
+      {
+      if (E==1) { R::stores(a, st, R::load(o, vl), vl); continue; }
+      const auto v = R::lseg2(o, vl);
+      R::stores(a, st, R::get0(v), vl); R::stores(a+1, st, R::get1(v), vl);
+      }
+    }
   }
 
 // ---- a line of even length: Z in split format, X interleaved, 0 < k <= m/2
-template<typename T0, typename Cj> POCKETFFT_RVV_ENTRY void half_post(Cj, size_t m, const T0 *zr, const T0 *zi, T0 *x, const T0 *c, const T0 *s, T0 g)
+template<typename T0, typename Cj> POCKETFFT_RVV_TARGET void half_post(Cj, size_t m, const T0 *zr, const T0 *zi, T0 *x, const T0 *c, const T0 *s, T0 g)
   {
   using R = traits<T0,1>; const ptrdiff_t back = -ptrdiff_t(sizeof(T0));
   for (size_t k=1, vl, e=m/2; k<=e; k+=vl)
@@ -1199,7 +1271,7 @@ template<typename T0, typename Cj> POCKETFFT_RVV_ENTRY void half_post(Cj, size_t
     R::sseg2(x+2*k, ar, ai, vl);
     }
   }
-template<typename T0, typename Cj> POCKETFFT_RVV_ENTRY void half_pre(Cj, size_t m, const T0 *x, T0 *zr, T0 *zi, const T0 *c, const T0 *s)
+template<typename T0, typename Cj> POCKETFFT_RVV_TARGET void half_pre(Cj, size_t m, const T0 *x, T0 *zr, T0 *zi, const T0 *c, const T0 *s)
   {
   using R = traits<T0,1>; const ptrdiff_t back = -ptrdiff_t(sizeof(T0));
   for (size_t k=1, vl, e=m/2; k<=e; k+=vl)
@@ -1213,28 +1285,11 @@ template<typename T0, typename Cj> POCKETFFT_RVV_ENTRY void half_pre(Cj, size_t 
     }
   }
 // ---- the same for rows; z and y are rows in scratch format ------------------------------------------------------------------
-// a row of complex numbers outside, ls bytes apart; 0 is possible, too: one spectrum for all lanes
-template<typename T0> struct cx_row
-  {
-  T0 *p; ptrdiff_t ls;
-  template<typename R> POCKETFFT_RVV_INLINE void put(size_t l, typename R::vec a, typename R::vec b, size_t vl) const
-    {
-    if (ls==ptrdiff_t(2*sizeof(T0))) { R::sseg2(p+2*l, a, b, vl); return; }
-    T0 *q = at<typename std::remove_const<T0>::type>(p, ptrdiff_t(l)*ls);
-    R::stores(q, ls, a, vl); R::stores(q+1, ls, b, vl);
-    }
-  template<typename R> POCKETFFT_RVV_INLINE void get(size_t l, typename R::vec &a, typename R::vec &b, size_t vl) const
-    {
-    if (ls==ptrdiff_t(2*sizeof(T0))) { const auto v = R::lseg2(p+2*l, vl); a = R::get0(v); b = R::get1(v); return; }
-    const T0 *q = at<typename std::remove_const<T0>::type>(p, ptrdiff_t(l)*ls);
-    a = R::loads(q, ls, vl); b = R::loads(q+1, ls, vl);
-    }
-  };
 template<typename T0> struct cx_rows
   {
   T0 *p; ptrdiff_t st, ls;        // bytes from row to row, from lane to lane
   cx_row<T0> operator()(size_t k) const
-    { return {at<typename std::remove_const<T0>::type>(const_cast<typename std::remove_const<T0>::type *>(p), ptrdiff_t(k)*st), ls}; }
+    { return {at<T0>(p, ptrdiff_t(k)*st), ls}; }
   };
 // Two rows of real numbers a, b in place of a row of complex numbers z, for the transforms with real results:
 //   a = ca*re(z) + sa*im(z), b = sb*re(z) - cb*im(z)   (put),      z = ca*a + sa*b + i(sb*a - cb*b)   (get)
@@ -1242,9 +1297,9 @@ template<typename T0> struct pair_row
   {
   T0 *a, *b; ptrdiff_t ls; T0 ca, sa, cb, sb;
   template<typename R> static POCKETFFT_RVV_INLINE typename R::vec ld(const T0 *p, ptrdiff_t l, ptrdiff_t ls, size_t vl)
-    { return ls==ptrdiff_t(sizeof(T0)) ? R::load(p+l, vl) : R::loads(at<T0>(p, l*ls), ls, vl); }
+    { return ls==ptrdiff_t(sizeof(T0)) ? R::load(p+l, vl) : R::loads(vat<T0>(p, l*ls), ls, vl); }
   template<typename R> static POCKETFFT_RVV_INLINE void sto(T0 *p, ptrdiff_t l, ptrdiff_t ls, typename R::vec v, size_t vl)
-    { if (ls==ptrdiff_t(sizeof(T0))) R::store(p+l, v, vl); else R::stores(at<T0>(p, l*ls), ls, v, vl); }
+    { if (ls==ptrdiff_t(sizeof(T0))) R::store(p+l, v, vl); else R::stores(vat<T0>(p, l*ls), ls, v, vl); }
   // b first: if both are the same row, that is a
   template<typename R> POCKETFFT_RVV_INLINE void put(size_t l, typename R::vec x, typename R::vec y, size_t vl) const
     {
@@ -1257,7 +1312,7 @@ template<typename T0> struct pair_row
     x = R::fma(R::mul(p, ca, vl), q, sa, vl); y = R::fms(R::mul(p, sb, vl), q, cb, vl);
     }
   };
-template<typename T0, typename Cj, typename X> POCKETFFT_RVV_ENTRY void half_post_row(Cj, const T0 *z, const T0 *y, const X xk, const X xm, size_t lanes, T0 c, T0 s, T0 g)
+template<typename T0, typename Cj, typename X> POCKETFFT_RVV_TARGET void half_post_row(Cj, const T0 *z, const T0 *y, const X xk, const X xm, size_t lanes, T0 c, T0 s, T0 g)
   {
   using R = traits<T0,1>;
   for (size_t l=0, vl; l<lanes; l+=vl)
@@ -1265,10 +1320,11 @@ template<typename T0, typename Cj, typename X> POCKETFFT_RVV_ENTRY void half_pos
     vl = R::setvl(lanes-l);
     auto ar = R::load(z+2*l, vl), ai = R::load(z+2*l+vl, vl), br = R::load(y+2*l, vl), bi = R::load(y+2*l+vl, vl);
     real_pair<R,Cj::value>::post(ar, ai, br, bi, c, s, g, vl);
+    if (s==T0(0)) ai = bi = R::set(T0(0), vl);  // k = 0: X[0] and X[m] are real, and the zero has no sign
     xk.template put<R>(l, ar, ai, vl); xm.template put<R>(l, br, bi, vl);
     }
   }
-template<typename T0, typename Cj, typename X> POCKETFFT_RVV_ENTRY void half_pre_row(Cj, const X xk, const X xm, T0 *z, T0 *y, size_t lanes, T0 c, T0 s, T0 g)
+template<typename T0, typename Cj, typename X> POCKETFFT_RVV_TARGET void half_pre_row(Cj, const X xk, const X xm, T0 *z, T0 *y, size_t lanes, T0 c, T0 s, T0 g)
   {
   using R = traits<T0,1>; using V = typename R::vec;
   for (size_t l=0, vl; l<lanes; l+=vl)
@@ -1282,7 +1338,7 @@ template<typename T0, typename Cj, typename X> POCKETFFT_RVV_ENTRY void half_pre
     }
   }
 // Z[0] from X[0] and X[m], which are real
-template<typename T0, typename X> POCKETFFT_RVV_ENTRY void half_pre_row0(const X a, const X b, T0 *z, size_t lanes, T0 g)
+template<typename T0, typename X> POCKETFFT_RVV_TARGET void half_pre_row0(const X a, const X b, T0 *z, size_t lanes, T0 g)
   {
   using R = traits<T0,1>; using V = typename R::vec;
   for (size_t l=0, vl; l<lanes; l+=vl)
@@ -1295,39 +1351,33 @@ template<typename T0, typename X> POCKETFFT_RVV_ENTRY void half_pre_row0(const X
     }
   }
 // a row of complex numbers outside <-> scratch format; factors fr and fi for the re and im parts
-template<typename T0, typename X> POCKETFFT_RVV_ENTRY void cx_get_row(const X x, T0 *z, size_t lanes, T0 fr, T0 fi)
+template<typename T0, typename X> POCKETFFT_RVV_TARGET void cx_get_row(const X x, T0 *z, size_t lanes, T0 fr, T0 fi)
   {
   using R = traits<T0,1>; using V = typename R::vec;
   for (size_t l=0, vl; l<lanes; l+=vl)
     { vl = R::setvl(lanes-l); V a, b; x.template get<R>(l, a, b, vl); R::store(z+2*l, R::mul(a, fr, vl), vl); R::store(z+2*l+vl, R::mul(b, fi, vl), vl); }
   }
-template<typename T0, typename X> POCKETFFT_RVV_ENTRY void cx_put_row(const X x, const T0 *z, size_t lanes, T0 fr, T0 fi)
-  {
-  using R = traits<T0,1>;
-  for (size_t l=0, vl; l<lanes; l+=vl)
-    { vl = R::setvl(lanes-l); x.template put<R>(l, R::mul(R::load(z+2*l, vl), fr, vl), R::mul(R::load(z+2*l+vl, vl), fi, vl), vl); }
-  }
 // rows of re and im parts, lanes ls bytes apart <-> scratch format
-template<typename T0> POCKETFFT_RVV_ENTRY void gather_row(T0 *z, const T0 *r, const T0 *i, ptrdiff_t ls, size_t lanes)
+template<typename T0> POCKETFFT_RVV_TARGET void gather_row(T0 *z, const T0 *r, const T0 *i, ptrdiff_t ls, size_t lanes)
   {
   using R = traits<T0,1>;
   for (size_t l=0, vl; l<lanes; l+=vl)
     {
     vl = R::setvl(lanes-l);
     const ptrdiff_t o = ptrdiff_t(l)*ls;
-    R::store(z+2*l,    R::loads(at<T0>(r, o), ls, vl), vl);
-    R::store(z+2*l+vl, R::loads(at<T0>(i, o), ls, vl), vl);
+    R::store(z+2*l,    R::loads(vat<T0>(r, o), ls, vl), vl);
+    R::store(z+2*l+vl, R::loads(vat<T0>(i, o), ls, vl), vl);
     }
   }
-template<typename T0> POCKETFFT_RVV_ENTRY void scatter_row(T0 *r, T0 *i, ptrdiff_t ls, const T0 *z, size_t lanes, T0 fct)
+template<typename T0> POCKETFFT_RVV_TARGET void scatter_row(T0 *r, T0 *i, ptrdiff_t ls, const T0 *z, size_t lanes)
   {
   using R = traits<T0,1>;
   for (size_t l=0, vl; l<lanes; l+=vl)
     {
     vl = R::setvl(lanes-l);
     const ptrdiff_t o = ptrdiff_t(l)*ls;
-    R::stores(at<T0>(r, o), ls, R::mul(R::load(z+2*l, vl), fct, vl), vl);
-    R::stores(at<T0>(i, o), ls, R::mul(R::load(z+2*l+vl, vl), fct, vl), vl);
+    R::stores(vat<T0>(r, o), ls, R::load(z+2*l,    vl), vl);
+    R::stores(vat<T0>(i, o), ls, R::load(z+2*l+vl, vl), vl);
     }
   }
 
@@ -1349,7 +1399,7 @@ template<typename R, typename P> struct lanes_split                     // separ
   POCKETFFT_RVV_INLINE void put(size_t k, V a, V b, size_t vl) const { R::store(r+k, a, vl); R::store(i+k, b, vl); }
   };
 // y[k] = g * x[k] * conj w[k] (or w[k]) for k < cnt; w in split format, wd elements from re to im
-template<typename T0, typename Conj, typename X, typename Y> POCKETFFT_RVV_ENTRY void chirp(Conj, const X x, const Y y, const T0 *w, size_t wd, size_t cnt, T0 g)
+template<typename T0, typename Conj, typename X, typename Y> POCKETFFT_RVV_TARGET void chirp(Conj, const X x, const Y y, const T0 *w, size_t wd, size_t cnt, T0 g)
   {
   using R = traits<T0,1>; using V = typename R::vec;
   for (size_t k=0, vl; k<cnt; k+=vl)
@@ -1378,7 +1428,7 @@ template<typename T0> class bluestein
       size_t best=0, lg=0;
       while ((n>>lg)>1) ++lg;
       if (limit<=double(n)*double(38+13*lg)) return 0;      // no length is cheaper than this: saves the search
-      for (size_t f: {1, 3, 5, 9, 15})
+      for (size_t f: {size_t(1), size_t(3), size_t(5), size_t(9), size_t(15)})
         {
         size_t len=16*f;
         while (len<2*n-1) len*=2;
@@ -1410,22 +1460,22 @@ template<typename T0> class bluestein
     size_t scratch() const { return 4*d+p.line_tmp(); }
     const T0 *run(line_src<T0> x, T0 *y, T0 fct, bool fwd, T0 *s) const
       {
-      using R = traits<T0,1>; using I = const T0 *; using O = T0 *;
+      using R = traits<T0,1>; using In = const T0 *; using Out = T0 *;
       const size_t n2=p.length(); T0 *const b[2] = {s, s+2*d}, *tmp = s+4*d; T0 *const w=s;
-      const lanes_split<R,O> a{w, w+d};
-      if (x.p==nullptr) chirp(yes(), lanes_split<R,I>{fwd ? x.r : x.i, fwd ? x.i : x.r}, a, bk.data(), n, n, T0(1));
-      else if (fwd) chirp(yes(), lanes_inter<R,false,I>{x.p}, a, bk.data(), n, n, T0(1));
-      else          chirp(yes(), lanes_inter<R,true,I>{x.p}, a, bk.data(), n, n, T0(1));
+      const lanes_split<R,Out> a{w, w+d};
+      if (x.p==nullptr) chirp(yes(), lanes_split<R,In>{fwd ? x.r : x.i, fwd ? x.i : x.r}, a, bk.data(), n, n, T0(1));
+      else if (fwd) chirp(yes(), lanes_inter<R,false,In>{x.p}, a, bk.data(), n, n, T0(1));
+      else          chirp(yes(), lanes_inter<R,true,In>{x.p}, a, bk.data(), n, n, T0(1));
       for (size_t k=n; k<n2; ++k) w[k] = w[d+k] = T0(0);
       int r = p.line({nullptr, w, w+d}, 1, nullptr, T0(1), true, b, d, tmp);
-      const lanes_split<R,O> f{b[r], b[r]+d};
-      chirp(no(), lanes_split<R,I>{b[r], b[r]+d}, f, bkf.data(), d, n2, T0(1));
+      const lanes_split<R,Out> f{b[r], b[r]+d};
+      chirp(no(), lanes_split<R,In>{b[r], b[r]+d}, f, bkf.data(), d, n2, T0(1));
       r = p.line({nullptr, b[r], b[r]+d}, r^1, nullptr, T0(1), false, b, d, tmp);
-      const lanes_split<R,I> z{b[r], b[r]+d};
+      const lanes_split<R,In> z{b[r], b[r]+d};
       if (y==nullptr)
-        { const lanes_split<R,O> o{b[r]+(fwd ? 0 : d), b[r]+(fwd ? d : 0)}; chirp(yes(), z, o, bk.data(), n, n, T0(1)); return b[r]; }
-      if (fwd) chirp(yes(), z, lanes_inter<R,false,O>{y}, bk.data(), n, n, fct);
-      else     chirp(yes(), z, lanes_inter<R,true,O>{y}, bk.data(), n, n, fct);
+        { const lanes_split<R,Out> o{b[r]+(fwd ? 0 : d), b[r]+(fwd ? d : 0)}; chirp(yes(), z, o, bk.data(), n, n, T0(1)); return b[r]; }
+      if (fwd) chirp(yes(), z, lanes_inter<R,false,Out>{y}, bk.data(), n, n, fct);
+      else     chirp(yes(), z, lanes_inter<R,true,Out>{y}, bk.data(), n, n, fct);
       return nullptr;
       }
   };
@@ -1439,7 +1489,7 @@ template<typename T0> class bluestein
 enum sums_kind { sums_complex, sums_to_half, sums_from_half };
 // w: the table, its sines sd further on. v: re s_j, re d_j and, for complex numbers, im s_j, im d_j. y: m elements each of re X_k, im X_k,
 // re X_(n-k), im X_(n-k); of re X_k, im X_k (with the factor fi*sg[k]); or of x_k, x_(n-k)
-template<sums_kind K, typename T0> POCKETFFT_RVV_ENTRY void prime_sums(const T0 *w, size_t sd, const T0 *sg, size_t m, const T0 *v, T0 r0, T0 i0, T0 *y, T0 fct, T0 fi)
+template<sums_kind K, typename T0> POCKETFFT_RVV_TARGET void prime_sums(const T0 *w, size_t sd, const T0 *sg, size_t m, const T0 *v, T0 r0, T0 i0, T0 *y, T0 fct, T0 fi)
   {
   using R = traits<T0,2>; using V = typename R::vec;
   for (size_t k=0, vl; k<m; k+=vl)
@@ -1468,8 +1518,7 @@ template<sums_kind K, typename T0> POCKETFFT_RVV_ENTRY void prime_sums(const T0 
 template<typename T0> class prime_line
   {
   private:
-    // for the plain sum of all elements: that of n equal floats would collect n/2 rounding errors of the same sign
-    using wide = double;
+    static constexpr size_t part = 16;                      // the sum of all elements is made of sums of so many pairs: see bfg
     size_t n, m;
     arr<T0> w;                    // cos and sin of 2 pi g^e/n for 0 <= e < 2m-1; for each k: 1 if it is below n/2, -1 otherwise
     uint8_t pos[127];             // the order of the j and the k: g^0, ..., g^(m-1) mod n, one of each pair k, n-k
@@ -1499,16 +1548,21 @@ template<typename T0> class prime_line
       const ptrdiff_t xs = x.p!=nullptr ? 2 : 1;
       const T0 *const xr = x.p!=nullptr ? x.p : x.r, *const xi = x.p!=nullptr ? x.p+1 : x.i;
       const T0 r0=xr[0], i0=xi[0];
-      wide r=r0, i=i0; T0 *q=s;
-      for (size_t j=0; j<m; ++j, q+=4)
+      T0 r=r0, i=i0, *q=s;
+      for (size_t j=0; j<m; )
         {
-        const ptrdiff_t a=ptrdiff_t(pos[j])*xs, b=ptrdiff_t(n-pos[j])*xs;
-        const T0 ar=xr[a], ai=xi[a], br=xr[b], bi=xi[b];
-        q[0] = ar+br; q[1] = ar-br; q[2] = ai+bi; q[3] = ai-bi;
-        r += q[0]; i += q[2];
+        T0 u=0, v=0;
+        for (const size_t e=std::min(j+part, m); j<e; ++j, q+=4)
+          {
+          const ptrdiff_t a=ptrdiff_t(pos[j])*xs, b=ptrdiff_t(n-pos[j])*xs;
+          const T0 ar=xr[a], ai=xi[a], br=xr[b], bi=xi[b];
+          q[0] = ar+br; q[1] = ar-br; q[2] = ai+bi; q[3] = ai-bi;
+          u += q[0]; v += q[2];
+          }
+        r += u; i += v;
         }
       prime_sums<sums_complex>(w.data(), sines(), signs(), m, s, r0, i0, q, fct, fct);
-      yr[0] = T0(r)*fct; yi[0] = T0(i)*fct;
+      yr[0] = r*fct; yi[0] = i*fct;
       const T0 *const u = q+(fwd ? 0 : 2*m), *const v = q+(fwd ? 2*m : 0);      // backward: X_k and X_(n-k) exchanged
       for (size_t k=0; k<m; ++k)
         {
@@ -1520,19 +1574,29 @@ template<typename T0> class prime_line
     void forward(const T0 *in, T0 *x, T0 &x0, T0 fct, bool cj, T0 *s) const
       {
       const T0 r0=in[0];
-      wide r=r0; T0 *q=s;
-      for (size_t j=0; j<m; ++j, q+=2) { const T0 a=in[pos[j]], b=in[n-pos[j]]; q[0] = a+b; q[1] = a-b; r += a+b; }
-      x0 = T0(r)*fct;
+      T0 r=r0, *q=s;
+      for (size_t j=0; j<m; )
+        {
+        T0 u=0;
+        for (const size_t e=std::min(j+part, m); j<e; ++j, q+=2) { const T0 a=in[pos[j]], b=in[n-pos[j]]; q[0] = a+b; q[1] = a-b; u += a+b; }
+        r += u;
+        }
+      x0 = r*fct;
       prime_sums<sums_to_half>(w.data(), sines(), signs(), m, s, r0, T0(0), q, fct, cj ? fct : -fct);
       for (size_t k=0; k<m; ++k) { T0 *const o = x+2*std::min(size_t(pos[k]), n-pos[k]); o[0] = q[k]; o[1] = q[m+k]; }
       }
     void backward(const T0 *x, T0 x0, T0 *out, T0 fct, bool cj, T0 *s) const
       {
       const T0 g = cj ? T0(-2) : T0(2), *const sg = signs();
-      wide r=x0; T0 *q=s;
-      for (size_t j=0; j<m; ++j, q+=2)
-        { const T0 *const i = x+2*std::min(size_t(pos[j]), n-pos[j]); q[0] = 2*i[0]; q[1] = g*i[1]*sg[j]; r += q[0]; }
-      out[0] = T0(r)*fct;
+      T0 r=x0, *q=s;
+      for (size_t j=0; j<m; )
+        {
+        T0 u=0;
+        for (const size_t e=std::min(j+part, m); j<e; ++j, q+=2)
+          { const T0 *const i = x+2*std::min(size_t(pos[j]), n-pos[j]); q[0] = 2*i[0]; q[1] = g*i[1]*sg[j]; u += q[0]; }
+        r += u;
+        }
+      out[0] = r*fct;
       prime_sums<sums_from_half>(w.data(), sines(), sg, m, s, x0, T0(0), q, fct, fct);
       for (size_t k=0; k<m; ++k) { out[pos[k]] = q[k]; out[n-pos[k]] = q[m+k]; }
       }
@@ -1655,7 +1719,7 @@ template<typename T0> class evenplan
       c.rows_in_place(s, lanes, false, s+2*m*lanes);
       typename cplan<T0>::row_index a(c, 0);
       for (size_t j=0; j<m; ++j, a.up())
-        scatter_row(at<T0>(out,ptrdiff_t(2*j)*os), at<T0>(out,ptrdiff_t(2*j+1)*os), lo, s+2*a.row()*lanes, lanes, T0(1));
+        scatter_row(at<T0>(out,ptrdiff_t(2*j)*os), at<T0>(out,ptrdiff_t(2*j+1)*os), lo, s+2*a.row()*lanes, lanes);
       }
   };
 // ---- real transforms of odd length n = ip*m ----------------------------------------------------------------------------------
@@ -1665,7 +1729,7 @@ template<typename T0> class evenplan
 //   element k = u -+ i*v (forward) or u +- v (backward) for the pairs of outputs k, ip-k.
 struct rf3
   {
-  static constexpr size_t ip = 3, lmul = 2;
+  static constexpr size_t ip = 3;
   template<typename C> POCKETFFT_RVV_INLINE void run(const C &c) const
     {
     using R = typename C::R; using V = typename R::vec; using T = typename R::T; const size_t vl = c.vl;
@@ -1677,7 +1741,7 @@ struct rf3
   };
 struct rf5
   {
-  static constexpr size_t ip = 5, lmul = 2;
+  static constexpr size_t ip = 5;
   template<typename C> POCKETFFT_RVV_INLINE void run(const C &c) const
     {
     using R = typename C::R; using V = typename R::vec; using T = typename R::T; const size_t vl = c.vl;
@@ -1692,7 +1756,7 @@ struct rf5
   };
 struct rf7
   {
-  static constexpr size_t ip = 7, lmul = 2;
+  static constexpr size_t ip = 7;
   template<typename C> POCKETFFT_RVV_INLINE void run(const C &c) const
     {
     using R = typename C::R; using V = typename R::vec; using T = typename R::T; const size_t vl = c.vl;
@@ -1709,14 +1773,18 @@ struct rf7
   };
 template<typename T0> struct rfg                // any odd radix; cs: roots of order ip, tmp: room for ip-1 vectors
   {
-  static constexpr size_t lmul = 1;
   size_t ip; const T0 *cs; T0 *tmp;
   template<typename C> POCKETFFT_RVV_INLINE void run(const C &c) const
     {
     using R = typename C::R; using V = typename R::vec; const size_t vl = c.vl, h = ip/2;
     const V a = c.first(); V sum = a;
-    for (size_t j=1; j<=h; ++j)
-      { V p, q; c.pair(j, p, q); R::store(tmp+(2*j-2)*vl, p, vl); R::store(tmp+(2*j-1)*vl, q, vl); sum = R::add(sum, p, vl); }
+    for (size_t j=1; j<=h; )                    // in parts of 16, as in bfg
+      {
+      V part = R::set(T0(0), vl);
+      for (const size_t e=least(j+15, h); j<=e; ++j)
+        { V p, q; c.pair(j, p, q); R::store(tmp+(2*j-2)*vl, p, vl); R::store(tmp+(2*j-1)*vl, q, vl); part = R::add(part, p, vl); }
+      sum = R::add(sum, part, vl);
+      }
     c.sum(sum);
     for (size_t k=1; k<=h; k+=2)                // two pairs of outputs per sweep over the sums and differences
       {
@@ -1770,19 +1838,27 @@ template<typename R_> struct real_last_ctx      // p: element i of block b at b 
   POCKETFFT_RVV_INLINE void sum(V a) const { R::store(x, a, vl); }
   POCKETFFT_RVV_INLINE void put(size_t k, V u, V v) const { R::store(x+m*k, R::add(u, v, vl), vl); R::store(x+m*(2*h+1-k), R::sub(u, v, vl), vl); }
   };
-template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void real_first(const BF bf, size_t m, const T0 *x, T0 *qr, T0 *qi, const twtab<T0> tw)
+template<typename R, typename T0, typename BF> POCKETFFT_RVV_INLINE void real_first_with(const BF bf, size_t m, const T0 *x, T0 *qr, T0 *qi, const twtab<T0> &tw)
   {
-  using R = traits<T0,BF::lmul>; const size_t h=bf.ip/2, C = size_t(tw_chunk<T0>());
+  const size_t h=bf.ip/2, C = size_t(tw_chunk<T0>());
   for (size_t i=0; i<m; i+=C)
-    for (size_t l=0, vl, cnt=std::min(C, m-i); l<cnt; l+=vl)
+    for (size_t l=0, vl, cnt=least(C, m-i); l<cnt; l+=vl)
       { vl = R::setvl(cnt-l); bf.run(real_first_ctx<R>{vl, h, m, x+i+l, tw.chunk(i)+l, qr+(h+1)*(i+l), qi+(h+1)*(i+l)}); }
   }
-template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void real_last(const BF bf, size_t m, const T0 *pr, const T0 *pi, T0 *x, const twtab<T0> tw)
+template<typename T0, typename BF> POCKETFFT_RVV_TARGET void real_first(const BF bf, size_t m, const T0 *x, T0 *qr, T0 *qi, const twtab<T0> tw)
   {
-  using R = traits<T0,BF::lmul>; const size_t h=bf.ip/2, C = size_t(tw_chunk<T0>());
+  if (one_register_tw<T0>(m)) real_first_with<traits<T0,1>>(bf, m, x, qr, qi, tw); else real_first_with<traits<T0,2>>(bf, m, x, qr, qi, tw);
+  }
+template<typename R, typename T0, typename BF> POCKETFFT_RVV_INLINE void real_last_with(const BF bf, size_t m, const T0 *pr, const T0 *pi, T0 *x, const twtab<T0> &tw)
+  {
+  const size_t h=bf.ip/2, C = size_t(tw_chunk<T0>());
   for (size_t i=0; i<m; i+=C)
-    for (size_t l=0, vl, cnt=std::min(C, m-i); l<cnt; l+=vl)
+    for (size_t l=0, vl, cnt=least(C, m-i); l<cnt; l+=vl)
       { vl = R::setvl(cnt-l); bf.run(real_last_ctx<R>{vl, h, m, pr+(h+1)*(i+l), pi+(h+1)*(i+l), tw.chunk(i)+l, x+i+l}); }
+  }
+template<typename T0, typename BF> POCKETFFT_RVV_TARGET void real_last(const BF bf, size_t m, const T0 *pr, const T0 *pi, T0 *x, const twtab<T0> tw)
+  {
+  if (one_register_tw<T0>(m)) real_last_with<traits<T0,1>>(bf, m, pr, pi, x, tw); else real_last_with<traits<T0,2>>(bf, m, pr, pi, x, tw);
   }
 // The same for rows. x: one row of leg 0, the other legs leg bytes further on, lanes ls bytes apart. q: one row of block 0 in
 // scratch format, the other blocks blk elements further on.
@@ -1790,9 +1866,9 @@ template<typename R_, typename X> struct real_rows_ctx
   {
   using R = R_; using V = typename R::vec; using T = typename R::T;
   size_t vl, h; X *x; ptrdiff_t leg, ls; tw_one<T> w; typename std::conditional<std::is_const<X>::value, T, const T>::type *q; ptrdiff_t blk;
-  POCKETFFT_RVV_INLINE X *row(size_t j) const { return at<T>(x, ptrdiff_t(j)*leg); }
+  POCKETFFT_RVV_INLINE X *row(size_t j) const { return vat<T>(x, ptrdiff_t(j)*leg); }
   };
-template<typename R_> struct real_first_row: real_rows_ctx<R_, const typename R_::T>
+template<typename R_, bool one> struct real_first_row: real_rows_ctx<R_, const typename R_::T>          // one: all factors are 1
   {
   using B = real_rows_ctx<R_, const typename R_::T>; using R = R_; using V = typename R::vec; using T = typename R::T;
   using B::vl; using B::h; using B::q; using B::blk;
@@ -1803,11 +1879,13 @@ template<typename R_> struct real_first_row: real_rows_ctx<R_, const typename R_
   POCKETFFT_RVV_INLINE void sum(V a) const { R::store(q, a, vl); R::store(q+vl, R::set(T(0), vl), vl); }
   POCKETFFT_RVV_INLINE void put(size_t k, V u, V v) const
     {
-    const size_t b=h+1-k; const T c = B::w.cos(ptrdiff_t(b)), d = B::w.sin(ptrdiff_t(b)); T *o = q+ptrdiff_t(b)*blk;
+    const size_t b=h+1-k; T *o = q+ptrdiff_t(b)*blk;
+    if (one) { R::store(o, u, vl); R::store(o+vl, v, vl); return; }
+    const T c = B::w.cos(ptrdiff_t(b)), d = B::w.sin(ptrdiff_t(b));
     R::store(o, R::fma(R::mul(u, c, vl), v, d, vl), vl); R::store(o+vl, R::fms(R::mul(v, c, vl), u, d, vl), vl);
     }
   };
-template<typename R_> struct real_last_row: real_rows_ctx<R_, typename R_::T>
+template<typename R_, bool one> struct real_last_row: real_rows_ctx<R_, typename R_::T>
   {
   using B = real_rows_ctx<R_, typename R_::T>; using R = R_; using V = typename R::vec; using T = typename R::T;
   using B::vl; using B::h; using B::q; using B::blk;
@@ -1816,28 +1894,41 @@ template<typename R_> struct real_last_row: real_rows_ctx<R_, typename R_::T>
   POCKETFFT_RVV_INLINE V first() const { return R::load(q, vl); }
   POCKETFFT_RVV_INLINE void pair(size_t j, V &p, V &d) const
     {
-    const size_t b=h+1-j; const T c = B::w.cos(ptrdiff_t(b)), t = B::w.sin(ptrdiff_t(b)); const T *o = q+ptrdiff_t(b)*blk;
+    const size_t b=h+1-j; const T *o = q+ptrdiff_t(b)*blk;
     const V r = R::load(o, vl), s = R::load(o+vl, vl);
+    if (one) { p = r; d = s; return; }
+    const T c = B::w.cos(ptrdiff_t(b)), t = B::w.sin(ptrdiff_t(b));
     p = R::fms(R::mul(r, c, vl), s, t, vl); d = R::fma(R::mul(s, c, vl), r, t, vl);
     }
   POCKETFFT_RVV_INLINE void sum(V a) const { set(0, a); }
   POCKETFFT_RVV_INLINE void put(size_t k, V u, V v) const { set(k, R::add(u, v, vl)); set(2*h+1-k, R::sub(u, v, vl)); }
   };
-template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void real_first_rows(const BF bf, size_t m, const T0 *x, ptrdiff_t is, ptrdiff_t ls, T0 *q, size_t lanes,
+template<typename T0, typename BF> POCKETFFT_RVV_TARGET void real_first_rows(const BF bf, size_t m, const T0 *x, ptrdiff_t is, ptrdiff_t ls, T0 *q, size_t lanes,
   const twtab<T0> tw)
   {
   using R = traits<T0,1>;
-  for (size_t i=0; i<m; ++i, x=at<T0>(x, is), q+=2*lanes)
+  for (size_t i=0; i<m; ++i, x=vat<T0>(x, is), q+=2*lanes)
     for (size_t l=0, vl; l<lanes; l+=vl)
-      { vl = R::setvl(lanes-l); bf.run(real_first_row<R>({vl, bf.ip/2, at<T0>(x, ptrdiff_t(l)*ls), ptrdiff_t(m)*is, ls, tw.at(i), q+2*l, ptrdiff_t(2*m*lanes)})); }
+      {
+      vl = R::setvl(lanes-l);
+      const real_rows_ctx<R, const T0> c{vl, bf.ip/2, vat<T0>(x, ptrdiff_t(l)*ls), ptrdiff_t(m)*is, ls, tw.at(i), q+2*l, ptrdiff_t(2*m*lanes)};
+      if (i==0) bf.run(real_first_row<R,true>(c)); else bf.run(real_first_row<R,false>(c));
+      }
   }
-template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void real_last_rows(const BF bf, size_t m, const T0 *q, typename cplan<T0>::row_index k, T0 *x, ptrdiff_t os, ptrdiff_t ls,
+template<typename T0, typename BF> POCKETFFT_RVV_TARGET void real_last_rows(const BF bf, size_t m, const T0 *q, typename cplan<T0>::row_index k, T0 *x, ptrdiff_t os, ptrdiff_t ls,
   size_t lanes, const twtab<T0> tw)
   {
   using R = traits<T0,1>;
-  for (size_t i=0; i<m; ++i, x=at<T0>(x, os), k.up())
+  for (size_t i=0; i<m; ++i, x=vat<T0>(x, os), k.up())
+    {
+    const T0 *const row = q+2*k.row()*lanes;
     for (size_t l=0, vl; l<lanes; l+=vl)
-      { vl = R::setvl(lanes-l); bf.run(real_last_row<R>({vl, bf.ip/2, at<T0>(x, ptrdiff_t(l)*ls), ptrdiff_t(m)*os, ls, tw.at(i), q+2*(k.row()*lanes+l), ptrdiff_t(2*m*lanes)})); }
+      {
+      vl = R::setvl(lanes-l);
+      const real_rows_ctx<R, T0> c{vl, bf.ip/2, vat<T0>(x, ptrdiff_t(l)*ls), ptrdiff_t(m)*os, ls, tw.at(i), row+2*l, ptrdiff_t(2*m*lanes)};
+      if (i==0) bf.run(real_last_row<R,true>(c)); else bf.run(real_last_row<R,false>(c));
+      }
+    }
   }
 #define PFR_DISPATCH_REAL(ip_, gen_, fn_, ...) \
   switch (ip_) \
@@ -1846,7 +1937,7 @@ template<typename T0, typename BF> POCKETFFT_RVV_ENTRY void real_last_rows(const
     default: fn_(gen_, __VA_ARGS__); \
     }
 // (yr, yi)[k*ys] = (g*xr, gi*xi)[k*xs]
-template<typename T0> POCKETFFT_RVV_ENTRY void copy_scaled(const T0 *xr, const T0 *xi, ptrdiff_t xs, T0 *yr, T0 *yi, ptrdiff_t ys, size_t cnt, T0 g, T0 gi)
+template<typename T0> POCKETFFT_RVV_TARGET void copy_scaled(const T0 *xr, const T0 *xi, ptrdiff_t xs, T0 *yr, T0 *yi, ptrdiff_t ys, size_t cnt, T0 g, T0 gi)
   {
   using R = traits<T0,1>; const ptrdiff_t bx = xs*ptrdiff_t(sizeof(T0)), by = ys*ptrdiff_t(sizeof(T0));
   for (size_t k=0, vl; k<cnt; k+=vl)
@@ -1867,14 +1958,14 @@ template<typename T0> class oddplan
   public:
     // n odd; p: its largest prime factor, or 1
     oddplan(size_t length, size_t p)
-      : n(length), ip(p), m(n/ip), h(ip/2), d(scratch_dist<T0>((h+1)*m)), c(m, h+1), w(twtab<T0>::size(h, m)), cs(2*ip)
+      : n(length), ip(p), m(n/ip), h(ip/2), d(scratch_dist<T0>((h+1)*m)), c(m, h+1), w(m>1 ? twtab<T0>::size(h, m) : 0), cs(ip>7 ? 2*ip : 0)
       {
-      roots(cs.data(), ip, ip-1);
-      twiddle_rows(w.data(), n, h+1, ip, m);
+      if (ip>7) roots(cs.data(), ip, ip-1);     // as in PFR_DISPATCH_REAL
+      if (m>1) twiddle_rows(w.data(), n, h+1, ip, m);
       }
 
     // ---- one line, n not prime. s: scratch() elements
-    size_t scratch() const { return 4*d+std::max(c.line_tmp(), 2*h*vlmax1<T0>()); }
+    size_t scratch() const { return 4*d+std::max(c.line_tmp(), 4*h*vlmax1<T0>()); }
     // interleaved result X[k] at x+2*k for 0 < k < n/2, X[0] (real) in x0
     void forward(const T0 *in, T0 *x, T0 &x0, T0 fct, bool cj, T0 *s) const
       {
@@ -1937,7 +2028,7 @@ template<typename T0> class oddplan
         typename cplan<T0>::row_index a(c, 0);
         each_row(b, [&](size_t k, size_t, bool conj)
           {
-          if ((b>0) || !conj) cx_put_row(sp(k), s+2*a.row()*lanes, lanes, fct, (conj!=cj) ? -fct : fct);
+          if ((b>0) || !conj) cx_put_row(sp(k), s+2*a.row()*lanes, lanes, fct, k==0 ? T0(0) : (conj!=cj) ? -fct : fct);
           a.up();
           });
         }
@@ -1961,6 +2052,7 @@ template<typename T0> class oddplan
 template<typename T> class cndarr; template<typename T> class ndarr;
 template<typename T0> class pocketfft_c; template<typename T0> class pocketfft_r;
 template<typename T0> class T_dct1; template<typename T0> class T_dst1; template<typename T0> class T_dcst23; template<typename T0> class T_dcst4;
+struct ExecC2C; struct ExecDcst; struct ExecHartley; struct ExecFHT; struct ExecR2R;
 namespace rvv {
 
 // ---- lines of an array ---------------------------------------------------------------------------------------------------------
@@ -1975,15 +2067,19 @@ template<typename T0, size_t E> struct lines
   static constexpr ptrdiff_t el = ptrdiff_t(E*sizeof(T0));
   bool consecutive() const { return ok && (st==el); }
   T0 *line(size_t l) const { return at<T0>(p, ptrdiff_t(l)*ls); }
+  // complex<float> at multiples of 8 bytes, which is the rule: each number can be moved as one element of 64 bits
+  bool in_one_piece() const { return ok && (E==2) && (el==8) && multiples(8, {st, ls, ptrdiff_t(reinterpret_cast<uintptr_t>(p)%8)}); }
   // cnt lines from l on <-> consecutive elements, line by line d numbers apart
   void gather(T0 *buf, size_t d, size_t l, size_t cnt) const
     {
+    if (in_one_piece()) { gather_lines<1>(at<double>(buf, 0), d/2, at<const double>(p, ptrdiff_t(l)*ls), st, ls, n, cnt); return; }
     if (ok) { gather_lines<E>(buf, d, line(l), st, ls, n, cnt); return; }
     for (size_t q=0; q<cnt; ++q)
       for (size_t k=0; k<n; ++k) std::memcpy(static_cast<void *>(buf+q*d+E*k), at<char>(p, ptrdiff_t(l+q)*ls+ptrdiff_t(k)*st), size_t(el));
     }
   void scatter(const T0 *buf, size_t d, size_t l, size_t cnt) const
     {
+    if (in_one_piece()) { scatter_lines<1>(at<double>(p, ptrdiff_t(l)*ls), st, ls, at<const double>(buf, 0), d/2, n, cnt); return; }
     if (ok) { scatter_lines<E>(line(l), st, ls, buf, d, n, cnt); return; }
     for (size_t q=0; q<cnt; ++q)
       for (size_t k=0; k<n; ++k) std::memcpy(at<char>(p, ptrdiff_t(l+q)*ls+ptrdiff_t(k)*st), static_cast<const void *>(buf+q*d+E*k), size_t(el));
@@ -2047,18 +2143,60 @@ template<typename T0> class plan_c_fp
       { if (n==1) { c->r *= fct; c->i *= fct; return; } scratch_mem<T0> s; one.run({&c->r,nullptr,nullptr}, &c->r, fct, fwd, s.get(one.scratch())); }
   };
 
+// Lines one after the other must be transposed for passes in lock step, and the longer they are the better they fill vectors themselves:
+// from how many lines of n real numbers on does lock step pay? 0: never
+template<typename T0> size_t rows_for_lock_step(size_t n, size_t longest)
+  { const size_t v=vlmax1<T0>(); return n>longest ? 0 : std::max<size_t>(8, n>8*v ? 2*v : v); }
+template<typename T0> size_t longest_real() { return std::max<size_t>(64, 28*vlmax1<T0>()); }
+template<typename T0> constexpr size_t longest_dct() { return 1024/sizeof(T0); }
 template<typename T0> class plan_r_fp
   {
   private:
     size_t n;
     std::unique_ptr<evenplan<T0>> even; std::unique_ptr<oddplan<T0>> odd; std::unique_ptr<prime_line<T0>> prime; std::unique_ptr<cline<T0>> full;   // at most one of them
     lazy<evenplan<T0>> even_rows; lazy<oddplan<T0>> odd_rows;                                               // if that one cannot do rows
+    bool few;                     // up to 5 points, by formulas: vectors would hold one or two numbers
+
+    static constexpr T0 c1() { return T0(0.3090169943749474241022934171828191L); }     // cos and sin of 2*pi/5 and 4*pi/5
+    static constexpr T0 s1() { return T0(0.9510565162951535721164393333793821L); }
+    static constexpr T0 c2() { return T0(-0.8090169943749474241022934171828191L); }
+    static constexpr T0 s2() { return T0(0.5877852522924731291687059546390728L); }
+    static constexpr T0 s3() { return T0(0.8660254037844386467637231707529362L); }     // sin(2*pi/3)
+    void few_forward(const T0 *in, T0 *x, T0 &x0, T0 &xm, T0 f, bool cj) const
+      {
+      const T0 g = cj ? -f : f, a=in[0], b = n>1 ? in[1] : T0(0), c = n>2 ? in[2] : T0(0), d = n>3 ? in[3] : T0(0), e = n>4 ? in[4] : T0(0);
+      if (n==1) x0 = a*f;
+      else if (n==2) { x0 = (a+b)*f; xm = (a-b)*f; }
+      else if (n==3) { const T0 p=b+c; x0 = (a+p)*f; x[2] = (a-T0(0.5)*p)*f; x[3] = s3()*(c-b)*g; }
+      else if (n==4) { const T0 p=a+c, q=b+d; x0 = (p+q)*f; xm = (p-q)*f; x[2] = (a-c)*f; x[3] = (d-b)*g; }
+      else
+        {
+        const T0 p=b+e, q=c+d, u=e-b, v=d-c;
+        x0 = (a+p+q)*f;
+        x[2] = (a+c1()*p+c2()*q)*f; x[3] = (s1()*u+s2()*v)*g;
+        x[4] = (a+c2()*p+c1()*q)*f; x[5] = (s2()*u-s1()*v)*g;
+        }
+      }
+    void few_backward(const T0 *x, T0 x0, T0 xm, T0 *out, T0 f, bool cj) const
+      {
+      const T0 r = n>2 ? 2*x[2] : T0(0), i = n>2 ? (cj ? -2 : 2)*x[3] : T0(0);
+      if (n==1) out[0] = x0*f;
+      else if (n==2) { out[0] = (x0+xm)*f; out[1] = (x0-xm)*f; }
+      else if (n==3) { const T0 p=x0-T0(0.5)*r, q=s3()*i; out[0] = (x0+r)*f; out[1] = (p-q)*f; out[2] = (p+q)*f; }
+      else if (n==4) { const T0 p=x0+xm, q=x0-xm; out[0] = (p+r)*f; out[1] = (q-i)*f; out[2] = (p-r)*f; out[3] = (q+i)*f; }
+      else
+        {
+        const T0 r2 = 2*x[4], i2 = (cj ? -2 : 2)*x[5];
+        const T0 p=x0+c1()*r+c2()*r2, u=s1()*i+s2()*i2, q=x0+c2()*r+c1()*r2, v=s2()*i-s1()*i2;
+        out[0] = (x0+r+r2)*f; out[1] = (p-u)*f; out[2] = (q-v)*f; out[3] = (q+v)*f; out[4] = (p+u)*f;
+        }
+      }
 
   public:
     explicit plan_r_fp(size_t len)
-      : n(len)
+      : n(len), few(enabled() && (len<=5))
       {
-      if (!enabled()) return;
+      if (few || !enabled()) return;
       if ((n&1)==0) { even.reset(new evenplan<T0>(n, true)); return; }
       const radices f(n); const size_t p=f.f[0];                 // the largest prime factor
       if ((p==n) && (n<250))                                     // see cline::best(); up to 11, a complex transform is faster
@@ -2069,10 +2207,9 @@ template<typename T0> class plan_r_fp
       if (conv==0) odd.reset(new oddplan<T0>(n, p));
       else full.reset(new cline<T0>(n, conv));
       }
-    bool line() const { return even || odd || prime || full; }    // false: use scalar code
-    // From how many lines on, one after the other, are they faster side by side, transposed? 0: never. Short ones share the few lanes
-    // of their first and last passes, but the sums of a prime length fill the vectors with one line.
-    size_t rows_from(size_t longest) const { return (n<=longest) && !prime ? std::max<size_t>(8, vlmax1<T0>()) : 0; }
+    bool line() const { return few || even || odd || prime || full; }    // false: use scalar code
+    // see there; the sums of a prime length fill the vectors with one line
+    size_t many(size_t longest) const { return prime ? 0 : rows_for_lock_step<T0>(n, longest); }
     // f(plan) with the plan that does lines side by side; false: there is none
     template<typename F> bool rows(const F &f) const
       {
@@ -2084,9 +2221,10 @@ template<typename T0> class plan_r_fp
       }
     // Single lines, between consecutive real numbers and an interleaved spectrum without its real elements: X[k] at x+2*k for
     // 0 < k < n/2, X[0] in x0, X[n/2] of an even length in xm. x and the real numbers may overlap.
-    size_t scratch() const { return even ? even->scratch() : odd ? odd->scratch() : prime ? prime->scratch() : full->scratch(); }
+    size_t scratch() const { return few ? 1 : even ? even->scratch() : odd ? odd->scratch() : prime ? prime->scratch() : full->scratch(); }
     void forward(const T0 *in, T0 *x, T0 &x0, T0 &xm, T0 fct, bool cj, T0 *s) const
       {
+      if (few) { few_forward(in, x, x0, xm, fct, cj); return; }
       if (even) { even->forward(in, x, x0, xm, fct, cj, s); return; }
       if (odd)  { odd->forward(in, x, x0, fct, cj, s); return; }
       if (prime) { prime->forward(in, x, x0, fct, cj, s); return; }
@@ -2098,6 +2236,7 @@ template<typename T0> class plan_r_fp
       }
     void backward(const T0 *x, T0 x0, T0 xm, T0 *out, T0 fct, bool cj, T0 *s) const
       {
+      if (few) { few_backward(x, x0, xm, out, fct, cj); return; }
       if (even) { even->backward(x, x0, xm, out, fct, cj, s); return; }
       if (odd)  { odd->backward(x, x0, out, fct, cj, s); return; }
       if (prime) { prime->backward(x, x0, out, fct, cj, s); return; }
@@ -2110,7 +2249,6 @@ template<typename T0> class plan_r_fp
     // FFTPACK's order: X[0], re X[1], im X[1], re X[2], ..., in place
     void exec(T0 *c, T0 fct, bool r2hc) const
       {
-      if (n<3) { const T0 a=c[0], b = n==2 ? c[1] : T0(0); c[0] = (a+b)*fct; if (n==2) c[1] = (a-b)*fct; return; }
       scratch_mem<T0> mem; T0 *const s = mem.get(scratch());
       T0 xm=T0(0);
       if (r2hc) { T0 x0; forward(c, c-1, x0, xm, fct, false, s); c[0] = x0; if ((n&1)==0) c[n-1] = xm; }
@@ -2133,6 +2271,7 @@ class line_groups
     struct dim { size_t n; ptrdiff_t i, o; size_t pos; };
     std::vector<dim> dims;        // the other axes, the one with the smallest strides last
     size_t rem;
+    bool parts;                   // this thread's lines are less than a vector: groups of its own
 
     static size_t mag(ptrdiff_t s) { return size_t(s<0 ? -s : s); }
     static bool smaller(const dim &a, const dim &b) { return (mag(a.o)!=mag(b.o)) ? mag(a.o)<mag(b.o) : mag(a.i)<mag(b.i); }
@@ -2143,7 +2282,7 @@ class line_groups
     size_t cnt, whole;            // the number of its lines, and of those of the whole group
 
     template<typename Ain, typename Aout> line_groups(const Ain &in, const Aout &out, size_t axis)
-      : rem(1), oi(0), oo(0), cnt(0), whole(0)
+      : rem(1), parts(false), oi(0), oo(0), cnt(0), whole(0)
       {
       dims.reserve(in.ndim());
       for (size_t a=0; a<in.ndim(); ++a)
@@ -2171,6 +2310,8 @@ class line_groups
         { dim &d(dims[k]); d.pos = first%d.n; first /= d.n; oi += ptrdiff_t(d.pos)*d.i; oo += ptrdiff_t(d.pos)*d.o; }
       return true;
       }
+    size_t per_thread() const { return (rem+threading::num_threads()-1)/threading::num_threads(); }           // before share()
+    void share_lines() { parts = true; share(1); }
     // the next group of at most limit lines
     bool next(size_t limit)
       {
@@ -2184,17 +2325,21 @@ class line_groups
         }
       const size_t q=dims.back().pos, p=q%limit;
       whole = std::min(limit, inner()-(q-p));
-      cnt = std::min(rem, whole-p);
+      cnt = std::min(rem, parts ? std::min(limit, inner()-q) : whole-p);
+      if (parts) whole = inner();
       return true;
       }
   };
 
-// Lines of a group: as many as fill whole cache lines and 256 bytes of a row, so that a page or a cache line is visited once, but
-// not more than 256 KiB of scratch memory (within the L2 cache).
-template<typename T0> size_t group_size(size_t rows, size_t v)
+// Lines of a group, for rows rows of complex numbers in scratch memory. Lines side by side: as many as fill whole cache lines and 256
+// bytes of a row, so that a page or a cache line is visited once, but not more than 256 KiB of scratch memory (within the L2 cache).
+// Lines one after the other: not more than 32 KiB, because the L1 cache holds all of their part of the array, too; 0 if that is not enough
+// for a vector of them.
+template<typename T0> size_t group_size(size_t rows, bool side)
   {
-  const size_t row = std::max<size_t>(64, std::min<size_t>(256, (size_t(1)<<18)/rows))/(2*sizeof(T0));
-  return std::max(v, row/v*v);
+  const size_t v=vlmax1<T0>(), el=2*sizeof(T0), room=(size_t(1)<<(side ? 18 : 15))/rows;
+  const size_t cnt=std::min<size_t>(256, side ? std::max<size_t>(64, room) : room)/el/v*v;
+  return (cnt==0) && (side || (room>=el*v)) ? v : cnt;
   }
 // f(a, b) for the lines from first to end: from a to b, both consecutive. Lines that are not go through buffers, so many at a time
 // that neighbours share the cache lines they come from or go to.
@@ -2203,7 +2348,8 @@ template<typename T0, size_t E, size_t F, typename Func> void one_by_one(const l
   line_buffers<T0> &buf, const Func &f)
   {
   const bool cx=x.consecutive(), cy=y.consecutive();
-  const size_t dx=scratch_dist<T0>(E*x.n), dy=scratch_dist<T0>(F*y.n), many=64/sizeof(T0)/std::min(E,F);
+  const size_t dx=scratch_dist<T0>(E*x.n), dy=scratch_dist<T0>(F*y.n);
+  const size_t many = (x.ls==x.el) || (y.ls==y.el) ? 64/sizeof(T0)/std::min(E,F) : 1;
   if (!cx && buf.in.size()==0) buf.in.resize(many*dx);
   if (!cy && buf.out.size()==0) buf.out.resize(many*dy);
   for (size_t l=first, cnt; l<end; l+=cnt)
@@ -2220,30 +2366,38 @@ template<typename T0, size_t E, size_t F> class line_pair
   {
   private:
     char *pi, *po; ptrdiff_t si, so; size_t n, m; line_groups g;
-    bool side, alone; size_t many;
+    bool side, alone;
+    size_t many;                  // from how many lines one after the other on they are transposed; 0: never
 
     static ptrdiff_t rest(const void *p) { return ptrdiff_t(reinterpret_cast<uintptr_t>(p)%sizeof(T0)); }
     // Lines side by side are ready for passes in lock step, but have to fill more than half a vector. Lines one after the other must be
-    // transposed on both sides, which pays from a certain number on.
-    bool lock_step(size_t lines) const { return !alone && (side ? 2*lines>vlmax1<T0>() : (many!=0) && (lines>=many)); }
+    // transposed on both sides, which pays from a certain number on, and if they are long only with vectors that are well filled.
+    bool lock_step(size_t lines) const
+      {
+      const size_t v=vlmax1<T0>(), lanes=(lines+v-1)/v*v;
+      return !alone && (side ? 2*lines>v : (many!=0) && (lines>=many) && ((std::max(n, m)<=8*v) || (4*lines>3*lanes)));
+      }
 
   public:
     const size_t most;
-    // many_: how many lines one after the other are worth lock-step passes; 0: any number is not
-    template<typename Ain, typename Aout> line_pair(const Ain &in, Aout &out, size_t axis, size_t most_, size_t many_)
-      : pi(reinterpret_cast<char *>(const_cast<typename std::remove_const<typename std::remove_reference<decltype(in[0])>::type>::type *>(&in[0]))),
-        po(reinterpret_cast<char *>(&out[0])), si(in.stride(axis)), so(out.stride(axis)), n(in.shape(axis)), m(out.shape(axis)), g(in, out, axis),
-        side((g.li==ptrdiff_t(E*sizeof(T0))) && (g.lo==ptrdiff_t(F*sizeof(T0)))), alone(false), many(many_), most(most_)
+    // rows: of complex numbers in scratch memory; many_: see above, but at least a vector
+    template<typename Ain, typename Aout> line_pair(const Ain &in, Aout &out, size_t axis, size_t rows, size_t many_)
+      : pi(reinterpret_cast<char *>(in.address())), po(reinterpret_cast<char *>(out.address())), si(in.stride(axis)), so(out.stride(axis)),
+        n(in.shape(axis)), m(out.shape(axis)), g(in, out, axis),
+        side((g.li==ptrdiff_t(E*sizeof(T0))) && (g.lo==ptrdiff_t(F*sizeof(T0)))), alone(false), many(0),
+        most(std::max<size_t>(64/sizeof(T0)/std::min(E,F), group_size<T0>(rows, side)))       // neighbours share cache lines, see one_by_one
       {
-      // with fewer vectors of lines than threads, each line by itself keeps all of them busy
-      if (!g.share(lock_step(std::min(most, g.inner())) ? vlmax1<T0>() : 1)) { alone = true; g.share(1); }
+      if ((many_!=0) && (group_size<T0>(rows, side)>=vlmax1<T0>())) many = std::max(many_, vlmax1<T0>());
+      // With fewer vectors of lines than threads all of them get lines: more than half a vector is transformed in lock step, others by themselves.
+      if (!g.share(lock_step(std::min(most, g.inner())) ? vlmax1<T0>() : 1))
+        { if (side && (2*g.per_thread()>vlmax1<T0>())) g.share_lines(); else { alone = true; g.share(1); } }
       }
     bool next() { return g.next(most); }
     size_t cnt() const { return g.cnt; }
     bool side_by_side() const { return side; }
     lines<T0,E> in() const { return {pi+g.oi, si, g.li, n, multiples(sizeof(T0), {si, g.li, rest(pi+g.oi)})}; }
     lines<T0,F> out() const { return {po+g.oo, so, g.lo, m, multiples(sizeof(T0), {so, g.lo, rest(po+g.oo)})}; }
-    bool together() const { return lock_step(g.whole) && in().ok && out().ok; }
+    bool together(size_t least=1) const { return (g.whole>=least) && lock_step(g.whole) && in().ok && out().ok; }
     // the same for all groups, before the first next()
     template<typename Ain, typename Aout> bool all_together(const Ain &x, const Aout &y) const
       {
@@ -2258,7 +2412,7 @@ template<typename T0> void c2c_lines(const cndarr<cmplx<T0>> &in, ndarr<cmplx<T0
   const plan_c<T0> &v(plan.rvv_plan()); const cline<T0> &c(*v.line());
   const size_t n=in.shape(axis), VL=vlmax1<T0>();
   scratch_mem<T0> mem; line_buffers<T0> buf;
-  line_pair<T0,2,2> a(in, out, axis, group_size<T0>(n, VL), n<=4*VL ? 2*VL : 0);
+  line_pair<T0,2,2> a(in, out, axis, n, n<8*VL ? 2*VL : 0);
   while (a.next())
     {
     const lines<T0,2> x(a.in()), y(a.out()); const size_t cnt=a.cnt();
@@ -2271,7 +2425,7 @@ template<typename T0> void c2c_lines(const cndarr<cmplx<T0>> &in, ndarr<cmplx<T0
       for (size_t m=0; m<n; ++m) gather_row(s+2*m*cnt, at<T0>(p, ptrdiff_t(m)*x.st), at<T0>(p, ptrdiff_t(m)*x.st)+1, x.ls, cnt);
       r->rows_in_place(s, cnt, fwd, s+2*n*cnt);
       typename cplan<T0>::row_index k(*r, 0);
-      for (size_t m=0; m<n; ++m, k.up()) scatter_row(at<T0>(q, ptrdiff_t(m)*y.st), at<T0>(q, ptrdiff_t(m)*y.st)+1, y.ls, s+2*k.row()*cnt, cnt, fct);
+      for (size_t m=0; m<n; ++m, k.up()) cx_put_row(cx_row<T0>{at<T0>(q, ptrdiff_t(m)*y.st), y.ls}, s+2*k.row()*cnt, cnt, fct, fct);
       continue;
       }
     T0 *const s = mem.get(c.scratch());
@@ -2295,13 +2449,13 @@ template<typename T0> struct c2r_rows
 template<typename T0> void r2c_lines(const cndarr<T0> &in, ndarr<cmplx<T0>> &out, size_t axis, const pocketfft_r<T0> &plan, T0 fct, bool fwd)
   {
   const plan_r<T0> &v(plan.rvv_plan());
-  const size_t n=in.shape(axis), h=n/2, VL=vlmax1<T0>();
+  const size_t n=in.shape(axis), h=n/2;
   scratch_mem<T0> mem; line_buffers<T0> buf;
-  line_pair<T0,1,2> a(in, out, axis, group_size<T0>(h+1, VL), v.rows_from(64));
+  line_pair<T0,1,2> a(in, out, axis, h+1, v.many(longest_real<T0>()));
   while (a.next())
     {
     const lines<T0,1> x(a.in()); const lines<T0,2> y(a.out()); const size_t cnt=a.cnt();
-    if (a.together() && v.rows(r2c_rows<T0>{x, y, cnt, a.most, fct, !fwd, mem})) continue;
+    if (a.together((n&1)!=0 ? 4 : 1) && v.rows(r2c_rows<T0>{x, y, cnt, a.most, fct, !fwd, mem})) continue;
     T0 *const s = mem.get(v.scratch());
     one_by_one(x, y, 0, cnt, buf, [&](const T0 *p, T0 *q)
       {
@@ -2315,13 +2469,13 @@ template<typename T0> void r2c_lines(const cndarr<T0> &in, ndarr<cmplx<T0>> &out
 template<typename T0> void c2r_lines(const cndarr<cmplx<T0>> &in, ndarr<T0> &out, size_t axis, const pocketfft_r<T0> &plan, T0 fct, bool fwd)
   {
   const plan_r<T0> &v(plan.rvv_plan());
-  const size_t n=out.shape(axis), h=n/2, VL=vlmax1<T0>();
+  const size_t n=out.shape(axis), h=n/2;
   scratch_mem<T0> mem; line_buffers<T0> buf;
-  line_pair<T0,2,1> a(in, out, axis, group_size<T0>(h+1, VL), v.rows_from(64));
+  line_pair<T0,2,1> a(in, out, axis, h+1, v.many(longest_real<T0>()));
   while (a.next())
     {
     const lines<T0,2> x(a.in()); const lines<T0,1> y(a.out()); const size_t cnt=a.cnt();
-    if (a.together() && v.rows(c2r_rows<T0>{x, y, cnt, a.most, fct, fwd, mem})) continue;
+    if (a.together((n&1)!=0 ? 4 : 1) && v.rows(c2r_rows<T0>{x, y, cnt, a.most, fct, fwd, mem})) continue;
     T0 *const s = mem.get(v.scratch());
     one_by_one(x, y, 0, cnt, buf, [&](const T0 *p, T0 *q) { v.backward(p, p[0], ((n&1)==0) ? p[2*h] : T0(0), q, fct, fwd, s); });
     }
@@ -2329,7 +2483,7 @@ template<typename T0> void c2r_lines(const cndarr<cmplx<T0>> &in, ndarr<T0> &out
 
 // ---- transforms with real results: lines side by side ---------------------------------------------------------------------------
 // q[l*lq] = g*p[l*lp] (distances in bytes)
-template<typename T0> POCKETFFT_RVV_ENTRY void copy_row(T0 *q, ptrdiff_t lq, const T0 *p, ptrdiff_t lp, size_t cnt, T0 g)
+template<typename T0> POCKETFFT_RVV_TARGET void copy_row(T0 *q, ptrdiff_t lq, const T0 *p, ptrdiff_t lp, size_t cnt, T0 g)
   {
   using R = traits<T0,1>; using D = pair_row<T0>;
   for (size_t l=0, vl; l<cnt; l+=vl)
@@ -2420,8 +2574,8 @@ template<typename T0> struct dct4_odd_job
       {
       if (k==0) return {g.out(h), g.out(h), g.y.ls, !cosine && ((h&1)!=0) ? -sg(h+1) : sg(h+1), T0(0), T0(0), T0(0)};
       const size_t i=(k-1)/2, a = (k&1)!=0 ? i : h+1+i, c = (k&1)!=0 ? n-1-i : h-1-i;     // two elements of the result
-      const T0 fa = !cosine && ((a&1)!=0) ? T0(-1) : T0(1), fc = !cosine && ((c&1)!=0) ? T0(-1) : T0(1);
-      return {g.out(a), g.out(c), g.y.ls, fa*sg(a+1), fa*sg(a), fc*sg(c), fc*sg(c+1)};
+      const T0 f = !cosine && ((a&1)!=0) ? T0(-1) : T0(1);                                // a and c are both even or both odd
+      return {g.out(a), g.out(c), g.y.ls, f*sg(a+1), f*sg(a), f*sg(c), f*sg(c+1)};
       }, g.fct);
     }
   };
@@ -2460,14 +2614,15 @@ template<typename T0> struct order_job
     else        p.rows_forward(g.in(0), g.x.st, g.x.ls, sp, g.cnt, g.fct, o.conj, s);
     }
   };
-// f(group) for all lines of an array; false, and nothing done: they are long and one after the other, or f cannot do this length.
+// f(group) for all lines of an array; false, and nothing done: they are long and one after the other, or f cannot do this length. rows: of
+// complex numbers that f needs, in g.mem and g.tmp together.
 // All threads get the same answer: there are no more threads than lines (util::thread_count), so each of them asks f at least once.
-template<typename T0, typename F> bool side_by_side(const cndarr<T0> &in, ndarr<T0> &out, size_t axis, T0 fct, const F &f)
+template<typename T0, typename F> bool side_by_side(const cndarr<T0> &in, ndarr<T0> &out, size_t axis, T0 fct, size_t rows, const F &f)
   {
-  const size_t n=in.shape(axis), VL=vlmax1<T0>();
+  const size_t n=in.shape(axis);
   if (in.size()==n) return false;                         // one line
   scratch_mem<T0> mem, tmp;
-  line_pair<T0,1,1> a(in, out, axis, group_size<T0>(n, VL), n<=128 ? std::max<size_t>(8, VL) : 0);
+  line_pair<T0,1,1> a(in, out, axis, rows, n<=longest_dct<T0>() ? 8 : 0);    // few are enough: the general code is slow with single lines
   if (!a.all_together(in, out)) return false;
   while (a.next())
     { const lines<T0,1> x(a.in()), y(a.out()); if (!f(real_group<T0>{x, y, a.cnt(), a.most, mem, tmp, fct})) return false; }
@@ -2476,7 +2631,7 @@ template<typename T0, typename F> bool side_by_side(const cndarr<T0> &in, ndarr<
 
 // ---- cosine and sine transforms of types 2 and 3, also line by line -----------------------------------------------------------------
 // one line: spectrum elements 0 < k < n/2 at v+2*k, w as above
-template<typename T0> POCKETFFT_RVV_ENTRY void dct_post(const T0 *v, T0 *y, const T0 *w, size_t n, bool cosine)
+template<typename T0> POCKETFFT_RVV_TARGET void dct_post(const T0 *v, T0 *y, const T0 *w, size_t n, bool cosine)
   {
   using R = traits<T0,1>; const ptrdiff_t back = -ptrdiff_t(sizeof(T0));
   for (size_t k=1, vl, e=(n-1)/2; k<=e; k+=vl)
@@ -2487,7 +2642,7 @@ template<typename T0> POCKETFFT_RVV_ENTRY void dct_post(const T0 *v, T0 *y, cons
     if (cosine) { R::store(y+k, a, vl); R::stores(y+n-k, back, b, vl); } else { R::stores(y+n-1-k, back, a, vl); R::store(y+k-1, b, vl); }
     }
   }
-template<typename T0> POCKETFFT_RVV_ENTRY void dct_pre(const T0 *x, T0 *v, const T0 *w, size_t n, bool cosine)
+template<typename T0> POCKETFFT_RVV_TARGET void dct_pre(const T0 *x, T0 *v, const T0 *w, size_t n, bool cosine)
   {
   using R = traits<T0,1>; const ptrdiff_t back = -ptrdiff_t(sizeof(T0));
   for (size_t k=1, vl, e=(n-1)/2; k<=e; k+=vl)
@@ -2501,14 +2656,14 @@ template<typename T0> POCKETFFT_RVV_ENTRY void dct_pre(const T0 *x, T0 *v, const
 template<typename T0> void dct_lines(const cndarr<T0> &in, ndarr<T0> &out, size_t axis, const T_dcst23<T0> &plan, T0 fct, bool ortho, int type, bool cosine)
   {
   const plan_r<T0> &v(plan.rvv_fftplan().rvv_plan()); const T0 *const w = plan.rvv_twiddle();
-  const size_t n=in.shape(axis), h=(n+1)/2, VL=vlmax1<T0>();
+  const size_t n=in.shape(axis), h=(n+1)/2;
   const T0 r2 = T0(1.414213562373095048801688724209698L), c0 = !ortho ? T0(1) : type==2 ? r2/2 : r2, g = cosine ? T0(1) : T0(-1);
   scratch_mem<T0> mem, tmp; line_buffers<T0> buf;
-  line_pair<T0,1,1> a(in, out, axis, group_size<T0>(n, VL), v.rows_from(128));
+  line_pair<T0,1,1> a(in, out, axis, n, v.many(longest_dct<T0>()));
   while (a.next())
     {
     const lines<T0,1> x(a.in()), y(a.out()); const size_t cnt=a.cnt();
-    if (a.together() && v.rows(dct23_job<T0>{real_group<T0>{x, y, cnt, a.most, mem, tmp, fct}, type, cosine, w, c0})) continue;
+    if (a.together(4) && v.rows(dct23_job<T0>{real_group<T0>{x, y, cnt, a.most, mem, tmp, fct}, type, cosine, w, c0})) continue;
     T0 *const s = mem.get(v.scratch()), *const b = tmp.get(2*n+2), *const z = b+n;
     one_by_one(x, y, 0, cnt, buf, [&](const T0 *p, T0 *q)
       {
@@ -2534,47 +2689,86 @@ template<typename T0> void dct_lines(const cndarr<T0> &in, ndarr<T0> &out, size_
     }
   }
 
+// ---- type 4 of even length, also line by line ------------------------------------------------------------------------------------------
+// (yr[k*ys], yi[k*yt]) = (g*re, h*im) of (xr[k*xs] + i*xi[k*xt]) * w[k]
+template<typename T0> POCKETFFT_RVV_TARGET void rotate_line(const T0 *xr, ptrdiff_t xs, const T0 *xi, ptrdiff_t xt, const cmplx<T0> *w,
+  T0 *yr, ptrdiff_t ys, T0 *yi, ptrdiff_t yt, size_t cnt, T0 g, T0 h)
+  {
+  using R = traits<T0,1>; using D = pair_row<T0>; constexpr ptrdiff_t T = sizeof(T0);
+  for (size_t l=0, vl; l<cnt; l+=vl)
+    {
+    vl = R::setvl(cnt-l);
+    const auto z = R::lseg2(&w[l].r, vl); const auto c = R::get0(z), s = R::get1(z);
+    const auto a = D::template ld<R>(xr, ptrdiff_t(l), xs*T, vl), b = D::template ld<R>(xi, ptrdiff_t(l), xt*T, vl);
+    D::template sto<R>(yr, ptrdiff_t(l), ys*T, R::mul(R::fms(R::mul(a, c, vl), b, s, vl), g, vl), vl);
+    D::template sto<R>(yi, ptrdiff_t(l), yt*T, R::mul(R::fma(R::mul(b, c, vl), a, s, vl), h, vl), vl);
+    }
+  }
+template<typename T0> void dct4_lines(const cndarr<T0> &in, ndarr<T0> &out, size_t axis, const T_dcst4<T0> &plan, T0 fct, bool cosine)
+  {
+  const plan_c<T0> &v(plan.rvv_fft()->rvv_plan()); const cline<T0> &c(*v.line()); const cmplx<T0> *const w = plan.rvv_twiddle();
+  const size_t n=in.shape(axis), h=n/2, d=c.dist();
+  scratch_mem<T0> mem, tmp; line_buffers<T0> buf;
+  line_pair<T0,1,1> a(in, out, axis, n, rows_for_lock_step<T0>(n, longest_dct<T0>()/2));
+  while (a.next())
+    {
+    const lines<T0,1> x(a.in()), y(a.out()); const size_t cnt=a.cnt();
+    const cplan<T0> *r = a.together() ? v.rows() : nullptr;
+    if (r!=nullptr) { dct4_even(real_group<T0>{x, y, cnt, a.most, mem, tmp, fct}, *r, cosine, w); continue; }
+    T0 *const s = mem.get(c.scratch());
+    one_by_one(x, y, 0, cnt, buf, [&](const T0 *p, T0 *q)
+      {
+      if (cosine) rotate_line(p, 2, p+n-1, -2, w, s, 1, s+d, 1, h, fct, fct);
+      else        rotate_line(p+n-1, -2, p, 2, w, s, 1, s+d, 1, h, fct, fct);
+      const T0 *z = c.run({nullptr,s,s+d}, nullptr, T0(1), true, s);
+      rotate_line(z, 1, z+d, 1, w, q, 2, q+n-1, -2, h, T0(2), cosine ? T0(-2) : T0(2));
+      });
+    }
+  }
+
 // ---- entry points for the drivers in pocketfft_hdronly.h: false = not done, use the general code --------------------------------
 template<typename T> struct supported: std::false_type {};
 template<> struct supported<double>: std::true_type {};
 template<> struct supported<float>: std::true_type {};
-// general_nd: complex transforms and those with real results
+// general_nd: complex transforms and those with real results. The overloads are for the functors of pocketfft_hdronly.h; a program may
+// call general_nd with one of its own, which is run line by line.
+template<typename E> struct reorders: std::integral_constant<bool, std::is_same<E,ExecHartley>::value || std::is_same<E,ExecFHT>::value || std::is_same<E,ExecR2R>::value> {};
+template<typename T0, bool own> using hook = typename std::enable_if<supported<T0>::value && own, bool>::type;
 template<typename Exec, typename T, typename Plan, typename T0> bool nd_any(const Exec &, const cndarr<T> &, ndarr<T> &, size_t, const Plan &, T0) { return false; }
-template<typename Exec, typename T0> typename std::enable_if<supported<T0>::value, bool>::type nd_any(const Exec &exec, const cndarr<cmplx<T0>> &in,
+template<typename Exec, typename T0> hook<T0, std::is_same<Exec,ExecC2C>::value> nd_any(const Exec &exec, const cndarr<cmplx<T0>> &in,
   ndarr<cmplx<T0>> &out, size_t axis, const pocketfft_c<T0> &plan, T0 fct)
   { if (!plan.rvv_plan().line()) return false; c2c_lines(in, out, axis, plan, fct, exec.forward); return true; }
-template<typename Exec, typename T0> typename std::enable_if<supported<T0>::value, bool>::type nd_any(const Exec &exec, const cndarr<T0> &in,
+template<typename Exec, typename T0> hook<T0, std::is_same<Exec,ExecDcst>::value> nd_any(const Exec &exec, const cndarr<T0> &in,
   ndarr<T0> &out, size_t axis, const T_dcst23<T0> &plan, T0 fct)
   { if (!plan.rvv_fftplan().rvv_plan().line()) return false; dct_lines(in, out, axis, plan, fct, exec.ortho, exec.type, exec.cosine); return true; }
-template<typename Exec, typename T0> typename std::enable_if<supported<T0>::value, bool>::type nd_any(const Exec &exec, const cndarr<T0> &in,
+template<typename Exec, typename T0> hook<T0, std::is_same<Exec,ExecDcst>::value> nd_any(const Exec &exec, const cndarr<T0> &in,
   ndarr<T0> &out, size_t axis, const T_dct1<T0> &plan, T0 fct)
   {
   const plan_r<T0> &v(plan.rvv_fftplan().rvv_plan());
-  return v.line() && side_by_side(in, out, axis, fct, [&](const real_group<T0> &g) { return v.rows(dct1_job<T0>{g, true, exec.ortho}); });
+  return v.line() && side_by_side(in, out, axis, fct, 2*in.shape(axis), [&](const real_group<T0> &g) { return v.rows(dct1_job<T0>{g, true, exec.ortho}); });
   }
-template<typename Exec, typename T0> typename std::enable_if<supported<T0>::value, bool>::type nd_any(const Exec &, const cndarr<T0> &in,
+template<typename Exec, typename T0> hook<T0, std::is_same<Exec,ExecDcst>::value> nd_any(const Exec &, const cndarr<T0> &in,
   ndarr<T0> &out, size_t axis, const T_dst1<T0> &plan, T0 fct)
   {
   const plan_r<T0> &v(plan.rvv_fftplan().rvv_plan());
-  return v.line() && side_by_side(in, out, axis, fct, [&](const real_group<T0> &g) { return v.rows(dct1_job<T0>{g, false, false}); });
+  return v.line() && side_by_side(in, out, axis, fct, 2*in.shape(axis), [&](const real_group<T0> &g) { return v.rows(dct1_job<T0>{g, false, false}); });
   }
-template<typename Exec, typename T0> typename std::enable_if<supported<T0>::value, bool>::type nd_any(const Exec &exec, const cndarr<T0> &in,
+template<typename Exec, typename T0> hook<T0, std::is_same<Exec,ExecDcst>::value> nd_any(const Exec &exec, const cndarr<T0> &in,
   ndarr<T0> &out, size_t axis, const T_dcst4<T0> &plan, T0 fct)
   {
   if (plan.rvv_rfft())
     {
     const plan_r<T0> &v(plan.rvv_rfft()->rvv_plan());
-    return v.line() && side_by_side(in, out, axis, fct, [&](const real_group<T0> &g) { return v.rows(dct4_odd_job<T0>{g, exec.cosine}); });
+    return v.line() && side_by_side(in, out, axis, fct, in.shape(axis), [&](const real_group<T0> &g) { return v.rows(dct4_odd_job<T0>{g, exec.cosine}); });
     }
-  const plan_c<T0> &v(plan.rvv_fft()->rvv_plan());
-  return v.line() && side_by_side(in, out, axis, fct, [&](const real_group<T0> &g)
-    { const cplan<T0> *p=v.rows(); if (p==nullptr) return false; dct4_even(g, *p, exec.cosine, plan.rvv_twiddle()); return true; });
+  if (!plan.rvv_fft()->rvv_plan().line()) return false;
+  dct4_lines(in, out, axis, plan, fct, exec.cosine); return true;
   }
-template<typename Exec, typename T0> typename std::enable_if<supported<T0>::value, bool>::type nd_any(const Exec &exec, const cndarr<T0> &in,
+template<typename Exec, typename T0> hook<T0, reorders<Exec>::value> nd_any(const Exec &exec, const cndarr<T0> &in,
   ndarr<T0> &out, size_t axis, const pocketfft_r<T0> &plan, T0 fct)
   {
   const plan_r<T0> &v(plan.rvv_plan());
-  return v.line() && side_by_side(in, out, axis, fct, [&](const real_group<T0> &g) { return v.rows(order_job<T0>{g, exec.rvv_order()}); });
+  return v.line() && side_by_side(in, out, axis, fct, in.shape(axis)/2+1, [&](const real_group<T0> &g) { return v.rows(order_job<T0>{g, exec.rvv_order()}); });
   }
 template<typename T0> typename std::enable_if<supported<T0>::value, bool>::type nd_r2c(const cndarr<T0> &in, ndarr<cmplx<T0>> &out, size_t axis,
   const pocketfft_r<T0> &plan, T0 fct, bool fwd)
@@ -2586,4 +2780,4 @@ template<typename T0> typename std::enable_if<!supported<T0>::value, bool>::type
 template<typename T0> typename std::enable_if<!supported<T0>::value, bool>::type nd_c2r(const cndarr<cmplx<T0>> &, ndarr<T0> &, size_t, const pocketfft_r<T0> &, T0, bool) { return false; }
 } // namespace rvv
 #endif // POCKETFFT_RVV
-#endif // POCKETFFT_RVV_H
+#endif // POCKETFFT_RVV_GATE_ONLY

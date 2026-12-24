@@ -16,10 +16,11 @@ Cases (n = transform length):
   rfft    np.fft.rfft(x)           x float64,    shape (n,)
   irfft   np.fft.irfft(X, n)       X complex128, shape (n//2+1,)
   fft2d   np.fft.fft(x, axis=-1)   x complex128, shape (64, n)      (run_counts.sh uses n = 1024)
-  single-precision cases, used by dump/compare only (NumPy 2 keeps the precision of the input):
-  fft_c64  np.fft.fft(x)           x complex64 (from float32 parts), shape (n,)
-  rfft_f32 np.fft.rfft(x)          x float32
-  irfft_c64 np.fft.irfft(X, n)     X complex64
+  single-precision cases, used by dump/compare only.  The norm matters: without one, NumPy hands the factor 1 to its forward
+  transforms as a Python integer, which selects the loop for double precision, and only the result is single precision.
+  fft_c64  np.fft.fft(x, norm="ortho")    x complex64 (from float32 parts), shape (n,)
+  rfft_f32 np.fft.rfft(x, norm="ortho")   x float32
+  irfft_c64 np.fft.irfft(X, n)            X complex64
 """
 import sys
 
@@ -51,9 +52,9 @@ def make_case(case, n):
         return (lambda a: np.fft.fft(a, axis=-1)), (x,)
     if case == "fft_c64":
         x = (rng.standard_normal(n).astype(np.float32) + 1j * rng.standard_normal(n).astype(np.float32))
-        return np.fft.fft, (x.astype(np.complex64),)
+        return (lambda a: np.fft.fft(a, norm="ortho")), (x.astype(np.complex64),)
     if case == "rfft_f32":
-        return np.fft.rfft, (rng.standard_normal(n).astype(np.float32),)
+        return (lambda a: np.fft.rfft(a, norm="ortho")), (rng.standard_normal(n).astype(np.float32),)
     if case == "irfft_c64":
         m = n // 2 + 1
         x = (rng.standard_normal(m).astype(np.float32) + 1j * rng.standard_normal(m).astype(np.float32))

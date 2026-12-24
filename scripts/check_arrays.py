@@ -10,6 +10,11 @@ in double precision, which is compiled on its own under another namespace.  Tole
 (float) for the arrays, 6 epsilon for the single lines.
 tests/lifetime_check.cpp lets every single allocation fail once, moves plans, transforms at the end of threads and of the program and
 links files with and without the RVV code into one program.
+tests/v071_check.cpp: a CPU with the draft V 0.7.1, simulated, must run the scalar code.
+tests/uses_check.cpp: the header after <complex.h>, twice in one file, with functors of the program's own, and in one program with files
+that were compiled with other options.
+nd_check also counts the vector loads and stores at addresses that are no multiple of the element's size (tests/aligned_access.h): some CPUs
+trap on them, QEMU does not.  There must be none.
 
 Configurations: whole-program V and function-level dispatch, both compilers, VLEN 128 to 1024, a CPU without V; vector registers in
 which the CPU overwrites every element it may (tail and inactive ones with ones), and a CPU that returns vl = ceil(AVL/2) where the
@@ -30,6 +35,8 @@ import toolchain as tc  # noqa: E402
 OUT = os.path.join(tc.ROOT, "build", "arrays")
 LINES = {128: [8192, 13312, 16384, 28125, 65536], 256: [8192, 15360, 16384, 19683, 32768, 32805], 512: [8748, 10000, 12288, 17303, 21952],
          1024: [9240, 10007, 16000, 20014, 65536]}
+OTHER = {"one_thread": "-DPOCKETFFT_NO_MULTITHREADING", "memalign": "-DPOCKETFFT_USE_POSIX_MEMALIGN", "pthreads": "-DPOCKETFFT_PTHREADS",
+         "no_exceptions": "-DPOCKETFFT_NO_EXCEPTIONS"}                                # for files of uses_check
 ONES, HALF = ",rvv_ta_all_1s=true,rvv_ma_all_1s=true", ",rvv_vl_half_avl=true"
 
 
@@ -52,6 +59,8 @@ def configurations(quick):
         c += [("nd_check", b, v, "", "") for v in vlens]
         if b == "gcc-dispatch" or (b == "clang-dispatch" and not quick):
             c.append(("nd_check", b, "nov", "", ""))
+        if not quick or b != "clang-dispatch":
+            c += [("uses_check", b, v, "", "") for v in ((256,) if quick else (128, 256, "nov") if b.endswith("dispatch") else (128, 256))]
         if not b.endswith("whole" if b.startswith("gcc") else "dispatch"):
             c += [("long_check", b, v, "", "") for v in vlens]
             c += [("nd_check", b, 256, o, "") for o in (ONES, HALF) if supported(o)]
@@ -59,22 +68,26 @@ def configurations(quick):
         if b in tc.BUILDS and not (quick and b == "gcc-guard"):
             c += [("nd_check", b, v, "", g) for g in ("end", "start")]
             c += [("lifetime_check", b, x, "", "end") for x in ((v,) if quick else (128, 256, 1024, "nov"))]
-    return c
+    return c + [("v071_check", b, "nov", "", "") for b in ("gcc-dispatch", "clang-dispatch") if b in tc.BUILDS]
 
 
 def run(config, cases, seed):
     program, build, v, options, guard = config
-    args = {"nd_check": [str(cases if v != "nov" else cases // 4), str(seed)], "long_check": [str(n) for n in LINES.get(v, [])], "lifetime_check": []}[program]
+    args = {"nd_check": [str(cases if v != "nov" else cases // 4), str(seed)], "long_check": [str(n) for n in LINES.get(v, [])]}.get(program, [])
     cmd = [tc.QEMU, "-cpu", tc.cpu(v) + options] + (["-E", "GUARD_FRONT=1"] if guard == "start" else [])
     p = subprocess.run(cmd + [os.path.join(OUT, f"{program}_{build}")] + args, capture_output=True, text=True)
     out = p.stdout.strip().splitlines()
     if program == "nd_check":
         m = re.search(r"(\d+) cases, (\d+) failed, worst relative error double (\S+) float (\S+), path (.*)", out[-1] if out else "")
         n, failed, double, single, path = m.groups() if m else ("0", "crashed", "", "", "")
+    elif program == "v071_check":
+        n, failed, double, single, path = "1", str(int(p.returncode != 0)), "", "", out[-1].split(": ")[-1] if out else "crashed"
     else:
         n, failed = str(len(out) - 1), out[-1].split()[0] if out and out[-1].endswith("failed") else "crashed"
         e = {t: max((float(line.split()[-1]) for line in out[:-1] if f" {t} " in line and "FAILED" not in line), default=0) for t in ("double", "float")}
         double, single, path = f"{e['double']:.3g}", f"{e['float']:.3g}", "single lines"
+        if program == "uses_check":
+            double, single, path = "", "", "filters, plans, a second copy of the header, files with other options"
     if program == "lifetime_check":
         m = re.search(r"(\d+) cases, (\d+) failed, (\d+) failing allocations, path (.*)", out[-1] if out else "")
         n, failed, path = (m[1], m[2], f"{m[3]} failing allocations, {m[4]}") if m else ("0", "crashed", "")
@@ -104,10 +117,21 @@ def main():
             refs[comp, program] = os.path.join(OUT, f"{program}_reference_{comp}.o")
             subprocess.run(tc.BUILDS[f"{comp}-scalar"] + ["-O2", "-std=c++17", *second[program], "-I", tc.ROOT, "-c",
                                                           os.path.join(tc.ROOT, "tests", f"{program}.cpp"), "-o", refs[comp, program]], check=True)
-    for program in ("nd_check", "long_check", "lifetime_check"):
+    for program in ("nd_check", "long_check", "lifetime_check", "v071_check", "uses_check"):
         names = sorted({c[1] for c in configs if c[0] == program})
-        extra = {n: [refs[n.split("-")[0], program.replace("long", "nd")]] + (["tests/guard_malloc.cpp"] if n.endswith("-guard") else []) for n in names}
-        tc.build(names, OUT, src=f"tests/{program}.cpp", exe=program, extra=extra, flags=("-O2", "-Wall", "-Wextra", "-Werror"))
+        extra = {} if program in ("v071_check", "uses_check") else {
+            n: [refs[n.split("-")[0], program.replace("long", "nd")]] + (["tests/guard_malloc.cpp"] if n.endswith("-guard") else [])
+            + (["-DPOCKETFFT_RVV_EXACT_SCRATCH"] if n.endswith("-guard") and program == "nd_check" else []) for n in names}
+        strict = ("-Wconversion", "-Wsign-conversion", "-Wold-style-cast", "-Wshadow") if program == "uses_check" else ()
+        others = {}
+        if program == "uses_check":
+            for n in names:
+                others[n] = [os.path.join(OUT, f"{o}_{n}.o") for o in OTHER]
+                for o, exe in zip(OTHER, others[n]):
+                    subprocess.run(tc.BUILDS[n] + ["-O2", "-std=c++17", f"-DOTHER={o}", OTHER[o], "-I", tc.ROOT, "-c",
+                                                   os.path.join(tc.ROOT, "tests", "uses_check.cpp"), "-o", exe], check=True)
+        tc.build(names, OUT, src=f"tests/{program}.cpp", exe=program, extra=extra, first=others, flags=("-O2", "-Wall", "-Wextra", "-Werror", *strict)
+                 + (("-Wl,--wrap=getauxval",) if program == "v071_check" else ()))
     cases = a.cases or (120 if a.quick else 1000)
     with cf.ThreadPoolExecutor(tc.JOBS) as ex:
         rows = list(ex.map(lambda x: run(x[1], cases, a.seed + x[0]), enumerate(configs)))

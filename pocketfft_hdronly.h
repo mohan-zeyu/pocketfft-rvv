@@ -128,7 +128,7 @@ namespace POCKETFFT_NAMESPACE {
 namespace detail {
 #ifdef POCKETFFT_RVV
 // The plans look different than without the vector code. Names of their own keep them apart from those in other files or libraries of
-// the same program that were compiled without it, or with another version of this header.
+// the same program that were compiled without it, with other options, or with another version of this header.
 inline namespace POCKETFFT_RVV_ABI {
 #endif
 using std::size_t;
@@ -3146,6 +3146,10 @@ template<typename T> class cndarr: public arr_info
         d(reinterpret_cast<const char *>(data_)) {}
     const T &operator[](ptrdiff_t ofs) const
       { return *reinterpret_cast<const T *>(d+ofs); }
+#ifdef POCKETFFT_RVV
+    // to test the alignment: from &a[0], which starts as a T&, compilers conclude that it is fine
+    uintptr_t address(ptrdiff_t ofs=0) const { return reinterpret_cast<uintptr_t>(d)+size_t(ofs); }
+#endif
   };
 
 template<typename T> class ndarr: public cndarr<T>
@@ -3438,11 +3442,11 @@ POCKETFFT_NOINLINE void general_nd(const cndarr<T> &in, ndarr<T> &out,
       util::thread_count(nthreads, in.shape(), axes[iax], VLEN<T>::val),
       [&] {
         constexpr auto vlen = VLEN<T0>::val;
-        const auto &tin(iax==0? in : out);
 #ifdef POCKETFFT_RVV
-        if (rvv::nd_any(exec, tin, out, axes[iax], *plan, fct)) return;
+        if (rvv::nd_any(exec, iax==0? in : out, out, axes[iax], *plan, fct)) return;
 #endif
         auto storage = alloc_tmp<T0>(in.shape(), len, sizeof(T));
+        const auto &tin(iax==0? in : out);
         multi_iter<vlen> it(tin, out, axes[iax]);
 #if !defined(POCKETFFT_NO_VECTORS) && !defined(POCKETFFT_RVV)
         if (vlen>1)
@@ -3456,8 +3460,11 @@ POCKETFFT_NOINLINE void general_nd(const cndarr<T> &in, ndarr<T> &out,
         while (it.remaining()>0)
           {
           it.advance(1);
-          auto buf = allow_inplace && it.stride_out() == sizeof(T) ?
-            &out[it.oofs(0)] : reinterpret_cast<T *>(storage.data());
+          auto buf = allow_inplace && it.stride_out() == sizeof(T)
+#ifdef POCKETFFT_RVV
+            && out.address(it.oofs(0))%sizeof(T0) == 0      // vector loads and stores need aligned elements
+#endif
+            ? &out[it.oofs(0)] : reinterpret_cast<T *>(storage.data());
           exec(it, tin, out, buf, *plan, fct);
           }
       });  // end of parallel region

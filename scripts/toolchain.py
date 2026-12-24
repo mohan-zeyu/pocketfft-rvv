@@ -61,10 +61,10 @@ def version(cmd):
         return "?"
 
 
-def build(names, outdir, src="tests/fftdump.cpp", exe="fftdump", include=None, extra=None, flags=("-O3",)):
+def build(names, outdir, src="tests/fftdump.cpp", exe="fftdump", include=None, extra=None, first=None, flags=("-O3",)):
     """compile src for the given build names, in parallel; returns {name: path}.
     include: directory holding pocketfft_hdronly.h (default: the repository root)
-    extra: {name: [more source or object files]} linked into that build"""
+    extra: {name: [more source or object files or options]} for that build, first: the same, but before src"""
     os.makedirs(outdir, exist_ok=True)
     procs = {}
     for n in names:
@@ -73,7 +73,7 @@ def build(names, outdir, src="tests/fftdump.cpp", exe="fftdump", include=None, e
         cmd = BUILDS[n] + [*flags, "-std=c++17", "-static", "-I", include or ROOT]
         if include:   # -include wins over the test's relative #include of the header
             cmd += ["-include", os.path.join(include, "pocketfft_hdronly.h")]
-        cmd += [os.path.join(ROOT, src)] + [os.path.join(ROOT, x) for x in (extra or {}).get(n, [])] + ["-o", tmp]
+        cmd += [x if x.startswith("-") else os.path.join(ROOT, x) for x in (first or {}).get(n, []) + [src] + (extra or {}).get(n, [])] + ["-o", tmp]
         if len(procs) >= JOBS:               # one compiler per job at a time
             next(iter(p for *_, p in procs.values() if p.poll() is None), procs[next(iter(procs))][3]).wait()
         procs[n] = (out, tmp, cmd, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))

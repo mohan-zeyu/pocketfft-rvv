@@ -4,6 +4,8 @@
     plugins/build.sh && python3 bench/cycles.py        -> results/cycles.csv     (JOBS processes; about an hour with 3)
     python3 bench/cycles.py --show                     prints results/cycles.csv as a table of ratios
     ONLY=numpy-rfft python3 bench/cycles.py            measures only the calls with that name and keeps the other rows
+    CODES="now;GCC, now" python3 bench/cycles.py       the same for versions of the code
+    NEW=1 python3 bench/cycles.py                      measures only what results/cycles.csv does not have yet
 
 An instruction count cannot tell vle64.v from vlseg2e64.v, although the second costs two to five times as much on real cores, nor a
 transform that stays in the cache from one that does not.  plugins/rvvcost.c charges each vector instruction its measured throughput
@@ -12,6 +14,7 @@ with different numbers of repetitions.
 
 Builds: clang with V for the whole program (RVA23 distributions), GCC with -march=rv64gc and run-time dispatch (all others; two cores).
 "scalar" is upstream's code without V, "compiler" the same code compiled with V, which clang vectorizes where it can (two cores).
+"now, 16 plans": NumPy's calls for one line if NumPy kept 16 plans, as SciPy does, instead of making one for every call (two cores).
 """
 import concurrent.futures as cf
 import csv
@@ -27,7 +30,8 @@ import toolchain as tc  # noqa: E402
 OUT = os.path.join(ROOT, "results", "cycles.csv")
 ROUND2 = "6b12aae"             # the last commit of the second round
 BUILDS = {"scalar": ("clang-scalar", "."), "compiler": ("clang-auto", "."), "round 2": ("clang-whole", ROUND2), "now": ("clang-whole", "."),
-          "GCC, scalar": ("gcc-scalar", "."), "GCC, round 2": ("gcc-dispatch", ROUND2), "GCC, now": ("gcc-dispatch", ".")}
+          "GCC, scalar": ("gcc-scalar", "."), "GCC, round 2": ("gcc-dispatch", ROUND2), "GCC, now": ("gcc-dispatch", "."),
+          "now, 16 plans": ("clang-whole", ".")}
 TWO_CORES = ("x60", "c920v2")   # for the builds that only show that the compiler does not change the picture
 
 #        call, type, shape, axes
@@ -52,13 +56,25 @@ CALLS += [("torch-c2c", "float", s, a) for s, a in (("2,512,96", "1"), ("8,16,16
 CALLS += [("dct2", "float", "100,40", "1"), ("dct2", "double", "512,8,8", "1,2"), ("dct2", "double", "256,256", "0,1"), ("dct3", "double", "256,256", "0,1"), ("dst2", "double", "64,256", "1"),
           ("dct4", "double", "64,256", "1")]
 CALLS += [(k, "double", s, "1") for k in ("dct1", "dct4") for s in ("100,8", "100,16")] + [("torch-r2c", "float", "64,8,8", "1,2")]
+# where the scalar code or the second round may be better: very short lines with a plan, odd lengths, fewer columns than half a vector
+CALLS += [("plan-c2c", "double", n, "0") for n in ("3", "5", "8", "11")] + [("plan-r2c", "double", n, "0") for n in ("5", "9", "15")]
+CALLS += [("numpy-rfft", "double", "1,225", "1")] + [("torch-r2c", "float", s, "0") for s in ("225,2", "1000,2")]
 
 HEADER = ["call", "type", "shape", "axes", "code", "core", "vlen", "cycles", "cycles_overlapped", "vload", "vstore", "varith",
           "scalar_memory", "scalar_other", "instructions", "l1_misses", "l2_misses", "dram_bytes", "tlb_misses"]
 
 
 def executable(code, call):
+    if code == "now, 16 plans":
+        code, call = "now", "dct"
     return os.path.join(ROOT, "build", "cycles", f"calls_{code.replace(', ', '-').replace(' ', '')}{'_cache' if call.startswith('d') else ''}")
+
+
+def wanted(call, code, core):
+    """is this combination measured?"""
+    if code == "now, 16 plans":
+        return core in TWO_CORES and call[0].startswith("numpy") and call[2].startswith("1,")
+    return core in TWO_CORES or not (code.startswith("GCC") or code == "compiler")
 
 
 def round2_headers():
@@ -82,7 +98,7 @@ def build():
         subprocess.run(tc.BUILDS[b] + ["-O3", "-std=c++17", "-static", "-I", ROOT if headers == "." else old, *flags,
                                        os.path.join(ROOT, "bench", "calls.cpp"), "-o", executable(code, call)], check=True)
     with cf.ThreadPoolExecutor(min(3, tc.JOBS)) as ex:
-        list(ex.map(one, [(c, call, f) for c in BUILDS for call, f in (("numpy", []), ("dct", ["-DPOCKETFFT_CACHE_SIZE=16"]))]))
+        list(ex.map(one, [(c, call, f) for c in BUILDS if c != "now, 16 plans" for call, f in (("numpy", []), ("dct", ["-DPOCKETFFT_CACHE_SIZE=16"]))]))
 
 
 def elements(shape):
@@ -127,12 +143,17 @@ def main():
     if "--show" in sys.argv:
         return show()
     build()
-    only = os.environ.get("ONLY")
-    every = [(call, code, core) for call in CALLS for core in rvvcost.CORES for code in BUILDS
-             if core in TWO_CORES or not (code.startswith("GCC") or code == "compiler")]
-    jobs = [j for j in every if not only or j[0][0] == only]
-    rows = [r for r in csv.reader(open(OUT)) if r[0] not in (HEADER[0], only)] if only and os.path.exists(OUT) else []
+    only, codes = os.environ.get("ONLY"), os.environ.get("CODES")
+    every = [(call, code, core) for call in CALLS for core in rvvcost.CORES for code in BUILDS if wanted(call, code, core)]
+    jobs = [j for j in every if (not only or j[0][0] == only) and (not codes or j[1] in codes.split(";"))]
     order, failed = {j: i for i, j in enumerate(every)}, 0
+    rows = []
+    if os.environ.get("NEW") and os.path.exists(OUT):
+        have = {(tuple(r[:4]), r[4], r[5]) for r in csv.reader(open(OUT))}
+        jobs = [j for j in jobs if j not in have]
+    if len(jobs) < len(every) and os.path.exists(OUT):
+        keep = set(every) - set(jobs)
+        rows = [r for r in csv.reader(open(OUT)) if (tuple(r[:4]), r[4], r[5]) in keep]
     with cf.ThreadPoolExecutor(int(os.environ.get("JOBS", "3"))) as ex:
         futures = {ex.submit(measure, *j): j for j in jobs}
         for i, f in enumerate(cf.as_completed(futures), 1):

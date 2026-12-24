@@ -8,7 +8,9 @@
 //
 // Layouts: contiguous, padded, axes in any order (Fortran order included), negative strides, strides of odd multiples of the
 // element, inputs with stride 0 (one line for all), misaligned bases, in place where the interface allows it.
-// The results must not depend on the number of threads as long as each of them has a vector full of lines.
+// The results must not depend on the number of threads as long as each of them has a vector full of lines; with fewer lines they must still be right.
+// No vector access may be misaligned (aligned_access.h).
+#include "aligned_access.h"
 #include "pocketfft_hdronly.h"
 #include <cstdio>
 #include <cstring>
@@ -117,6 +119,14 @@ template<typename E, typename D> static void compare(const std::string &what, co
   if (!(r<=tol) || stray) { ++failures; printf("FAIL %s: relative error %.3g, %zu stray bytes\n", what.c_str(), r, stray); }
   ++done;
   }
+template<typename T> static size_t lanes()
+  {
+#ifdef POCKETFFT_RVV
+  return pocketfft::detail::rvv::enabled() ? pocketfft::detail::rvv::vlmax1<T>() : 1;
+#else
+  return 1;
+#endif
+  }
 template<typename T> static void one_case(size_t len_limit)
   {
   typedef std::complex<T> C; typedef std::complex<double> Z;
@@ -128,14 +138,14 @@ template<typename T> static void one_case(size_t len_limit)
   for (size_t i=nd; i>1; --i) std::swap(ord[i-1], ord[below(i)]);
   const size_t na=1+below(nd); axes.assign(ord.begin(), ord.begin()+ptrdiff_t(na));
   const int kind=int(below(7));   // 0,1 c2c  2 r2c  3 c2r  4 dct  5 dst  6 fftpack/hartley
-  const bool fwd=below(2); const double fct = below(2) ? 1. : 0.125*double(1+below(7));
+  const bool fwd=below(2); const double fct = (below(2) ? 1. : 0.125*double(1+below(7)))*(below(6) ? 1 : -1);
   const int li=int(below(5)), lo=int(below(5));
   std::string what = std::string(tname<T>::s())+" kind "+std::to_string(kind)+(fwd ? " fwd" : " bwd")+" shape";
   for (auto s: shp) what += " "+std::to_string(s);
   what += " axes";
   for (auto a: axes) what += " "+std::to_string(a);
   shape shc(shp); shc[axes.back()] = shp[axes.back()]/2+1;
-  const size_t nthreads = below(8)==0 ? 3 : 1;
+  const size_t nthreads = below(6)==0 ? 2+below(7) : 1;            // often more threads than vectors of lines
   if (kind<=1)
     {
     layout a=make_layout(shp, sizeof(C), li), b=make_layout(shp, sizeof(C), lo); const bool inplace=below(3)==0; if (inplace) b=a; else repeat(a);
@@ -156,7 +166,16 @@ template<typename T> static void one_case(size_t len_limit)
     x = pack<T>(in.data(), a, shp); std::vector<double> xd(x.begin(), x.end());
     pocketfft::r2c(shp, a.st, b.st, axes, fwd, reinterpret_cast<const T *>(in.data()+a.ofs), reinterpret_cast<C *>(out.data()+b.ofs), T(fct), nthreads);
     reference::r2c(shp, cstrides(shp, 8), cstrides(shc, 16), axes, fwd, xd.data(), r.data(), fct);
-    compare(what, pack<C>(out.data(), b, shc), r, out, b, shc, sizeof(C), sizeof(T)==8);
+    const std::vector<C> y = pack<C>(out.data(), b, shc);
+    compare(what, y, r, out, b, shc, sizeof(C), sizeof(T)==8);
+    if (na==1)
+      {
+      // X[0] and X[n/2] are real, with +0 as imaginary part: with -0 the phase of a negative number would be -pi instead of pi
+      size_t inner=1, negative=0; const size_t n=shp[axes[0]];
+      for (size_t k=axes[0]+1; k<nd; ++k) inner *= shp[k];
+      for (size_t i=0; i<tc; ++i) { const size_t k=i/inner%(n/2+1); negative += ((k==0) || (2*k==n)) && std::signbit(y[i].imag()); }
+      if (negative) { ++failures; printf("FAIL %s: %zu negative zeros\n", what.c_str(), negative); }
+      }
     }
   else if (kind==3)
     {
@@ -185,6 +204,41 @@ template<typename T> static void one_case(size_t len_limit)
     else if (type==3) { pocketfft::r2r_separable_fht(shp, a.st, b.st, axes, pi, po, T(fct), nthreads); reference::r2r_separable_fht(shp, cs, cs, axes, r.data(), r.data(), fct); }
     else { pocketfft::r2r_separable_hartley(shp, a.st, b.st, axes, pi, po, T(fct), nthreads); reference::r2r_separable_hartley(shp, cs, cs, axes, r.data(), r.data(), fct); }
     std::vector<T> g=pack<T>(o.data(), b, shp); std::vector<Z> rz(r.begin(), r.end()); compare(what, std::vector<C>(g.begin(), g.end()), rz, o, b, shp, sizeof(T), sizeof(T)==8);
+    }
+  }
+// Two-dimensional arrays without gaps, one axis, for cases that random shapes hit too rarely. kind: 0 c2c in place, 1 r2c, 2 c2r
+template<typename T> static void plain_case(int kind, const shape &shp, size_t axis, double fct, size_t threads)
+  {
+  typedef std::complex<T> C; typedef std::complex<double> Z;
+  shape shc(shp); if (kind>0) shc[axis] = shp[axis]/2+1;
+  const shape ax{axis}, &so = kind==2 ? shp : shc; const size_t N=shp[0]*shp[1], M=shc[0]*shc[1], el = kind==2 ? sizeof(T) : sizeof(C);
+  const strides r=cstrides(shp, sizeof(T)), c=cstrides(shc, sizeof(C)), rd=cstrides(shp, 8), cd=cstrides(shc, 16);
+  std::vector<T> x(kind==1 ? N : 2*M); for (auto &v: x) v = T(val());
+  const std::vector<double> xd(x.begin(), x.end()); const layout l{cstrides(so, el), 0, so[0]*so[1]*el, "C"};
+  std::vector<char> out(l.bytes, 0x5a); if (kind==0) memcpy(out.data(), x.data(), l.bytes);
+  const C *xc=reinterpret_cast<const C *>(x.data()); const Z *zc=reinterpret_cast<const Z *>(xd.data()); C *o=reinterpret_cast<C *>(out.data());
+  std::vector<Z> ref(kind==2 ? N : M); std::vector<double> back(N);
+  if (kind==0)      { pocketfft::c2c(shp, c, c, ax, true, o, o, T(fct), threads); reference::c2c(shp, cd, cd, ax, true, zc, ref.data(), fct); }
+  else if (kind==1) { pocketfft::r2c(shp, r, c, ax, true, x.data(), o, T(fct), threads); reference::r2c(shp, rd, cd, ax, true, xd.data(), ref.data(), fct); }
+  else
+    {
+    pocketfft::c2r(shp, c, r, ax, false, xc, reinterpret_cast<T *>(out.data()), T(fct), threads);
+    reference::c2r(shp, cd, rd, ax, false, zc, back.data(), fct); ref.assign(back.begin(), back.end());
+    }
+  const std::vector<T> real = kind==2 ? pack<T>(out.data(), l, so) : std::vector<T>();
+  compare(std::string(tname<T>::s())+" plain kind "+std::to_string(kind)+" shape "+std::to_string(shp[0])+" "+std::to_string(shp[1])+" axis "+std::to_string(axis)+" threads "
+    +std::to_string(threads), kind==2 ? std::vector<C>(real.begin(), real.end()) : pack<C>(out.data(), l, so), ref, out, l, so, el, sizeof(T)==8);
+  }
+template<typename T> static void plain_cases()
+  {
+  for (int kind=0; kind<3; ++kind)
+    {
+    for (size_t n: {1, 2, 3, 4, 5}) for (size_t lines: {1, 6}) plain_case<T>(kind, {n, lines}, 0, -0.75, 1);
+    // single lines whose passes need all of their scratch memory
+    for (size_t n: {65, 77, 99, 117, 143, 1001}) plain_case<T>(kind, {1, n}, 1, 1, 1);
+    // side by side and fewer vectors of lines than threads, which still share them: each has more than half a vector (upstream gives short
+    // lines fewer threads)
+    for (size_t t=3; t<6; ++t) plain_case<T>(kind, {1000, t*lanes<T>()/2+1}, 0, 1, t);
     }
   }
 // Every line for itself: a line full of NaN next to the others must not change a single bit of their results.
@@ -218,33 +272,47 @@ template<typename T> static void isolation_case(size_t len_limit)
   if (changed) { ++failures; printf("FAIL %s isolation kind %d n %zu lines %zu %s: %zu elements changed\n", tname<T>::s(), kind, n, howmany, side ? "side by side" : "one after another", changed); }
   ++done;
   }
-// The same result, bit for bit, from any number of threads.
-template<typename T> static void threads_case(size_t len_limit)
+// The same result, bit for bit, from any number of threads that is not larger than the number of vectors of lines. kind: c2c, r2c, c2r, dct, dst
+template<typename T> static void threads_case(size_t n, size_t howmany, bool side, int kind)
   {
   typedef std::complex<T> C;
-#ifdef POCKETFFT_RVV
-  const size_t vl = pocketfft::detail::rvv::enabled() ? pocketfft::detail::rvv::vlmax1<T>() : 1;
-#else
-  const size_t vl = 1;
-#endif
-  const size_t n=1+below(below(3)==0 ? len_limit : 40), howmany=5*vl+below(3*vl+20); const bool side=below(2); const int kind=int(below(4));   // c2c, r2c, c2r, dct
   const shape shp = side ? shape{n, howmany} : shape{howmany, n}, ax{size_t(side ? 0 : 1)};
-  shape shc(shp); shc[ax[0]] = n/2+1;
+  const int type = n>1 ? 1+int(below(4)) : 2; shape shc(shp); shc[ax[0]] = n/2+1;
   std::vector<T> x(2*n*howmany), a(2*(n+2)*howmany), b; for (auto &v: x) v = T(val());
-  for (size_t t=1; t<=5; ++t)
+  for (size_t t=1; (t<=5) && (t*lanes<T>()<=howmany); ++t)
     {
     b.assign(a.size(), T(0));
     const C *ci=reinterpret_cast<const C *>(x.data()); C *co=reinterpret_cast<C *>(b.data());
     if (kind==0)      pocketfft::c2c(shp, cstrides(shp, sizeof(C)), cstrides(shp, sizeof(C)), ax, true, ci, co, T(1), t);
     else if (kind==1) pocketfft::r2c(shp, cstrides(shp, sizeof(T)), cstrides(shc, sizeof(C)), ax, true, x.data(), co, T(1), t);
     else if (kind==2) pocketfft::c2r(shp, cstrides(shc, sizeof(C)), cstrides(shp, sizeof(T)), ax, false, ci, b.data(), T(1), t);
-    else              pocketfft::dct(shp, cstrides(shp, sizeof(T)), cstrides(shp, sizeof(T)), ax, 2+int(n&1), x.data(), b.data(), T(1), false, t);
+    else if (kind==3) pocketfft::dct(shp, cstrides(shp, sizeof(T)), cstrides(shp, sizeof(T)), ax, type, x.data(), b.data(), T(1), false, t);
+    else              pocketfft::dst(shp, cstrides(shp, sizeof(T)), cstrides(shp, sizeof(T)), ax, type, x.data(), b.data(), T(1), false, t);
     if (t==1) a = b;
     else if (memcmp(a.data(), b.data(), a.size()*sizeof(T))!=0)
       { ++failures; printf("FAIL %s kind %d n %zu lines %zu %s: other bits with %zu threads\n", tname<T>::s(), kind, n, howmany, side ? "side by side" : "one after another", t); break; }
     }
   ++done;
   }
+template<typename T> static void random_threads_case(size_t len_limit)
+  {
+  const size_t vl=lanes<T>(), n = 1+below(below(3)==0 ? len_limit : 40);
+  threads_case<T>(n, 5*vl+below(3*vl+20), below(2), int(below(5)));
+  }
+// Prime lengths, where one line and lines in lock step give other last bits: all threads have to choose the same way, however few lines each of them gets.
+template<typename T> static void prime_threads_cases()
+  {
+  const size_t vl=lanes<T>();
+  for (size_t n: {13, 31, 127}) for (size_t lines: {2*vl+1, 3*vl+1, 5*vl}) for (int kind=0; kind<2; ++kind) threads_case<T>(n, lines, false, kind);
+  }
+#ifdef POCKETFFT_RVV
+POCKETFFT_RVV_TARGET static bool misalignment_is_seen()
+  {
+  alignas(8) static double room[4]; const unsigned long before=misaligned; typedef pocketfft::detail::rvv::traits<double,1> R;
+  R::store(reinterpret_cast<double *>(reinterpret_cast<char *>(room)+4), R::set(1., 1), 1);
+  return misaligned==before+1;
+  }
+#endif
 int main(int argc, char **argv)
   {
   const size_t cases = argc>1 ? strtoull(argv[1], 0, 10) : 400; lcg = argc>2 ? strtoull(argv[2], 0, 10)*0x9E3779B97F4A7C15ULL+1 : 1;
@@ -253,13 +321,16 @@ int main(int argc, char **argv)
     const size_t lim = (i%64<2) ? 6000 : (i%8<2) ? 600 : 130;
     if (i%16==7) isolation_case<double>(lim);
     else if (i%16==8) isolation_case<float>(lim);
-    else if (i%32==3) threads_case<double>(lim);
-    else if (i%32==4) threads_case<float>(lim);
+    else if (i%32==3) random_threads_case<double>(lim);
+    else if (i%32==4) random_threads_case<float>(lim);
     else if (i&1) one_case<double>(lim);
     else one_case<float>(lim);
     }
+  prime_threads_cases<double>(); prime_threads_cases<float>(); plain_cases<double>(); plain_cases<float>();
 #ifdef POCKETFFT_RVV
   const char *path = pocketfft::detail::rvv::enabled() ? "RVV" : "scalar (RVV compiled in, not used)";
+  if (misaligned) { ++failures; printf("FAIL %lu misaligned vector accesses\n", misaligned); }
+  if (pocketfft::detail::rvv::enabled() && !misalignment_is_seen()) { ++failures; printf("FAIL a misaligned vector access was not counted\n"); }
 #else
   const char *path = "no RVV";
 #endif

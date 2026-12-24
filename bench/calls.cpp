@@ -1,6 +1,6 @@
 // calls.cpp - pocketfft called the way its users call it, one kind of call per run, repeated.
 //
-//   calls <case> <float|double> <shape> <axes> <repetitions>        shape, axes: comma-separated, e.g. 64,1024 1
+//   calls <case> <float|double> <shape> <axes> <repetitions> [time]        shape, axes: comma-separated, e.g. 64,1024 1
 //
 //   numpy-fft numpy-ifft numpy-rfft numpy-irfft   one axis: the loops of numpy/fft/_pocketfft_umath.cpp (NumPy 2.5), which numpy.fft
 //                                                 calls once per call and axis: a plan per call, then line by line, or all lines at
@@ -11,9 +11,11 @@
 //   dct2 dct3 dct4 dst2 ...                       orthonormal, as scipy.fft up to version 1.17 calls them
 //   plan-c2c plan-r2c plan-c2r                    one line in place with a plan built once (the kernel alone)
 //
-// Compile with -DPOCKETFFT_CACHE_SIZE=16 for SciPy; NumPy and PyTorch build a plan in every call. Prints a hash of the result.
+// Compile with -DPOCKETFFT_CACHE_SIZE=16 for SciPy; NumPy and PyTorch build a plan in every call. Prints a hash of the result and, with
+// "time", the nanoseconds per repetition (for real machines: bench/board.py).
 #define POCKETFFT_NO_MULTITHREADING
 #include "pocketfft_hdronly.h"
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -29,6 +31,9 @@ template<typename T> static void print_hash(const std::vector<T> &v)
 static stride_t contiguous(const shape_t &s, size_t el)
   { stride_t r(s.size()); ptrdiff_t q=ptrdiff_t(el); for (size_t i=s.size(); i-->0; ) { r[i]=q; q*=ptrdiff_t(s[i]); } return r; }
 static size_t product(const shape_t &s) { size_t p=1; for (auto v: s) p *= v; return p; }
+static double now() { return std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+static bool timed;
+static void print_time(double begin, long reps) { if (timed) printf("%.1f ns\n", (now()-begin)/double(reps)); }
 
 // ---- the loops of numpy/fft/_pocketfft_umath.cpp (Copyright (c) NumPy Developers, BSD-3-Clause), without the ufunc plumbing -------------
 typedef ptrdiff_t npy_intp;
@@ -135,10 +140,12 @@ template<typename T> static int run(const std::string &c, const shape_t &shape, 
     {
     const size_t n=shape[0]; std::vector<T> z(x.begin(), x.begin()+ptrdiff_t(full ? 2*n : n));
     const T scale = T(1)/std::sqrt(T(n));      // keeps the numbers in range when the result is the next input
-    if (full) { detail::pocketfft_c<T> p(n); for (long r=0; r<reps; ++r) p.exec((detail::cmplx<T> *)z.data(), scale, true); }
-    else { detail::pocketfft_r<T> p(n); for (long r=0; r<reps; ++r) p.exec(z.data(), scale, to_half); }
-    print_hash(z); return 0;
+    double begin;
+    if (full) { detail::pocketfft_c<T> p(n); begin = now(); for (long r=0; r<reps; ++r) p.exec((detail::cmplx<T> *)z.data(), scale, true); }
+    else { detail::pocketfft_r<T> p(n); begin = now(); for (long r=0; r<reps; ++r) p.exec(z.data(), scale, to_half); }
+    print_time(begin, reps); print_hash(z); return 0;
     }
+  const double begin = now();
   for (long r=0; r<reps; ++r)
     {
     if (numpy)
@@ -157,13 +164,14 @@ template<typename T> static int run(const std::string &c, const shape_t &shape, 
     else if (c.size()==4 && c[1]=='s') dst(shape, si, so, axes, c[3]-'0', x.data(), y.data(), fct, true);
     else return 2;
     }
-  print_hash(y);
+  print_time(begin, reps); print_hash(y);
   return 0;
   }
 static shape_t list(const char *s) { shape_t r; char *e; for (const char *p=s; *p; p = *e ? e+1 : e) r.push_back(strtoul(p, &e, 10)); return r; }
 int main(int argc, char **argv)
   {
-  if (argc<6) { fprintf(stderr, "usage: %s case float|double shape axes repetitions\n", argv[0]); return 2; }
+  if (argc<6) { fprintf(stderr, "usage: %s case float|double shape axes repetitions [time]\n", argv[0]); return 2; }
+  timed = argc>6;
   const shape_t shape(list(argv[3])), axes(list(argv[4])); const long reps=atol(argv[5]);
   return !strcmp(argv[2], "double") ? run<double>(argv[1], shape, axes, reps) : run<float>(argv[1], shape, axes, reps);
   }

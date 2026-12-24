@@ -22,8 +22,12 @@ jobs:
         run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 python3 scripts/check_numpy.py --quick
       - name: Batched transforms (rows x n) against NumPy
         run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 PLUGIN_INSN= python3 scripts/check_batch.py
-      - name: Random arrays (ranks, axes, strides, in place) and long lengths against the scalar library; guard pages, mask/tail-agnostic values
+      - name: Random arrays (ranks, axes, strides, in place, threads) and long lengths against the scalar library; guard pages, mask/tail-agnostic values, alignment, mixed options
         run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 python3 scripts/check_arrays.py --quick
+      - name: Rounding errors for inputs that are hard on sums
+        run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 python3 scripts/check_accuracy.py --quick
+      - name: Vector code calls no small functions (GCC does not inline across the target attribute)
+        run: python3 scripts/check_inlining.py
 
   other-architectures:
     name: x86-64 and AArch64 unaffected
@@ -34,8 +38,8 @@ jobs:
       - name: Install compiler, emulator and NumPy
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-14-aarch64-linux-gnu qemu-user python3-numpy
-      - name: Same test program, native and under qemu-aarch64, against NumPy
+          sudo apt-get install -y --no-install-recommends g++-14-aarch64-linux-gnu g++-14-riscv64-linux-gnu qemu-user python3-numpy
+      - name: Without the engine the header is upstream's text; the same test program, native and under qemu-aarch64, against NumPy
         run: QEMU_A64=qemu-aarch64 scripts/check_other_isa.sh
 
   single-header:
