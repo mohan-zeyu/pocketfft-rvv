@@ -9,6 +9,9 @@
 //   $CXX -O2 one_thread.o memalign.o pthreads.o no_exceptions.o uses_check.cpp -pthread -o uses_check
 //   uses_check        exit status 1 if a result is wrong
 #include <complex.h>
+#ifndef I
+#define I (1.0if)           // as <complex.h> has it, but not with -std=c++17
+#endif
 #include "pocketfft_hdronly.h"
 #include <string>
 

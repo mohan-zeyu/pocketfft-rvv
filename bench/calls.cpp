@@ -9,6 +9,7 @@
 //   torch-c2c torch-r2c torch-c2r                 the public functions with the whole shape: aten/src/ATen/native/mkl/SpectralOps.cpp
 //   torch-istft                                   the inverse transform inside torch.istft: frames are the fast axis of the spectrum
 //   dct2 dct3 dct4 dst2 ...                       orthonormal, as scipy.fft up to version 1.17 calls them
+//   fftpack                                       scipy.fftpack.rfft: spectra in the order of FFTPACK
 //   plan-c2c plan-r2c plan-c2r                    one line in place with a plan built once (the kernel alone)
 //
 // Compile with -DPOCKETFFT_CACHE_SIZE=16 for SciPy; NumPy and PyTorch build a plan in every call. Prints a hash of the result and, with
@@ -127,10 +128,10 @@ template<typename T> static int run(const std::string &c, const shape_t &shape, 
   shape_t half(shape); half[axes.back()] = shape[axes.back()]/2+1;
   const bool torch = c.compare(0, 6, "torch-")==0, numpy = c.compare(0, 6, "numpy-")==0, plan = c.compare(0, 5, "plan-")==0;
   const std::string op = c.substr(c.find('-')+1);
-  const bool from_half = op=="c2r" || op=="irfft" || op=="istft", to_half = op=="r2c" || op=="rfft", real = c[0]=='d', full = !from_half && !to_half && !real;
+  const bool from_half = op=="c2r" || op=="irfft" || op=="istft", to_half = op=="r2c" || op=="rfft", fftpack = c=="fftpack", real = c[0]=='d' || fftpack, full = !from_half && !to_half && !real;
   const bool forward = !(from_half || op=="ifft");
   T fct=T(1); if (!forward) for (auto a: axes) fct /= T(shape[a]);
-  if (real) for (auto a: axes) fct /= std::sqrt(T(2*shape[a]));
+  if (real && !fftpack) for (auto a: axes) fct /= std::sqrt(T(2*shape[a]));
   std::vector<T> x(random_numbers<T>(from_half ? 2*product(half) : full ? 2*product(shape) : product(shape)));
   std::vector<T> y(to_half ? 2*product(half) : full ? 2*product(shape) : product(shape));
   stride_t si(contiguous(from_half ? half : shape, (from_half || full) ? sizeof(C) : sizeof(T))),
@@ -160,6 +161,7 @@ template<typename T> static int run(const std::string &c, const shape_t &shape, 
       else if (to_half) r2c(shape, si, so, axes, forward, x.data(), (C *)y.data(), fct);
       else c2r(shape, si, so, axes, forward, (const C *)x.data(), y.data(), fct);
       }
+    else if (fftpack) r2r_fftpack(shape, si, so, axes, true, true, x.data(), y.data(), fct);
     else if (c.size()==4 && c[1]=='c') dct(shape, si, so, axes, c[3]-'0', x.data(), y.data(), fct, true);
     else if (c.size()==4 && c[1]=='s') dst(shape, si, so, axes, c[3]-'0', x.data(), y.data(), fct, true);
     else return 2;

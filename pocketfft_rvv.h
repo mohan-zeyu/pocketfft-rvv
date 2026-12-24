@@ -2366,25 +2366,25 @@ template<typename T0, size_t E, size_t F> class line_pair
   {
   private:
     char *pi, *po; ptrdiff_t si, so; size_t n, m; line_groups g;
-    bool side, alone;
+    bool side, alone, slow;       // slow: scalar code has a part in the transform of a single line
     size_t many;                  // from how many lines one after the other on they are transposed; 0: never
 
     static ptrdiff_t rest(const void *p) { return ptrdiff_t(reinterpret_cast<uintptr_t>(p)%sizeof(T0)); }
     // Lines side by side are ready for passes in lock step, but have to fill more than half a vector. Lines one after the other must be
-    // transposed on both sides, which pays from a certain number on, and if they are long only with vectors that are well filled.
+    // transposed on both sides, which pays from a certain number on, and if they are long and not slow only with well filled vectors.
     bool lock_step(size_t lines) const
       {
       const size_t v=vlmax1<T0>(), lanes=(lines+v-1)/v*v;
-      return !alone && (side ? 2*lines>v : (many!=0) && (lines>=many) && ((std::max(n, m)<=8*v) || (4*lines>3*lanes)));
+      return !alone && (side ? 2*lines>v : (many!=0) && (lines>=many) && (slow || (std::max(n, m)<=8*v) || (4*lines>3*lanes)));
       }
 
   public:
     const size_t most;
     // rows: of complex numbers in scratch memory; many_: see above, but at least a vector
-    template<typename Ain, typename Aout> line_pair(const Ain &in, Aout &out, size_t axis, size_t rows, size_t many_)
+    template<typename Ain, typename Aout> line_pair(const Ain &in, Aout &out, size_t axis, size_t rows, size_t many_, bool slow_=false)
       : pi(reinterpret_cast<char *>(in.address())), po(reinterpret_cast<char *>(out.address())), si(in.stride(axis)), so(out.stride(axis)),
         n(in.shape(axis)), m(out.shape(axis)), g(in, out, axis),
-        side((g.li==ptrdiff_t(E*sizeof(T0))) && (g.lo==ptrdiff_t(F*sizeof(T0)))), alone(false), many(0),
+        side((g.li==ptrdiff_t(E*sizeof(T0))) && (g.lo==ptrdiff_t(F*sizeof(T0)))), alone(false), slow(slow_), many(0),
         most(std::max<size_t>(64/sizeof(T0)/std::min(E,F), group_size<T0>(rows, side)))       // neighbours share cache lines, see one_by_one
       {
       if ((many_!=0) && (group_size<T0>(rows, side)>=vlmax1<T0>())) many = std::max(many_, vlmax1<T0>());
@@ -2622,7 +2622,7 @@ template<typename T0, typename F> bool side_by_side(const cndarr<T0> &in, ndarr<
   const size_t n=in.shape(axis);
   if (in.size()==n) return false;                         // one line
   scratch_mem<T0> mem, tmp;
-  line_pair<T0,1,1> a(in, out, axis, rows, n<=longest_dct<T0>() ? 8 : 0);    // few are enough: the general code is slow with single lines
+  line_pair<T0,1,1> a(in, out, axis, rows, n<=longest_dct<T0>() ? 8 : 0, true);
   if (!a.all_together(in, out)) return false;
   while (a.next())
     { const lines<T0,1> x(a.in()), y(a.out()); if (!f(real_group<T0>{x, y, a.cnt(), a.most, mem, tmp, fct})) return false; }

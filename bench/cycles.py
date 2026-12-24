@@ -56,9 +56,11 @@ CALLS += [("torch-c2c", "float", s, a) for s, a in (("2,512,96", "1"), ("8,16,16
 CALLS += [("dct2", "float", "100,40", "1"), ("dct2", "double", "512,8,8", "1,2"), ("dct2", "double", "256,256", "0,1"), ("dct3", "double", "256,256", "0,1"), ("dst2", "double", "64,256", "1"),
           ("dct4", "double", "64,256", "1")]
 CALLS += [(k, "double", s, "1") for k in ("dct1", "dct4") for s in ("100,8", "100,16")] + [("torch-r2c", "float", "64,8,8", "1,2")]
-# where the scalar code or the second round may be better: very short lines with a plan, odd lengths, fewer columns than half a vector
+CALLS += [("dst1", "double", "127,127", "0,1"), ("dct4", "float", "9,129", "1"), ("fftpack", "double", "64,256", "1"), ("fftpack", "float", "12,200", "1")]
+# where the scalar code or the second round may be better: very short lines with a plan, odd lengths, small images, few columns
 CALLS += [("plan-c2c", "double", n, "0") for n in ("3", "5", "8", "11")] + [("plan-r2c", "double", n, "0") for n in ("5", "9", "15")]
 CALLS += [("numpy-rfft", "double", "1,225", "1")] + [("torch-r2c", "float", s, "0") for s in ("225,2", "1000,2")]
+CALLS += [("dct2", "double", "8,8", "0,1"), ("dct2", "double", "200,3", "0")] + [("torch-r2c", "double", s, "0") for s in ("225,2", "100,3")]
 
 HEADER = ["call", "type", "shape", "axes", "code", "core", "vlen", "cycles", "cycles_overlapped", "vload", "vstore", "varith",
           "scalar_memory", "scalar_other", "instructions", "l1_misses", "l2_misses", "dram_bytes", "tlb_misses"]
@@ -67,7 +69,7 @@ HEADER = ["call", "type", "shape", "axes", "code", "core", "vlen", "cycles", "cy
 def executable(code, call):
     if code == "now, 16 plans":
         code, call = "now", "dct"
-    return os.path.join(ROOT, "build", "cycles", f"calls_{code.replace(', ', '-').replace(' ', '')}{'_cache' if call.startswith('d') else ''}")
+    return os.path.join(ROOT, "build", "cycles", f"calls_{code.replace(', ', '-').replace(' ', '')}{'_cache' if call.startswith(('d', 'fftpack')) else ''}")
 
 
 def wanted(call, code, core):
