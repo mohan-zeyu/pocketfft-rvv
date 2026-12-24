@@ -69,3 +69,11 @@ run_py() {
 }
 
 nd_log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
+# nd_row <log>: passed,failed,errors,skipped,xfailed,failed tests, from the end of pytest's output; an error if pytest did not come to its end
+nd_row() {
+  local last k n row=
+  last=$(tail -1 "$1")
+  grep -qE '(passed|failed|error).* in [0-9.]+s' <<<"$last" || { echo "$1: the tests did not come to their end" >&2; return 1; }
+  for k in passed failed error skipped xfailed; do n=$(grep -oE "[0-9]+ $k" <<<"$last" | cut -d' ' -f1 || true); row=$row${n:-0},; done
+  echo "$row$(sed -n 's/^FAILED \([^ ]*\).*/\1/p' "$1" | sed 's/.*\/tests\?\///' | paste -sd' ')"
+}

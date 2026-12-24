@@ -1,6 +1,6 @@
 """A processor with vector unit, two cache levels and DRAM for gem5's system call emulation (used by run.py):
 
-    gem5.opt -d OUT machine.py --cpu minor|o3 --vlen 256 --l1 32KiB --l1ways 4 --l2 512KiB --mem DDR3_1600_8x8 [--prefetch] -- program arguments
+    gem5.opt -d OUT machine.py --cpu minor|o3 --vlen 256 --l1 32KiB --l1ways 4 --l2 512KiB --mem DDR3_1600_8x8 [--prefetch | --tagged 2] -- program arguments
 
 The defaults resemble a SpacemiT X60 (in order, VLEN 256, 32 KiB L1D, 512 KiB L2, 1.6 GHz).  Not a model of that core: gem5's generic
 MinorCPU with its default latencies.
@@ -20,6 +20,7 @@ p.add_argument("--l2ways", type=int, default=16)
 p.add_argument("--mem", default="DDR3_1600_8x8")
 p.add_argument("--clock", default="1.6GHz")
 p.add_argument("--prefetch", action="store_true", help="stride prefetchers in both caches")
+p.add_argument("--tagged", type=int, default=0, help="next-line prefetchers of this degree in both caches")
 p.add_argument("command", nargs=argparse.REMAINDER)
 a = p.parse_args()
 command = [c for c in a.command if c != "--"]
@@ -53,6 +54,9 @@ s.l2 = cache(a.l2, a.l2ways, 12, 16, 12)
 if a.prefetch:
     s.cpu.dcache.prefetcher = StridePrefetcher(degree=4, latency=1)
     s.l2.prefetcher = StridePrefetcher(degree=8, latency=1)
+if a.tagged:
+    s.cpu.dcache.prefetcher = TaggedPrefetcher(degree=a.tagged, latency=1)
+    s.l2.prefetcher = TaggedPrefetcher(degree=2*a.tagged, latency=1)
 s.l2bus = L2XBar()
 s.membus = SystemXBar()
 s.cpu.icache.cpu_side = s.cpu.icache_port

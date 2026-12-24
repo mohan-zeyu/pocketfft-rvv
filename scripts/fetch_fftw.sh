@@ -7,7 +7,7 @@ URL=${FFTW_URL:-http://ports.ubuntu.com/ubuntu-ports/pool/main/f/fftw3/libfftw3-
 SHA256=275f160626b10f16d7e0bb18fde1f25c40ebc50ddd642444f9da2290a7f9e1da
 OUT=build/fftw-riscv64
 [ -f $OUT/lib/libfftw3.a ] && { echo "$OUT is there"; exit 0; }
-tmp=$(mktemp -d build/fftw.XXXXXX); trap 'rm -rf "$tmp"' EXIT
+mkdir -p build; tmp=$(mktemp -d build/fftw.XXXXXX); trap 'rm -rf "$tmp"' EXIT
 curl -fsSL --retry 3 -o "$tmp/fftw.deb" "$URL"
 echo "$SHA256  $tmp/fftw.deb" | sha256sum -c - >/dev/null || { echo "wrong hash: $URL"; exit 1; }
 mkdir "$tmp/x" && dpkg-deb -x "$tmp/fftw.deb" "$tmp/x"

@@ -45,7 +45,8 @@ def main():
     configs = [(b, v) for b, v in ([("gcc-dispatch", 256)] if a.quick else [("gcc-dispatch", 128), ("gcc-dispatch", 256), ("clang-whole", 512), ("gcc-scalar", 256)])
                if b in tc.BUILDS]
     tc.build(sorted({b for b, _ in configs}), OUT, src="tests/accuracy_check.cpp", exe="accuracy_check",
-             flags=("-O2", "-Wall", "-Wextra", "-Werror", "-DPOCKETFFT_CACHE_SIZE=16"))
+             flags=("-O2", "-Wall", "-Wextra", "-Werror", "-DPOCKETFFT_CACHE_SIZE=16"),
+             extra={"gcc-scalar": ["-Wno-maybe-uninitialized"]})       # GCC 14 sees one in upstream's Bluestein transform; it is none
     parts = 1 if a.quick else 6                    # every sixth length: jobs of about the same size
     jobs = [(b, v, lengths[k::parts]) for b, v in configs for k in range(parts)]
     worst = {}

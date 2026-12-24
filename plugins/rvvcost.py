@@ -38,30 +38,36 @@ def cpu(vlen):
     return f"rv64,{v}zba=true,zbb=true,zbs=true"
 
 
-def command(core, argv, log, syms=0, vlen=None):
+def command(core, argv, log, syms=0, vlen=None, marks=0):
     _, v, l1, l2, scalar = CORES[core]
     v = v if vlen is None else vlen
-    plugin = f"{LIB},table={HERE}/costs/{core}.tsv,vlen={v or 128},l1={l1},l2={l2},scalar={scalar},syms={syms}"
+    plugin = f"{LIB},table={HERE}/costs/{core}.tsv,vlen={v or 128},l1={l1},l2={l2},scalar={scalar},syms={syms},marks={marks}"
     return [QEMU, "-cpu", cpu(v), "-plugin", plugin, "-d", "plugin", "-D", log] + [str(a) for a in argv]
 
 
-def run(core, argv, syms=0, vlen=None):
-    """{'insns.total': ..., 'cycles.serial': ..., 'cycles.vload': ..., 'mem.l1miss': ..., 'output': stdout, 'warnings': [...], 'syms': [...]}"""
+def run(core, argv, syms=0, vlen=None, marks=0):
+    """{'insns.total': ..., 'cycles.serial': ..., 'cycles.vload': ..., 'mem.l1miss': ..., 'output': stdout, 'warnings': [...], 'syms': [...],
+    'marks': [the same numbers at every lseek(-7, 0, 0) of the program, with marks=1]}"""
     with tempfile.TemporaryDirectory() as d:
         log = os.path.join(d, "log")
-        cmd = command(core, argv, log, syms, vlen)
+        cmd = command(core, argv, log, syms, vlen, marks)
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError(f"{' '.join(cmd)}: exit code {p.returncode}\n{p.stdout[-300:]}{p.stderr[-300:]}")
         text = open(log).read()
-    r = {"output": p.stdout.strip(), "warnings": [], "syms": []}
+    r = now = {"output": p.stdout.strip(), "warnings": [], "syms": [], "marks": []}
     for line in text.splitlines():
         kind = line.split(" ", 1)[0]
-        if kind == "sym":
+        if kind == "mark":
+            now = {}
+            r["marks"].append(now)
+        elif kind == "exit":
+            now = r
+        elif kind == "sym":
             r["syms"].append(line)
         elif kind in ("insns", "cycles", "mem"):
             for name, value in re.findall(r"(\w+)=(\d+)", line):
-                r[f"{kind}.{name}"] = int(value)
+                now[f"{kind}.{name}"] = int(value)
         else:
             r["warnings"].append(line)
     return r

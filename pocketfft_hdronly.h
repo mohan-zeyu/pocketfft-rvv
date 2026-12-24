@@ -1017,6 +1017,20 @@ void thread_map(size_t nthreads, Func f)
   if (nthreads == 1)
     { f(); return; }
 
+#ifdef POCKETFFT_THREAD_MAP
+  // threads of the program: this function calls its second argument with 0, ..., nthreads-1, waits for all of them and passes exceptions on
+  POCKETFFT_THREAD_MAP(nthreads, [&f, nthreads](size_t i)
+    {
+    struct guard
+      {
+      size_t id=thread_id(), num=num_threads();
+      ~guard() { thread_id() = id; num_threads() = num; }
+      } former; (void)former;
+    thread_id() = i;
+    num_threads() = nthreads;
+    f();
+    });
+#else
   auto & pool = get_pool();
   latch counter(nthreads);
 #ifndef POCKETFFT_NO_EXCEPTIONS
@@ -1053,6 +1067,7 @@ void thread_map(size_t nthreads, Func f)
 #ifndef POCKETFFT_NO_EXCEPTIONS
   if (ex)
     std::rethrow_exception(ex);
+#endif
 #endif
   }
 
@@ -3067,7 +3082,10 @@ template<typename T0> class T_dcst4
 
 template<typename T> std::shared_ptr<T> get_plan(size_t length)
   {
-#if POCKETFFT_CACHE_SIZE==0
+#ifdef POCKETFFT_GET_PLAN
+  // plans of the program: this function template returns a new one or one that it has kept
+  return POCKETFFT_GET_PLAN<T>(length);
+#elif POCKETFFT_CACHE_SIZE==0
   return std::make_shared<T>(length);
 #else
   constexpr size_t nmax=POCKETFFT_CACHE_SIZE;

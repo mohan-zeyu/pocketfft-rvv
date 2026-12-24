@@ -8,8 +8,8 @@
     --only TEXT                   only calls whose name contains TEXT
     --seconds S                   length of one measurement (default 0.1); every program runs five times, in turn with the others
 
-One compiler is enough; the other one's columns stay empty.  The second round's headers come from the git history.  The machine should be
-idle and its clock fixed (docs/hardware-run-guide.md).  NATIVE_RUNNER, a command to put before the programs, is for testing this script.
+One compiler is enough; the other one's columns are left out.  The second round's headers come from the git history; in a copy without it, or in a
+shallow clone, the second round is left out, too.  The machine should be idle and its clock fixed (docs/hardware-run-guide.md).  NATIVE_RUNNER, a command to put before the programs, is for testing this script.
 """
 import argparse
 import csv

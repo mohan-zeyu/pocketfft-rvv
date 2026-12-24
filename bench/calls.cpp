@@ -8,7 +8,7 @@
 //                                                 full complex array. The inner loop runs over the last other axis, as in a ufunc.
 //   torch-c2c torch-r2c torch-c2r                 the public functions with the whole shape: aten/src/ATen/native/mkl/SpectralOps.cpp
 //   torch-istft                                   the inverse transform inside torch.istft: frames are the fast axis of the spectrum
-//   dct2 dct3 dct4 dst2 ...                       orthonormal, as scipy.fft up to version 1.17 calls them
+//   dct2 dct3 dct4 dst2 ...                       scipy.fft up to version 1.17 with norm="ortho"
 //   fftpack                                       scipy.fftpack.rfft: spectra in the order of FFTPACK
 //   plan-c2c plan-r2c plan-c2r                    one line in place with a plan built once (the kernel alone)
 //

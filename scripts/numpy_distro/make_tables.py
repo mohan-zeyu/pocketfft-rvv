@@ -21,7 +21,7 @@ DOC = os.path.join(ROOT, "docs", "numpy-distro.md")
 def rows(name):
     path = os.path.join(RES, name)
     if not os.path.exists(path):
-        return []
+        raise SystemExit(f"{path} is missing: scripts/numpy_distro/run_all.sh writes it")
     with open(path, newline="") as f:
         return list(csv.DictReader(f))
 
@@ -142,9 +142,9 @@ def block_counts_summary():
         gm **= 1.0 / len(q)
         body.append((v, c, len(q), "%.2fx (%s, n = %s)" % (float(lo["distro_over_variant"]), lo["case"], lo["n"]),
                      "%.2fx" % gm, "%.2fx (%s, n = %s)" % (float(hi["distro_over_variant"]), hi["case"], hi["n"]),
-                     sum(1 for val in q if val < 1.0)))
+                     sum(1 for x in xs if int(x["insns_per_call"]) > int(x["distro_insns_per_call"]))))
     return table(["module", "emulated CPU", "cases", "smallest ratio", "geometric mean", "largest ratio",
-                  "cases below 1.00x"], body, ["l", "l", "r", "l", "r", "l", "r"])
+                  "cases with more instructions"], body, ["l", "l", "r", "l", "r", "l", "r"])
 
 
 def block_counts_noise():

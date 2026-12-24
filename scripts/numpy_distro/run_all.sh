@@ -16,5 +16,8 @@ rc=0
 "$HERE/build_ext.sh"     || exit 1
 "$HERE/run_tests.sh"     || { echo "run_tests.sh: unexpected results" >&2; rc=1; }
 "$HERE/run_counts.sh"    || { echo "run_counts.sh: failures" >&2; rc=1; }
+# the directory of this repository does not belong into its own results: "." stands for it
+ROOT=${ND_ROOT:-$(cd "$HERE/../.." && pwd)}; OUT=${RESULTS:-$ROOT/results}
+sed -i "s|$ROOT|.|g" "$OUT"/numpy_distro_logs/* "$OUT"/numpy_distro_*.csv
 python3 "$HERE/make_tables.py" || rc=1
 exit $rc

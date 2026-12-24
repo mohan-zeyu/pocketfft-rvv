@@ -7,7 +7,7 @@ and dynamic instructions per call.
 Builds of bench/batch_dump.cpp:
   scalar            rv64gc, RVV compiled out                                   (CPU without V)
   dispatch          rv64gc unit, kernels selected at run time                  (VLEN 128 / 256 / 512)
-  whole             unit compiled with V, no run-time check                      (VLEN 256)
+  whole             unit compiled with V everywhere                              (VLEN 256)
 Counts: (instructions of 5 repetitions - instructions of 1) / 4, QEMU libinsn plugin. Each configuration's
 output is also compared with numpy.fft; the CSV holds the largest relative error.
 Without the plugin (PLUGIN_INSN unset, as in CI) only the comparison with NumPy is made and no file is written.

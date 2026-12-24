@@ -80,17 +80,25 @@ def wanted(call, code, core):
 
 
 def round2_headers():
+    """the directory with the headers of the second round, from the git history; None in a copy without it"""
     d = os.path.join(ROOT, "build", "sources", ROUND2)
     os.makedirs(d, exist_ok=True)
     for h in ("pocketfft_hdronly.h", "pocketfft_rvv.h", "pocketfft_rvv_real.h"):
+        p = subprocess.run(["git", "-C", ROOT, "show", f"{ROUND2}:{h}"], capture_output=True)
+        if p.returncode:
+            return None
         with open(os.path.join(d, h), "wb") as f:
-            subprocess.run(["git", "-C", ROOT, "show", f"{ROUND2}:{h}"], stdout=f, check=True)
+            f.write(p.stdout)
     return d
 
 
 def build():
     """two programs per code: without a plan cache (NumPy, PyTorch) and with 16 plans (SciPy)"""
     old = round2_headers()
+    if old is None:
+        print(f"commit {ROUND2} is not here (a copy without git history, or a shallow clone): the second round is left out", file=sys.stderr)
+        for c in [c for c, (_, headers) in BUILDS.items() if headers == ROUND2]:
+            del BUILDS[c]
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "build", "cycles"), exist_ok=True)
 
@@ -144,6 +152,8 @@ def show():
 def main():
     if "--show" in sys.argv:
         return show()
+    if round2_headers() is None:
+        sys.exit(f"commit {ROUND2} is needed for the second round: use a clone with the full history")
     build()
     only, codes = os.environ.get("ONLY"), os.environ.get("CODES")
     every = [(call, code, core) for call in CALLS for core in rvvcost.CORES for code in BUILDS if wanted(call, code, core)]

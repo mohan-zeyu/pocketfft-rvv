@@ -1,14 +1,13 @@
 #!/bin/bash
-# Assemble a hand-over package (sources, single-file form, patch, documents, tests, results): package_deliverables.sh [directory]
-# The default directory is build/deliverables; an existing one is not overwritten.
+# Assemble a hand-over package: the files of this repository as they are now, in the same places, without git and without build/:
+#   package_deliverables.sh [directory]
+# The default directory is build/deliverables; an existing one is not overwritten.  Everything in it works as in the repository, except what
+# compiles the second round from the git history (bench/cycles.py needs it, bench/board.py leaves the second round out).
 set -euo pipefail
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd); DST=${1:-$SRC/build/deliverables}
 [ ! -e "$DST" ] || { echo "$DST exists already" >&2; exit 1; }
-mkdir -p "$DST/source"
 python3 "$SRC/scripts/make_single_header.py"
-cp "$SRC"/pocketfft_hdronly.h "$SRC"/pocketfft_rvv.h "$SRC"/dist/pocketfft_hdronly_rvv.h "$SRC"/dist/pocketfft_hdronly.rvv.patch \
-   "$SRC"/upstream/pocketfft_hdronly.upstream.h "$DST/source/"
-cp "$SRC/README.md" "$DST/"
-for d in docs tests bench scripts plugins results; do cp -r "$SRC/$d" "$DST/"; done
-git -C "$SRC" log --oneline > "$DST/results/git-history.txt"
-du -sh "$DST"; find "$DST" -maxdepth 2 | sort
+mkdir -p "$DST"
+git -C "$SRC" ls-files -z --cached --others --exclude-standard | tar -C "$SRC" --null -T - -cf - | tar -C "$DST" -xf -
+git -C "$SRC" log --oneline > "$DST/git-history.txt"
+du -sh "$DST"; find "$DST" -maxdepth 1 | sort

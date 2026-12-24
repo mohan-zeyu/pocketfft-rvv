@@ -1,7 +1,7 @@
 /*
  * rvvcost: QEMU plugin that estimates where the cycles of an RVV program go on a real core.
  *
- *   qemu-riscv64 -plugin librvvcost.so,table=costs/x60.tsv,vlen=256,l1=32:4,l2=512:16[,syms=20] -d plugin -D out ./program
+ *   qemu-riscv64 -plugin librvvcost.so,table=costs/x60.tsv,vlen=256,l1=32:4,l2=512:16[,syms=20][,marks=1] -d plugin -D out ./program
  *
  * An instruction count charges "1" for vle64.v, vlseg2e64.v and vrgather.vv at LMUL 4 alike.  This plugin charges every executed
  * vector instruction the reciprocal throughput that was MEASURED on the core for its mnemonic, element width and register group
@@ -15,6 +15,7 @@
  *   cycles    the cost of each group; serial = their sum
  *   mem       cache lines touched, L1 misses, L2 misses, dirty L2 evictions, TLB misses, bytes from and to DRAM
  *   sym       (syms=N) the N most expensive functions
+ *   mark      (marks=1) the lines above, up to that moment, whenever the program calls lseek(-7, 0, 0), which does nothing
  *
  * What it does not know: latencies, dependencies, overlap of units, prefetching, and the time a cache miss takes.  Scalar
  * instructions get fixed costs (scalar=alu:memory:fp:branch), which are assumptions.  Use it for the ratio between two versions of a
@@ -350,9 +351,8 @@ static void print_groups(GString *s, const char *title, const double *v)
   g_string_append_c(s, '\n');
 }
 
-static void at_exit(void *data)
+static void print_totals(GString *s)
 {
-  g_autoptr(GString) s = g_string_new("");
   uint64_t total = 0;
   int i;
 
@@ -363,6 +363,24 @@ static void at_exit(void *data)
   print_groups(s, "cycles", cycles);
   g_string_append_printf(s, "mem l1acc=%" PRIu64 " l1miss=%" PRIu64 " l2miss=%" PRIu64 " l2wb=%" PRIu64 " tlbmiss=%" PRIu64 " dram=%" PRIu64 " misaligned=%" PRIu64 "\n",
                          l1_accesses, l1_misses, l2_misses, l2_writebacks, tlb_misses, (l2_misses + l2_writebacks) * 64, misaligned);
+}
+
+static void on_syscall(unsigned int cpu, int64_t number, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6,
+                       uint64_t a7, uint64_t a8, void *data)
+{
+  if (number == 62 && (int32_t) a1 == -7) {             /* lseek with a file descriptor that cannot exist */
+    g_autoptr(GString) s = g_string_new("mark\n");
+    print_totals(s);
+    qemu_plugin_outs(s->str);
+  }
+}
+
+static void at_exit(void *data)
+{
+  g_autoptr(GString) s = g_string_new("exit\n");
+  int i;
+
+  print_totals(s);
   if (max_symbols) {
     g_autoptr(GPtrArray) all = g_ptr_array_new();
     GHashTableIter it;
@@ -433,7 +451,7 @@ static int read_table(const char *path)
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t *info, int argc, char **argv)
 {
   long l1_kb = 32, l2_kb = 512;
-  int l1_ways = 8, l2_ways = 16, i;
+  int l1_ways = 8, l2_ways = 16, marks = 0, i;
   const char *table = NULL;
 
   rows = g_hash_table_new(g_str_hash, g_str_equal);
@@ -448,6 +466,7 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_
     else if (g_str_has_prefix(argv[i], "table=")) table = v;
     else if (g_str_has_prefix(argv[i], "vlen=")) vlen = atoi(v);
     else if (g_str_has_prefix(argv[i], "syms=")) max_symbols = atoi(v);
+    else if (g_str_has_prefix(argv[i], "marks=")) marks = atoi(v);
     else if (g_str_has_prefix(argv[i], "l1=")) ok = sscanf(v, "%ld:%d", &l1_kb, &l1_ways) == 2;
     else if (g_str_has_prefix(argv[i], "l2=")) ok = sscanf(v, "%ld:%d", &l2_kb, &l2_ways) == 2;
     else if (g_str_has_prefix(argv[i], "scalar=")) ok = sscanf(v, "%lf:%lf:%lf:%lf", &cost_alu, &cost_memory, &cost_fp, &cost_branch) == 4;
@@ -459,6 +478,7 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_
   cache_init(&l2, l2_kb, l2_ways);
   qemu_plugin_register_vcpu_init_cb(id, vcpu_init, NULL);
   qemu_plugin_register_vcpu_tb_trans_cb(id, translate, NULL);
+  if (marks) qemu_plugin_register_vcpu_syscall_cb(id, on_syscall, NULL);
   qemu_plugin_register_atexit_cb(id, at_exit, NULL);
   return 0;
 }

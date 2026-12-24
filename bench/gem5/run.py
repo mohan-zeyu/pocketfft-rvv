@@ -4,7 +4,7 @@
     GEM5=/path/to/gem5/build/RISCV/gem5.opt python3 bench/gem5/run.py        -> results/gem5.csv   (JOBS simulations at a time; hours)
 
 Programs: bench/calls.cpp as in bench/cycles.py (scalar, second round, now; clang), linked with hwcap.c.  Machines: machine.py, in order
-with and without prefetching, and out of order.  Per call: the difference between two calls and one.
+with and without prefetching and with a slower memory, and out of order.  Per call: the difference between two calls and one.
 """
 import concurrent.futures as cf
 import csv
@@ -28,9 +28,10 @@ MACHINES = {
     "in order, prefetching": (IN_ORDER + ["--prefetch"], ["1,4096", "1,65536", "1,262144", "1024,256/0"]),
     "out of order, prefetching": (["--cpu", "o3", "--vlen", "128", "--l1", "64KiB", "--l2", "2MiB", "--prefetch", "--clock", "2.6GHz", "--mem", "DDR4_2400_8x8"],
                                   ["1,1024", "1,4096", "1,65536", "1,262144"]),
+    "in order, prefetching, half the bandwidth": (IN_ORDER + ["--prefetch", "--mem", "LPDDR3_1600_1x32"], ["1,65536", "1,262144", "1024,256/0"]),
 }
 STATS = {"cycles": "system.cpu.numCycles", "instructions": "simInsts", "l1_misses": "system.cpu.dcache.overallMisses::total",
-         "l2_misses": "system.l2.overallMisses::total", "read": "system.mem_ctrl.dram.bytesRead::total", "written": "system.mem_ctrl.dram.bytesWritten::total"}
+         "l2_misses": "system.l2.overallMisses::total", "read": "system.mem_ctrl.dram.dramBytesRead", "written": "system.mem_ctrl.dram.dramBytesWritten"}
 
 
 def executable(code):

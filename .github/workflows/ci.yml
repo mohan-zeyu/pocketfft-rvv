@@ -49,3 +49,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/make_single_header.py && git diff --exit-code -- dist/
+
+  documents:
+    name: tables in the documents match results/
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 docs/gen_tables.py --check
+      - run: python3 scripts/numpy_distro/make_tables.py && git diff --exit-code -- docs/numpy-distro.md

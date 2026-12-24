@@ -7,7 +7,8 @@
 //                                  influence another
 //
 // Layouts: contiguous, padded, axes in any order (Fortran order included), negative strides, strides of odd multiples of the
-// element, inputs with stride 0 (one line for all), misaligned bases, in place where the interface allows it.
+// element and strides that are no multiple of it (columns of packed records), inputs with stride 0 (one line for all), misaligned
+// bases, in place where the interface allows it.
 // The results must not depend on the number of threads as long as each of them has a vector full of lines; with fewer lines they must still be right.
 // No vector access may be misaligned (aligned_access.h).
 #include "aligned_access.h"
@@ -63,6 +64,8 @@ static layout make_layout(const shape &shp, size_t el, int kind)
   if (kind==2) for (size_t i=nd; i>1; --i) std::swap(order[i-1], order[below(i)]);          // any order
   layout l; l.st.resize(nd); l.ofs = 0;
   ptrdiff_t cur = ptrdiff_t(el)*((kind==3) ? ptrdiff_t(1+below(3)) : 1);
+  const auto odd = [&] { return ptrdiff_t(below(2) ? el/2 : 1+below(15)); };                // half an element: records of a complex and a real number
+  if ((kind==3) && (below(4)==0)) cur += odd();
   for (size_t k=nd; k-->0; )
     {
     const size_t a=order[k];
@@ -70,6 +73,7 @@ static layout make_layout(const shape &shp, size_t el, int kind)
     l.st[a] = neg ? -cur : cur;
     if (neg) l.ofs += size_t(cur)*(shp[a]-1);
     cur *= ptrdiff_t(shp[a]+((kind>=2) ? below(3) : 0));
+    if ((kind>=2) && (below(8)==0)) cur += odd();
     }
   l.bytes = size_t(cur);
   if (below(6)==0) { const size_t shift=1+below(15); l.ofs += shift; l.bytes += shift; }      // no alignment at all
@@ -239,6 +243,8 @@ template<typename T> static void plain_cases()
     // side by side and fewer vectors of lines than threads, which still share them: each has more than half a vector (upstream gives short
     // lines fewer threads)
     for (size_t t=3; t<6; ++t) plain_case<T>(kind, {1000, t*lanes<T>()/2+1}, 0, 1, t);
+    // several groups of columns, the last one narrow: of 256 and of 512 bytes of a row, see group_size
+    for (size_t n: {100, 300, 600}) plain_case<T>(kind, {n, 131}, 0, 1, 1);
     }
   }
 // Every line for itself: a line full of NaN next to the others must not change a single bit of their results.

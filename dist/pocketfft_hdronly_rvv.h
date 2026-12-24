@@ -165,10 +165,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #  endif
 #endif
 #ifdef POCKETFFT_RVV
-// The name of the inline namespace around pocketfft::detail: version, mode, and the options that change plans or shared functions. Files that
-// differ in one of them must not use each other's.
+// The name of the inline namespace around pocketfft::detail: version (to be raised with every change of the engine), mode, and the options that
+// change plans or shared functions. Files that differ in one of them must not use each other's.
 #if defined(POCKETFFT_NO_MULTITHREADING)
 #define POCKETFFT_RVV_THREADS _1thread
+#elif defined(POCKETFFT_THREAD_MAP)
+#define POCKETFFT_RVV_THREADS _own
 #elif defined(POCKETFFT_PTHREADS)
 #define POCKETFFT_RVV_THREADS _pthreads
 #else
@@ -184,7 +186,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #else
 #define POCKETFFT_RVV_FAIL
 #endif
-#define POCKETFFT_RVV_JOIN(a, b, c, d) rvv4_##a##b##c##d
+#define POCKETFFT_RVV_JOIN(a, b, c, d) rvv5_##a##b##c##d
 #define POCKETFFT_RVV_NAME(a, b, c, d) POCKETFFT_RVV_JOIN(a, b, c, d)
 #define POCKETFFT_RVV_ABI POCKETFFT_RVV_NAME(POCKETFFT_RVV_MODE, POCKETFFT_RVV_THREADS, POCKETFFT_RVV_ALLOC, POCKETFFT_RVV_FAIL)
 #include <riscv_vector.h>
@@ -1122,6 +1124,20 @@ void thread_map(size_t nthreads, Func f)
   if (nthreads == 1)
     { f(); return; }
 
+#ifdef POCKETFFT_THREAD_MAP
+  // threads of the program: this function calls its second argument with 0, ..., nthreads-1, waits for all of them and passes exceptions on
+  POCKETFFT_THREAD_MAP(nthreads, [&f, nthreads](size_t i)
+    {
+    struct guard
+      {
+      size_t id=thread_id(), num=num_threads();
+      ~guard() { thread_id() = id; num_threads() = num; }
+      } former; (void)former;
+    thread_id() = i;
+    num_threads() = nthreads;
+    f();
+    });
+#else
   auto & pool = get_pool();
   latch counter(nthreads);
 #ifndef POCKETFFT_NO_EXCEPTIONS
@@ -1158,6 +1174,7 @@ void thread_map(size_t nthreads, Func f)
 #ifndef POCKETFFT_NO_EXCEPTIONS
   if (ex)
     std::rethrow_exception(ex);
+#endif
 #endif
   }
 
@@ -3107,7 +3124,7 @@ struct bf11
     PFR_RD(f,3);  PFR_RD(f_,8);  PFR_ADD(p3,f,f_); PFR_SUB(d3,f,f_);
     PFR_RD(g,4);  PFR_RD(g_,7);  PFR_ADD(p4,g,g_); PFR_SUB(d4,g,g_);
     PFR_RD(k,5);  PFR_RD(k_,6);  PFR_ADD(p5,k,k_); PFR_SUB(d5,k,k_);
-    { PFR_ADD(x,a,p1); PFR_ADD(y,p2,p3); PFR_ADD(z,p4,p5); PFR_ADD(w,x,y); PFR_ADD(v,w,z); PFR_ST0(v); }
+    { PFR_ADD(x,p1,p2); PFR_ADD(y,x,p3); PFR_ADD(z,y,p4); PFR_ADD(w,z,p5); PFR_ADD(v,a,w); PFR_ST0(v); }      // the order of rfg
 #define PFR_STEP(u1, u2, x1, x2, x3, x4, x5, y1, y2, y3, y4, y5) { \
     const vec ur = R::fma(R::fma(R::fma(R::fma(R::fma(ar, p1r, x1, vl), p2r, x2, vl), p3r, x3, vl), p4r, x4, vl), p5r, x5, vl); \
     const vec ui = R::fma(R::fma(R::fma(R::fma(R::fma(ai, p1i, x1, vl), p2i, x2, vl), p3i, x3, vl), p4i, x4, vl), p5i, x5, vl); \
@@ -3444,14 +3461,14 @@ template<typename T0, typename BF, typename P, typename Q> POCKETFFT_RVV_TARGET 
     }
   }
 // One row of a matrix, scratch format -> a column of the transposed one: element l goes to r[l*bs], i[l*bs] (bs in bytes), times
-// exp(-+ i(x + y[l])) with (ca, sa) = cos, sin x and cos y[], sin y[] in tb; + if sg = -1.
-template<typename T0> POCKETFFT_RVV_TARGET void turn_row(const T0 *z, T0 *r, T0 *i, ptrdiff_t bs, const T0 *tb, T0 ca, T0 sa, T0 sg, size_t lanes)
+// exp(-+ i(x + y[l])) with (ca, sa) = cos, sin x and cos y[] at cy, sin y[] at sy; + if sg = -1.
+template<typename T0> POCKETFFT_RVV_TARGET void turn_row(const T0 *z, T0 *r, T0 *i, ptrdiff_t bs, const T0 *cy, const T0 *sy, T0 ca, T0 sa, T0 sg, size_t lanes)
   {
-  using R = traits<T0,1>; using V = typename R::vec; constexpr ptrdiff_t B = tw_chunk<T0>();
+  using R = traits<T0,1>; using V = typename R::vec;
   for (size_t l=0, vl; l<lanes; l+=vl)
     {
     vl = R::setvl(lanes-l);
-    const V cb = R::load(tb+l, vl), sb = R::load(tb+B+l, vl), x = R::load(z+2*l, vl), y = R::load(z+2*l+vl, vl);
+    const V cb = R::load(cy+l, vl), sb = R::load(sy+l, vl), x = R::load(z+2*l, vl), y = R::load(z+2*l+vl, vl);
     const V c = R::fms(R::mul(cb, ca, vl), sb, sa, vl), s = R::fma(R::mul(sb, sg*ca, vl), cb, sg*sa, vl);
     R::stores(vat<T0>(r, ptrdiff_t(l)*bs), bs, R::fma(R::mul(x, c, vl), y, s, vl), vl);
     R::stores(vat<T0>(i, ptrdiff_t(l)*bs), bs, R::fms(R::mul(y, c, vl), x, s, vl), vl);
@@ -3626,11 +3643,12 @@ template<typename T0> class cplan
     size_t n, np, maxgen;         // length, number of passes, largest radix without a butterfly of its own (or 0)
     arr<T0> mem;
     arr<pass> ps;
-    // Long lines: no passes but the two plans for the columns and the rows of a matrix, see line_as_matrix. ta: cos, sin of
-    // 2 pi g*B*k/n for the columns g*B and the rows k, tb: the same for the columns 0 <= l < B.
+    // Long lines: no passes but the two plans for the columns and the rows of a matrix. strip: so many of them are transformed
+    // together, see line_as_matrix. ta: cos, sin of 2 pi g*strip*k/n for the columns g*strip and the rows k, tb: the same for the
+    // columns 0 <= l < strip.
     std::unique_ptr<cplan> cols, rws;
+    size_t strip;
     T0 *ta, *tb;
-    static constexpr size_t B = size_t(tw_chunk<T0>());
 
     static bool generic(size_t ip) { return radices::generic(ip); }
     // the lanes that the vectors of a loop over cnt elements offer, see one_register
@@ -3639,17 +3657,13 @@ template<typename T0> class cplan
     static bool lanes_along_i(size_t ip, size_t l1, size_t ido, size_t v1)
       { return (l1>1) && (ido>1) && (l1*lanes(ip, ido, v1)*(sizeof(T0)==8 ? 13 : 14) < ido*lanes(ip, l1, v1)*8); }
 
-    // the number of rows of the matrix: at most sqrt(n), and like n divided by it a product of at least two radices; or 0
-    size_t split(const radices &f) const
+    // the number of rows of the matrix: the largest product of radices up to sqrt(n) that leaves two passes or more for the columns and
+    // for the rows, as rows_from_inter and rows_from_split need; or 0. m, a product of c radices: the part of those before the q-th.
+    size_t split(const radices &f, size_t q=0, size_t m=1, size_t c=0) const
       {
-      for (int up=0; up<2; ++up)
-        {
-        size_t m=1, c=0;
-        for (size_t q=0; q<f.cnt; ++q)
-          { const size_t ip = f.f[up ? f.cnt-1-q : q]; if (m*ip<=n/(m*ip)) { m *= ip; ++c; } }
-        if ((c>=2) && (f.cnt>=c+2)) return m;
-        }
-      return 0;
+      if (q==f.cnt) return (c>=2) && (f.cnt>=c+2) ? m : 0;
+      const size_t without=split(f, q+1, m, c), with=m*f.f[q];
+      return (with<=n/with) ? std::max(without, split(f, q+1, with, c+1)) : without;
       }
 
   public:
@@ -3674,7 +3688,7 @@ template<typename T0> class cplan
     // lot: the line functions transform that many lines at once, element m of line b at b + lot*m, before and after (split format).
     // rows: the plan is for the functions rows_... (always possible unless the line is long). Length 0 makes an empty plan.
     explicit cplan(size_t length, size_t lot=1, bool rows=false)
-      : n(length), np(0), maxgen(0), ta(nullptr), tb(nullptr)
+      : n(length), np(0), maxgen(0), strip(0), ta(nullptr), tb(nullptr)
       { if (n>0) make(lot, rows); }
     cplan(cplan &&) = default;
     cplan &operator=(cplan &&) = default;
@@ -3687,11 +3701,15 @@ template<typename T0> class cplan
       if (is_long(n) && (lot==1) && !rows)
         if (const size_t n1=split(f))
           {
-          const size_t n2=n/n1, g=(n2+B-1)/B;
+          const size_t n2=n/n1, C=size_t(tw_chunk<T0>());
+          // 512 bytes of a row, which are easier to prefetch than 256. They double the scratch memory, though: 256 bytes if input,
+          // output and a pair of scratch arrays fit an L2 cache of 512 KiB, but not together with more than 64 KiB for the n2 rows.
+          strip = (6*n*sizeof(T0)<(size_t(1)<<19)) && (4*n2*C*sizeof(T0)>(size_t(1)<<16)) ? C : 2*C;
+          const size_t g=(n2+strip-1)/strip;
           cols.reset(new cplan(n1, 1, true)); rws.reset(new cplan(n2, 1, true));
-          mem.resize(2*n1*(g+B)); ta = mem.data(); tb = ta+2*n1*g;
-          root_rows(ta, B, 2*n1, n1, n, 0, g, n1, B);
-          root_rows(tb, 0, 2*B, B, n, 0, n1, B);
+          mem.resize(2*n1*(g+strip)); ta = mem.data(); tb = ta+2*n1*g;
+          root_rows(ta, C, 2*n1, n1, n, 0, g, n1, strip);
+          root_rows(tb, C, 2*strip, strip, n, 0, n1, strip);
           return;
           }
       const size_t v1=vlmax1<T0>();
@@ -3722,10 +3740,11 @@ template<typename T0> class cplan
     size_t length() const { return n; }
 
     // ---- one line ----
-    // s: two pairs of scratch arrays (re at s[k], im at s[k]+d, d >= n), tmp: line_tmp() elements more. The first pass writes to
-    // s[w]. If y is all null the result stays in scratch memory; line() returns the index of the pair that holds it.
+    // s: two pairs of scratch arrays (re at s[k], im at s[k]+d, d >= n; what lies between them may be overwritten, too), tmp: line_tmp()
+    // elements more. The first pass writes to s[w]. If y is all null the result stays in scratch memory; line() returns the index of the
+    // pair that holds it.
     // fct applies to interleaved output only.
-    size_t line_tmp() const { return cols ? std::max(cols->rows_scratch(B), rws->rows_scratch(B)) : 2*maxgen*vlmax1<T0>(); }
+    size_t line_tmp() const { return cols ? std::max(cols->rows_scratch(strip), rws->rows_scratch(strip)) : 2*maxgen*vlmax1<T0>(); }
     int line(line_src<T0> x, int w, T0 *y, T0 fct, bool fwd, T0 *const s[2], size_t d, T0 *tmp) const
       {
       if (cols) return line_as_matrix(x, w, y, fct, fwd, s, d, tmp);
@@ -3768,34 +3787,40 @@ template<typename T0> class cplan
 
   private:
     // Every pass over a line that is larger than the L2 cache reads and writes all of it in main memory. The four-step algorithm does
-    // that only twice: with the line as a matrix of n1 rows and n2 columns, transform the columns (length n1, B at a time in lock
+    // that only twice: with the line as a matrix of n1 rows and n2 columns, transform the columns (length n1, a strip of them in lock
     // step), multiply element k of column j by exp(-2 pi i j*k/n) and transform the rows (length n2), whose results are the columns of
     // the output. Backward: BWD(x)[k] = FWD(x)[-k]; for rows to scratch memory, exchange re and im on both sides.
+    // In between, the matrix is stored in the order in which the second step reads it: a block for each group of rows k, in it for
+    // each j the re parts of these rows, then their im parts. In a plain matrix a group would be spread over addresses n1 elements
+    // apart, which compete for a few sets of the cache if n1 is a power of two, and which are hard to prefetch.
     int line_as_matrix(line_src<T0> x, int w, T0 *y, T0 fct, bool fwd, T0 *const s[2], size_t d, T0 *tmp) const
       {
-      const size_t n1=cols->n, n2=rws->n; const ptrdiff_t bs = ptrdiff_t(n1*sizeof(T0));
-      T0 *mr=s[w], *mi=mr+d;                    // the matrix after the first step, transposed
+      const size_t n1=cols->n, n2=rws->n;
+      T0 *const m=s[w];                         // the matrix after the first step
       const T0 *t=ta;
-      for (size_t j=0; j<n2; j+=B, t+=2*n1)
+      for (size_t j=0; j<n2; j+=strip, t+=2*n1)
         {
-        const size_t lanes=std::min(size_t(B), n2-j);
+        const size_t lanes=std::min(strip, n2-j);
         if (x.p!=nullptr) cols->rows_from_inter(x.p+2*j, ptrdiff_t(2*n2), lanes, tmp);
         else              cols->rows_from_split(x.r+j, x.i+j, ptrdiff_t(n2), lanes, tmp);
         row_index r(*cols, 0);
         for (size_t k=0; k<n1; ++k, r.up())
           {
-          const size_t o = (fwd || (k==0)) ? k : n1-k;
-          turn_row(tmp+2*r.row()*lanes, mr+j*n1+o, mi+j*n1+o, bs, tb+2*B*o, t[o], t[n1+o], fwd ? T0(1) : T0(-1), lanes);
+          const size_t o = (fwd || (k==0)) ? k : n1-k, group=o-(o&(strip-1)), rows=std::min(strip, n1-group);
+          T0 *const p=m+2*(group*n2+j*rows)+(o-group); const T0 *const y0=tb+2*strip*o;
+          turn_row(tmp+2*r.row()*lanes, p, p+rows, ptrdiff_t(2*rows*sizeof(T0)), y0, y0+strip, t[o], t[n1+o], fwd ? T0(1) : T0(-1), lanes);
           }
         }
       T0 *yr=s[w^1], *yi=yr+d;                  // the result, if it stays in scratch memory
-      if (!fwd && (y==nullptr)) { std::swap(mr, mi); std::swap(yr, yi); }
-      for (size_t k=0; k<n1; k+=B)
+      const bool turned = !fwd && (y==nullptr);
+      if (turned) std::swap(yr, yi);
+      for (size_t k=0; k<n1; k+=strip)
         {
-        const size_t lanes=std::min(size_t(B), n1-k); const ptrdiff_t os=ptrdiff_t(n1);
+        const size_t lanes=std::min(strip, n1-k); const ptrdiff_t os=ptrdiff_t(n1);
         const rows_end e = (y!=nullptr) ? rows_end{rows_end::interleaved, y+2*k, nullptr, 2*os, fct, fwd}
                                           : rows_end{rows_end::two_runs, yr+k, yi+k, os, T0(1), true};
-        rws->rows_from_split(mr+k, mi+k, os, lanes, tmp, e);
+        const T0 *const p=m+2*k*n2;
+        rws->rows_from_split(p+(turned ? lanes : 0), p+(turned ? 0 : lanes), ptrdiff_t(2*lanes), lanes, tmp, e);
         }
       return (y!=nullptr) ? -1 : (w^1);
       }
@@ -4019,8 +4044,18 @@ template<typename T0, typename Cj, typename X> POCKETFFT_RVV_TARGET void half_po
     vl = R::setvl(lanes-l);
     auto ar = R::load(z+2*l, vl), ai = R::load(z+2*l+vl, vl), br = R::load(y+2*l, vl), bi = R::load(y+2*l+vl, vl);
     real_pair<R,Cj::value>::post(ar, ai, br, bi, c, s, g, vl);
-    if (s==T0(0)) ai = bi = R::set(T0(0), vl);  // k = 0: X[0] and X[m] are real, and the zero has no sign
     xk.template put<R>(l, ar, ai, vl); xm.template put<R>(l, br, bi, vl);
+    }
+  }
+// X[0] and X[m], which are real, from Z[0], in the way of evenplan::forward for one line
+template<typename T0, typename X> POCKETFFT_RVV_TARGET void half_post_row0(const T0 *z, const X a, const X b, size_t lanes, T0 g)
+  {
+  using R = traits<T0,1>; using V = typename R::vec;
+  for (size_t l=0, vl; l<lanes; l+=vl)
+    {
+    vl = R::setvl(lanes-l);
+    const V p = R::load(z+2*l, vl), q = R::load(z+2*l+vl, vl), o = R::set(T0(0), vl);
+    a.template put<R>(l, R::mul(R::add(p, q, vl), g, vl), o, vl); b.template put<R>(l, R::mul(R::sub(p, q, vl), g, vl), o, vl);
     }
   }
 template<typename T0, typename Cj, typename X> POCKETFFT_RVV_TARGET void half_pre_row(Cj, const X xk, const X xm, T0 *z, T0 *y, size_t lanes, T0 c, T0 s, T0 g)
@@ -4217,10 +4252,11 @@ template<sums_kind K, typename T0> POCKETFFT_RVV_TARGET void prime_sums(const T0
 template<typename T0> class prime_line
   {
   private:
-    static constexpr size_t part = 16;                      // the sum of all elements is made of sums of so many pairs: see bfg
+    static constexpr size_t part = 16;                      // the sum of all elements is made of sums of so many pairs, 1 to m, as in bfg:
+                                                            // then X[0] of a line does not depend on whether it is transformed alone
     size_t n, m;
     arr<T0> w;                    // cos and sin of 2 pi g^e/n for 0 <= e < 2m-1; for each k: 1 if it is below n/2, -1 otherwise
-    uint8_t pos[127];             // the order of the j and the k: g^0, ..., g^(m-1) mod n, one of each pair k, n-k
+    uint8_t pos[127], ord[127];   // the order of the j and the k: g^0, ..., g^(m-1) mod n, one of each pair k, n-k; where to find pair k+1 in it
     size_t sines() const { return 2*m-1; }
     const T0 *signs() const { return w.data()+2*sines(); }
 
@@ -4237,7 +4273,8 @@ template<typename T0> class prime_line
       roots(c, n, n-1);
       for (size_t e=0; e<sines(); ++e)                        // g^e; t = g^m is 1 or -1
         { const size_t k = e<m ? pos[e] : t==1 ? pos[e-m] : n-pos[e-m]; w[e] = c[2*k]; w[sines()+e] = c[2*k+1]; }
-      for (size_t k=0; k<m; ++k) w[2*sines()+k] = pos[k]>m ? T0(-1) : T0(1);
+      for (size_t k=0; k<m; ++k)
+        { const bool up = pos[k]>m; w[2*sines()+k] = up ? T0(-1) : T0(1); ord[(up ? n-pos[k] : pos[k])-1] = uint8_t(k); }
       }
     bool empty() const { return n==0; }
     size_t scratch() const { return 8*m; }
@@ -4247,16 +4284,17 @@ template<typename T0> class prime_line
       const ptrdiff_t xs = x.p!=nullptr ? 2 : 1;
       const T0 *const xr = x.p!=nullptr ? x.p : x.r, *const xi = x.p!=nullptr ? x.p+1 : x.i;
       const T0 r0=xr[0], i0=xi[0];
-      T0 r=r0, i=i0, *q=s;
+      T0 r=r0, i=i0, *const q=s+4*m;
       for (size_t j=0; j<m; )
         {
         T0 u=0, v=0;
-        for (const size_t e=std::min(j+part, m); j<e; ++j, q+=4)
+        for (const size_t e=std::min(j+part, m); j<e; ++j)
           {
-          const ptrdiff_t a=ptrdiff_t(pos[j])*xs, b=ptrdiff_t(n-pos[j])*xs;
+          const size_t k=ord[j]; T0 *const o=s+4*k;
+          const ptrdiff_t a=ptrdiff_t(pos[k])*xs, b=ptrdiff_t(n-pos[k])*xs;
           const T0 ar=xr[a], ai=xi[a], br=xr[b], bi=xi[b];
-          q[0] = ar+br; q[1] = ar-br; q[2] = ai+bi; q[3] = ai-bi;
-          u += q[0]; v += q[2];
+          o[0] = ar+br; o[1] = ar-br; o[2] = ai+bi; o[3] = ai-bi;
+          u += o[0]; v += o[2];
           }
         r += u; i += v;
         }
@@ -4273,11 +4311,12 @@ template<typename T0> class prime_line
     void forward(const T0 *in, T0 *x, T0 &x0, T0 fct, bool cj, T0 *s) const
       {
       const T0 r0=in[0];
-      T0 r=r0, *q=s;
+      T0 r=r0, *const q=s+2*m;
       for (size_t j=0; j<m; )
         {
         T0 u=0;
-        for (const size_t e=std::min(j+part, m); j<e; ++j, q+=2) { const T0 a=in[pos[j]], b=in[n-pos[j]]; q[0] = a+b; q[1] = a-b; u += a+b; }
+        for (const size_t e=std::min(j+part, m); j<e; ++j)
+          { const size_t k=ord[j]; const T0 a=in[pos[k]], b=in[n-pos[k]]; s[2*k] = a+b; s[2*k+1] = a-b; u += a+b; }
         r += u;
         }
       x0 = r*fct;
@@ -4287,12 +4326,12 @@ template<typename T0> class prime_line
     void backward(const T0 *x, T0 x0, T0 *out, T0 fct, bool cj, T0 *s) const
       {
       const T0 g = cj ? T0(-2) : T0(2), *const sg = signs();
-      T0 r=x0, *q=s;
+      T0 r=x0, *const q=s+2*m;
       for (size_t j=0; j<m; )
         {
         T0 u=0;
-        for (const size_t e=std::min(j+part, m); j<e; ++j, q+=2)
-          { const T0 *const i = x+2*std::min(size_t(pos[j]), n-pos[j]); q[0] = 2*i[0]; q[1] = g*i[1]*sg[j]; u += q[0]; }
+        for (const size_t e=std::min(j+part, m); j<e; ++j)
+          { const size_t k=ord[j]; const T0 *const i=x+2*(j+1); s[2*k] = 2*i[0]; s[2*k+1] = g*i[1]*sg[k]; u += 2*i[0]; }
         r += u;
         }
       out[0] = r*fct;
@@ -4396,8 +4435,10 @@ template<typename T0> class evenplan
         }
       typename cplan<T0>::row_index a(c, 0), b(c, 0);
       const T0 g = fct*T0(0.5), *w = tw.data(), *v = w+m/2+1;
-      for (size_t k=0; k<=m/2; ++k, a.up(), b.down())
+      half_post_row0(s, sp(0), sp(m), lanes, fct);
+      for (size_t k=1; k<=m/2; ++k)
         {
+        a.up(); b.down();
         const T0 *z = s+2*a.row()*lanes, *y = s+2*b.row()*lanes;
         if (cj) half_post_row(yes(), z, y, sp(k), sp(m-k), lanes, w[k], v[k], g); else half_post_row(no(), z, y, sp(k), sp(m-k), lanes, w[k], v[k], g);
         }
@@ -5031,13 +5072,14 @@ class line_groups
   };
 
 // Lines of a group, for rows rows of complex numbers in scratch memory. Lines side by side: as many as fill whole cache lines and 256
-// bytes of a row, so that a page or a cache line is visited once, but not more than 256 KiB of scratch memory (within the L2 cache).
-// Lines one after the other: not more than 32 KiB, because the L1 cache holds all of their part of the array, too; 0 if that is not enough
-// for a vector of them.
+// bytes of a row, so that a page or a cache line is visited once. If such a group does not fit an L1 cache of 64 KiB, twice as many. That
+// pays although long columns then leave an L2 cache, too: only the first pass goes through all rows, then come blocks that fit. Above 4096
+// rows the limit is 2 MiB. Lines one after the other: not more than 32 KiB, because the L1 cache holds all of their part of the array, too;
+// 0 if that is not enough for a vector of them.
 template<typename T0> size_t group_size(size_t rows, bool side)
   {
-  const size_t v=vlmax1<T0>(), el=2*sizeof(T0), room=(size_t(1)<<(side ? 18 : 15))/rows;
-  const size_t cnt=std::min<size_t>(256, side ? std::max<size_t>(64, room) : room)/el/v*v;
+  const size_t v=vlmax1<T0>(), el=2*sizeof(T0), room=(size_t(1)<<(side ? 21 : 15))/rows, most=(side && (rows>256)) ? 512 : 256;
+  const size_t cnt=std::min(most, side ? std::max<size_t>(64, room) : room)/el/v*v;
   return (cnt==0) && (side || (room>=el*v)) ? v : cnt;
   }
 // f(a, b) for the lines from first to end: from a to b, both consecutive. Lines that are not go through buffers, so many at a time
@@ -5850,7 +5892,10 @@ template<typename T0> class T_dcst4
 
 template<typename T> std::shared_ptr<T> get_plan(size_t length)
   {
-#if POCKETFFT_CACHE_SIZE==0
+#ifdef POCKETFFT_GET_PLAN
+  // plans of the program: this function template returns a new one or one that it has kept
+  return POCKETFFT_GET_PLAN<T>(length);
+#elif POCKETFFT_CACHE_SIZE==0
   return std::make_shared<T>(length);
 #else
   constexpr size_t nmax=POCKETFFT_CACHE_SIZE;
