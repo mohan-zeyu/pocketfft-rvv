@@ -1,0 +1,9 @@
+kernels,cpu,file,passed,failed,errors,skipped,xfailed,failed_tests
+distro,novec,test_ops.py,1282,0,0,302,12,
+distro,novec,test_ops_gradients.py,73,0,0,111,1,
+distro,novec,test_ops_fwd_gradients.py,74,0,0,37,0,
+distro,novec,test_ops_jit.py,34,0,0,3,0,
+threads,vlen256,test_ops.py,1282,0,0,302,12,
+threads,vlen256,test_ops_gradients.py,73,0,0,111,1,
+threads,vlen256,test_ops_fwd_gradients.py,74,0,0,37,0,
+threads,vlen256,test_ops_jit.py,34,0,0,3,0,

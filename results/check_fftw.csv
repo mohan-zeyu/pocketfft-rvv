@@ -1,0 +1,20 @@
+build,cpu,cases,longest,failed,exit_code,worst_double,worst_float
+gcc-scalar,VLEN 128,1080,1048576,0,0,1.39e-15,3.23e-07
+clang-whole,VLEN 128,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-whole,VLEN 256,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-whole,VLEN 512,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-whole,VLEN 1024,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-whole,VLEN 128,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-whole,VLEN 256,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-whole,VLEN 512,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-whole,VLEN 1024,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-dispatch,VLEN 128,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-dispatch,VLEN 256,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-dispatch,VLEN 512,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-dispatch,VLEN 1024,1080,1048576,0,0,1.11e-15,3.38e-07
+clang-dispatch,no V,1080,1048576,0,0,1.32e-15,3.77e-07
+gcc-dispatch,VLEN 128,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-dispatch,VLEN 256,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-dispatch,VLEN 512,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-dispatch,VLEN 1024,1080,1048576,0,0,1.11e-15,3.38e-07
+gcc-dispatch,no V,1080,1048576,0,0,1.39e-15,3.23e-07

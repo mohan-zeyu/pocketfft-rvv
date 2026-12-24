@@ -1,0 +1,8 @@
+kernels,cpu,passed,failed,errors,skipped,xfailed,failed_tests
+distro,novec,324,0,0,43,0,
+engine,novec,324,0,0,43,0,
+engine,vlen128,324,0,0,43,0,
+engine,vlen256,324,0,0,43,0,
+engine,vlen512,324,0,0,43,0,
+engine,vlen1024,324,0,0,43,0,
+threads,vlen256,324,0,0,43,0,

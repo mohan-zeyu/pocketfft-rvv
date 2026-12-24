@@ -1,0 +1,55 @@
+machine,shape,axis,code,cycles_per_point,instructions_per_point,l1_misses_per_point,l2_misses_per_point,dram_bytes_per_point
+in order,"1,1024",1,scalar,217.5,115.2,3.236,0.004883,0.3125
+in order,"1,1024",1,round 2,104.3,37.29,3.03,0.005859,0.375
+in order,"1,1024",1,now,73.56,30.33,2.68,0.006836,0.4375
+in order,"1,4096",1,scalar,255.8,114.2,8.614,0.0009766,0.0625
+in order,"1,4096",1,round 2,104.8,32.23,4.509,0.0009766,0.0625
+in order,"1,4096",1,now,91.86,29.66,4.554,0.0009766,0.04688
+in order,"1,16384",1,scalar,503,136.7,10.99,1.88,196.2
+in order,"1,16384",1,round 2,282.5,39.48,6.931,1.771,189.4
+in order,"1,16384",1,now,190.4,38.55,4.446,1.235,130
+in order,"1,65536",1,scalar,775.7,143.8,12.61,4.098,390.2
+in order,"1,65536",1,round 2,453.2,32.54,6.928,4.218,407
+in order,"1,65536",1,now,261.7,41.8,4.749,1.722,171.8
+in order,"1,262144",1,scalar,824.3,150.1,13.74,4.197,396.7
+in order,"1,262144",1,round 2,532.3,35.46,7.793,4.378,417.4
+in order,"1,262144",1,now,302.4,43.28,5.967,2.053,206.8
+in order,"32,1024",1,scalar,210.7,77.57,2.841,0.5024,48.21
+in order,"32,1024",1,round 2,119.7,20.61,2.393,0.5034,48.27
+in order,"32,1024",1,now,76.32,16.19,1.647,0.5075,48.58
+in order,"1024,256",0,scalar,388.8,84.51,4.651,2.023,193.8
+in order,"1024,256",0,round 2,245.6,26.14,3.2,2.02,193.7
+in order,"1024,256",0,now,110.5,17.97,2.334,0.6481,68.35
+"in order, prefetching","1,4096",1,scalar,239.4,114.2,6.06,0.0009766,0.0625
+"in order, prefetching","1,4096",1,round 2,97.76,32.23,2.374,0.0009766,0.0625
+"in order, prefetching","1,4096",1,now,90.65,29.66,3.473,0.0007324,0.03125
+"in order, prefetching","1,65536",1,scalar,358.2,143.8,9.358,0.7566,391.1
+"in order, prefetching","1,65536",1,round 2,172.4,32.54,4.284,1.19,418.3
+"in order, prefetching","1,65536",1,now,119.8,41.8,2.199,1.053,236
+"in order, prefetching","1,262144",1,scalar,389.8,150.1,10.51,0.7556,397.3
+"in order, prefetching","1,262144",1,round 2,178.3,35.46,4.977,0.9495,424.8
+"in order, prefetching","1,262144",1,now,133.1,43.28,3.601,1.017,270.8
+"in order, prefetching","1024,256",0,scalar,378.2,84.51,3.573,2.023,193.8
+"in order, prefetching","1024,256",0,round 2,239.8,26.14,2.534,2.021,193.7
+"in order, prefetching","1024,256",0,now,63.26,17.97,1.282,0.4304,131.1
+"out of order, prefetching","1,1024",1,scalar,28.89,115.2,1.185,0.007812,0.5
+"out of order, prefetching","1,1024",1,round 2,23.37,53.55,0.667,0.003906,0.25
+"out of order, prefetching","1,1024",1,now,13.3,48.79,2.24,0.0166,1.438
+"out of order, prefetching","1,4096",1,scalar,26.57,114.2,3.438,0.001709,0.1094
+"out of order, prefetching","1,4096",1,round 2,23.09,52.16,4.817,0.0002441,0.01562
+"out of order, prefetching","1,4096",1,now,15.38,50.45,5.659,0.002686,0.1719
+"out of order, prefetching","1,65536",1,scalar,73.27,143.8,10.82,1.089,214.8
+"out of order, prefetching","1,65536",1,round 2,68.53,57.51,9.577,1.327,216.6
+"out of order, prefetching","1,65536",1,now,43.46,74.26,5.218,0.808,114.1
+"out of order, prefetching","1,262144",1,scalar,129.2,150.1,11.21,1.759,384.7
+"out of order, prefetching","1,262144",1,round 2,133.2,64.03,9.246,2.099,412.1
+"out of order, prefetching","1,262144",1,now,93.12,77.41,7.701,1.252,193.3
+"in order, prefetching, half the bandwidth","1,65536",1,scalar,385.3,143.8,9.395,0.9099,391.2
+"in order, prefetching, half the bandwidth","1,65536",1,round 2,207.6,32.54,4.376,1.555,418.3
+"in order, prefetching, half the bandwidth","1,65536",1,now,155.5,41.8,2.276,1.18,235.5
+"in order, prefetching, half the bandwidth","1,262144",1,scalar,418.3,150.1,10.55,0.9115,397.4
+"in order, prefetching, half the bandwidth","1,262144",1,round 2,215.1,35.46,4.986,1.392,424.4
+"in order, prefetching, half the bandwidth","1,262144",1,now,170,43.28,3.64,1.211,269.2
+"in order, prefetching, half the bandwidth","1024,256",0,scalar,460.9,84.51,3.573,2.023,193.9
+"in order, prefetching, half the bandwidth","1024,256",0,round 2,304.1,26.14,2.532,2.022,193.8
+"in order, prefetching, half the bandwidth","1024,256",0,now,84.36,17.97,1.28,0.4839,130.7

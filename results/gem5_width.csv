@@ -1,0 +1,110 @@
+call,machine,shape,axis,group_bytes,cycles_per_point,l1_misses_per_point,l2_misses_per_point,dram_bytes_per_point
+fft,"in order, prefetching","64,64",0,256,27.94,1.25,0.00146,0
+fft,"in order, prefetching","64,64",0,512,27.51,1.23,0.0022,0
+fft,"out of order, prefetching","64,64",0,256,6.15,1.12,0.000244,0
+fft,"out of order, prefetching","64,64",0,512,5.638,1.12,0.000244,0
+fft,"out of order, prefetching, L1 with 2 ways","64,64",0,256,6.257,1.15,0.000977,0
+fft,"out of order, prefetching, L1 with 2 ways","64,64",0,512,5.725,1.11,0.000244,0
+fft,"in order, prefetching","128,128",0,256,48.53,0.923,0.677,61
+fft,"in order, prefetching","128,128",0,512,44.62,0.766,0.391,86
+fft,"out of order, prefetching","128,128",0,256,8.002,1.71,0.000244,0
+fft,"out of order, prefetching","128,128",0,512,7.877,1.7,6.1e-05,0
+fft,"out of order, prefetching, L1 with 2 ways","128,128",0,256,8.769,1.91,0.000244,0
+fft,"out of order, prefetching, L1 with 2 ways","128,128",0,512,8.584,1.98,0.000122,0
+fft,"in order, prefetching","200,256",0,256,58.75,1.06,0.89,152
+fft,"in order, prefetching","200,256",0,512,48.23,1.03,0.401,113
+fft,"out of order, prefetching","200,256",0,256,7.01,1.08,9.77e-05,0
+fft,"out of order, prefetching","200,256",0,512,6.925,1.08,3.91e-05,0
+fft,in order,"256,256",0,256,96.42,1.7,0.649,64
+fft,in order,"256,256",0,512,93,1.73,0.6,61
+fft,"in order, prefetching","256,256",0,256,63.86,0.805,0.881,155
+fft,"in order, prefetching","256,256",0,512,50.86,0.826,0.406,116
+fft,"in order, prefetching the next lines","256,256",0,256,57.7,0.581,0.422,116
+fft,"in order, prefetching the next lines","256,256",0,512,45.21,0.544,0.262,93
+fft,"out of order, prefetching","256,256",0,256,12.18,1.47,0.129,12
+fft,"out of order, prefetching","256,256",0,512,13.87,1.33,0.19,23
+fft,"out of order, prefetching, L1 with 2 ways","256,256",0,256,13.5,1.8,0.111,10
+fft,"out of order, prefetching, L1 with 2 ways","256,256",0,512,16.68,3.12,0.169,18
+fft,in order,"288,256",0,256,94.46,1.72,0.647,63.9
+fft,in order,"288,256",0,512,89.92,1.75,0.602,61.4
+fft,"in order, prefetching","288,256",0,256,69.01,0.758,0.894,157
+fft,"in order, prefetching","288,256",0,512,55.76,0.72,0.398,116
+fft,"out of order, prefetching","288,256",0,256,26.96,1.8,0.639,73.6
+fft,"out of order, prefetching","288,256",0,512,19.77,1.64,0.39,65.7
+fft,"out of order, prefetching, L1 with 2 ways","288,256",0,256,26.97,1.76,0.641,73
+fft,"out of order, prefetching, L1 with 2 ways","288,256",0,512,19.99,1.71,0.387,66.3
+fft,in order,"320,320",0,256,87.2,1.79,0.653,62.9
+fft,in order,"320,320",0,512,84.81,1.93,0.616,60.8
+fft,"in order, prefetching","320,320",0,256,61.39,1.29,0.922,157
+fft,"in order, prefetching","320,320",0,512,53.32,1.38,0.409,130
+fft,"out of order, prefetching","320,320",0,256,16,1.36,0.306,48.3
+fft,"out of order, prefetching","320,320",0,512,12.44,1.07,0.171,48.2
+fft,"out of order, prefetching, L1 with 2 ways","320,320",0,256,15.98,1.54,0.304,48.1
+fft,"out of order, prefetching, L1 with 2 ways","320,320",0,512,14.45,1.55,0.224,48.2
+fft,"in order, prefetching","384,384",0,256,67.84,0.836,0.913,166
+fft,"in order, prefetching","384,384",0,512,55.23,0.729,0.412,133
+fft,"out of order, prefetching","384,384",0,256,21,1.94,0.291,48
+fft,"out of order, prefetching","384,384",0,512,14.52,1.64,0.138,48
+fft,"out of order, prefetching, L1 with 2 ways","384,384",0,256,21.99,2.57,0.289,48
+fft,"out of order, prefetching, L1 with 2 ways","384,384",0,512,14.7,2.11,0.123,48
+fft,"in order, prefetching","480,640",0,256,68.18,0.777,0.927,169
+fft,"in order, prefetching","480,640",0,512,57.17,0.711,0.413,138
+fft,"out of order, prefetching","480,640",0,256,18.22,1.25,0.328,57.7
+fft,"out of order, prefetching","480,640",0,512,17.9,1.11,0.318,66.6
+fft,"out of order, prefetching, L1 with 2 ways","480,640",0,256,19.25,1.62,0.374,54.2
+fft,"out of order, prefetching, L1 with 2 ways","480,640",0,512,17.98,1.21,0.318,66.6
+fft,in order,"512,512",0,256,102.5,2.03,0.644,63
+fft,in order,"512,512",0,512,101,2.54,0.594,59
+fft,"in order, prefetching","512,512",0,256,69.21,1.44,0.826,153
+fft,"in order, prefetching","512,512",0,512,59.18,1.94,0.385,113
+fft,"in order, prefetching the next lines","512,512",0,256,62.39,1.14,0.417,115
+fft,"in order, prefetching the next lines","512,512",0,512,53.79,1.68,0.23,90
+fft,"out of order, prefetching","512,512",0,256,60.04,2.06,0.629,104
+fft,"out of order, prefetching","512,512",0,512,50.75,3.06,0.451,87
+fft,"out of order, prefetching, L1 with 2 ways","512,512",0,256,65.61,3.46,0.623,107
+fft,"out of order, prefetching, L1 with 2 ways","512,512",0,512,51.41,3.93,0.438,87
+fft,"in order, prefetching","640,480",0,256,69.95,1.37,0.91,187
+fft,"in order, prefetching","640,480",0,384,63.1,1.32,0.51,167
+fft,"in order, prefetching","640,480",0,512,60.08,1.37,0.404,160
+fft,"out of order, prefetching","640,480",0,256,17.03,1.64,0.305,48.2
+fft,"out of order, prefetching","640,480",0,384,13.28,1.06,0.157,50.1
+fft,"out of order, prefetching","640,480",0,512,13.82,0.967,0.178,52.1
+fft,"out of order, prefetching, L1 with 2 ways","640,480",0,256,17.53,2,0.302,48.2
+fft,"out of order, prefetching, L1 with 2 ways","640,480",0,384,13.88,1.4,0.156,50.4
+fft,"out of order, prefetching, L1 with 2 ways","640,480",0,512,14.56,1.41,0.17,51.9
+fft,in order,"1024,256",0,256,112.1,2.41,0.651,64.3
+fft,in order,"1024,256",0,512,110.4,2.34,0.648,68.3
+fft,"in order, prefetching","1024,256",0,256,76.52,1.36,0.788,160
+fft,"in order, prefetching","1024,256",0,512,63.3,1.28,0.428,131
+fft,"out of order, prefetching","1024,256",0,256,70.06,3.49,0.704,115
+fft,"out of order, prefetching","1024,256",0,512,48.26,2.81,0.511,93.6
+fft,in order,"2048,128",0,128,129.4,2.5,0.786,78
+fft,in order,"2048,128",0,256,124.4,2.36,0.752,81.5
+fft,in order,"2048,128",0,512,161.6,2.37,1.06,130
+fft,"in order, prefetching","2048,128",0,128,128.4,1.84,0.636,131
+fft,"in order, prefetching","2048,128",0,256,84.44,1.38,0.892,190
+fft,"in order, prefetching","2048,128",0,512,71.36,1.41,0.452,193
+fft,"out of order, prefetching","2048,128",0,128,81.14,3.16,0.746,81.6
+fft,"out of order, prefetching","2048,128",0,256,63.26,3.2,0.718,117
+fft,"out of order, prefetching","2048,128",0,512,50.58,3,0.565,110
+fft,in order,"4096,64",0,64,161.6,2.81,1.05,104
+fft,in order,"4096,64",0,256,172.6,2.67,1.14,137
+fft,in order,"4096,64",0,512,180.8,3.17,1.1,136
+fft,"in order, prefetching","4096,64",0,64,155,2.2,1.08,106
+fft,"in order, prefetching","4096,64",0,256,88.67,2.06,0.901,233
+fft,"in order, prefetching","4096,64",0,512,72.77,2.53,0.411,187
+fft,"out of order, prefetching","4096,64",0,64,123.4,3.12,1.07,105
+fft,"out of order, prefetching","4096,64",0,256,75.02,3.23,0.739,145
+fft,"out of order, prefetching","4096,64",0,512,68.45,4.35,0.614,139
+rfft,"in order, prefetching","512,512",0,256,47.86,0.608,0.393,67.7
+rfft,"in order, prefetching","512,512",0,512,31.11,0.546,0.299,67.9
+rfft,"out of order, prefetching","512,512",0,256,15.64,1.01,0.245,28.5
+rfft,"out of order, prefetching","512,512",0,512,12.86,1.15,0.183,36.5
+rfft,"out of order, prefetching, L1 with 2 ways","512,512",0,256,15.98,1.08,0.241,29.5
+rfft,"out of order, prefetching, L1 with 2 ways","512,512",0,512,13.89,1.81,0.184,36.6
+rfft,"in order, prefetching","640,640",0,256,45.57,0.544,0.386,64.2
+rfft,"in order, prefetching","640,640",0,512,32.99,0.542,0.311,76.6
+rfft,"out of order, prefetching","640,640",0,256,10.86,1.07,0.215,24.1
+rfft,"out of order, prefetching","640,640",0,512,7.606,1.07,0.0487,24.2
+rfft,"out of order, prefetching, L1 with 2 ways","640,640",0,256,10.64,1.06,0.207,24.1
+rfft,"out of order, prefetching, L1 with 2 ways","640,640",0,512,7.511,1.06,0.0478,24.1

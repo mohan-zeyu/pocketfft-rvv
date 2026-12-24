@@ -1,0 +1,110 @@
+id,changed line,found by,CPU
+bf3-const-1e-11,constexpr T s1 = T(0.86602540378L);,arrays,VLEN 128
+rf3-const-1e-13,"R::mul(q, T(0.8660254037844L), vl)",arrays,VLEN 128
+rf7-put3-swapped,"c.put(3, R::fma(R::fma(R::fma(a, p1, c3, vl), p2, c2, vl), p3, c1, vl)",arrays,VLEN 128
+bf7-step3-sign,"PFR_STEP(3, 4, c3, c1, c2, s3, s1,  s2)",arrays,VLEN 128
+bf11-step4-swapped,"PFR_STEP(4,  7, c4, c3, c1, c2, c5, s4, -s3,  s1,  s5, -s2)",arrays,VLEN 128
+bfg-index-of-other-pair,"q1i = R::fma(q1i, di, cs[2*ju+1], vl);",arrays,VLEN 128
+rfg-index-of-other-pair,"t = R::fma(t, q, cs[2*jk+1], vl);",arrays,VLEN 128
+rf5-sign,"R::fma(R::mul(q1, s2, vl), q2, s1, vl));",arrays,VLEN 128
+twtab-size-unrounded,(void)C; return 2*legs*ido; },arrays,VLEN 128
+mid_i-w-not-advanced,"for (size_t l=i, vl, end=least(i+C, ido); l<end; l+=vl)",lines,VLEN 256
+turn_row-sign,"s = R::fma(R::mul(sb, sg*ca, vl), cb, sa, vl);",arrays,VLEN 512
+root_rows-chunks-first,const double *e = b+2*q*(1+j);,arrays,VLEN 128
+roots-octant-sign,(q>=3) && (q<=5) ? -1. : 1.,arrays,VLEN 128
+roots-low-part-lost,"y = __riscv_vfmul_vf_f64m2(y, 0., vl);",lines,VLEN 128
+size-line_tmp-half,: maxgen*vlmax1<T0>(); },arrays,VLEN 128
+size-oddplan-scratch,size_t scratch() const { return 4*d+c.line_tmp(); },arrays,"VLEN 256, fills tails with ones"
+size-oddplan-rows_scratch,return 2*rows()*lanes+c.line_tmp(); },arrays,VLEN 256
+size-prime-scratch,size_t scratch() const { return 6*m; },arrays with guard pages,"VLEN 256, memory up to the guard page"
+size-cline-prime,!prime.empty() ? d+prime.scratch(),arrays,"VLEN 256, halves long vector lengths"
+size-rows_scratch,return 2*n*lanes; },arrays,VLEN 512
+size-dct-lines,"tmp.get(2*n), *const z = b+n;",lines,VLEN 128
+size-bluestein,size_t scratch() const { return 3*d+p.line_tmp(); },arrays,VLEN 1024
+size-matrix-table,mem.resize(2*n1*(g+strip-1)); ta,arrays,VLEN 512
+exec-n2-factor,else if (n==2) { x0 = (a+b)*f; xm = a-b; },arrays,VLEN 128
+exec-n1-imag,if (n==1) { c->r *= fct; return; },other uses,VLEN 256
+dct2-line-sine-even,if ((n&1)==0) q[n/2] = zm*w[n/2-1];,arrays,VLEN 128
+dct1-ortho-last,ortho && (k==0) ? r2/2 : T0(1),arrays,VLEN 128
+dct4-odd-sine-sign,const T0 f = !cosine && ((k&1)!=0) ? T0(-1) : T0(1);,arrays,VLEN 512
+odd-line-back-cj,"copy_scaled(q, q+1, -xs, u, u+d, ys, m-m/2, f2, -f2);",arrays,VLEN 512
+odd-rows-back-cj,k==0 ? T0(0) : conj ? -f : f); });,arrays,VLEN 128
+even-rows-back-cj,"else if (cj) half_pre_row(no(), sp(k)",arrays,VLEN 128
+prime-back-cj,"const T0 g = T0(2), *const sg = signs();",arrays,VLEN 512
+prime-generator,(t!=1),arrays,VLEN 128
+row_index-down,dig[q] = ps[q].ip-1; r += ps[q].ido; },arrays,VLEN 128
+rows_rest-first,"{ last_rows(p, g, 1, rows_mem<const T0>{s, leg, row, 0, false}, to, to, n1*os, 0, e.fct, lanes); b = 1;",arrays,VLEN 128
+groups-merge-in-only,if (dims[k-1].i==ptrdiff_t(dims[k].n)*dims[k].i),arrays,VLEN 128
+groups-next-stride,oo += d[-1].i-ptrdiff_t(d->pos)*d->o;,arrays,VLEN 128
+groups-whole,whole = cnt;,arrays,VLEN 128
+side-in-only,side(g.li==ptrdiff_t(E*sizeof(T0))),arrays,VLEN 128
+c2c-rows-out-stride,"cx_put_row(cx_row<T0>{at<T0>(q, ptrdiff_t(m)*y.st), x.ls}",arrays,VLEN 128
+gather-misaligned,"std::memcpy(static_cast<void *>(buf+q*d+E*k), at<char>(p, ptrdiff_t(l+q)*ls+ptrdiff_t(k)*st), size_t(el)/E);",arrays,VLEN 128
+together-ignores-out,return (g.whole>=least) && lock_step(g.whole) && in().ok; },arrays,VLEN 128
+consecutive-only-in,"const bool cx=x.consecutive(), cy=y.st==lines<T0,F>::el;",arrays,VLEN 128
+block-gone-lost,~thread_block() {},life cycle,"VLEN 256, memory up to the guard page"
+bfg-one-sum,"for (const size_t e_=h; j<=e_; ++j, t+=4*vl)",rounding errors,VLEN 256
+rfg-one-sum,for (const size_t e=h; j<=e; ++j),rounding errors,VLEN 256
+prime-one-sum,static constexpr size_t part = 128;,rounding errors,VLEN 256
+zero-sign-odd,(conj!=cj) ? -fct : fct);,arrays,VLEN 128
+zero-sign-even,"o = R::mul(q, T0(-0.), vl);",arrays,VLEN 128
+order-conj-lost,"p.rows_backward(sp, g.out(0), g.y.st, g.y.ls, g.cnt, g.fct, false, s);",arrays,VLEN 128
+swap-mask-out,"{ T0 *a = s+o+2*l; return {a, a+vl, leg}; }",arrays,VLEN 128
+half_pre-tail,vl = R::setvl(e+1-k); if (k>1 && vl<R::vlmax()) break;,arrays,VLEN 128
+matrix-tail,for (size_t k=0; k+strip<=n1 || k==0; k+=strip),lines,VLEN 128
+dct4-odd-sine-mid,sg(h+1),arrays with guard pages,"VLEN 256, memory up to the guard page"
+bluestein-null-bwd,"const lanes_split<R,Out> o{b[r], b[r]+d};",lines,VLEN 1024
+dct3-line-sine-even,zm = p[n/2]*r2;,arrays,VLEN 128
+dct-line-ortho-c0,z0 = p[cosine ? 0 : n-1];,arrays,VLEN 128
+matrix-null-bwd,"if (turned && (n1>n2)) std::swap(yr, yi);",arrays,VLEN 512
+size-even-tw,tw(m+1),arrays,VLEN 128
+size-prime-table,"n(length), m(n/2), w(5*m-2)",arrays,VLEN 128
+size-bluestein-bk,bk.resize(2*n); bkf.resize(d+n2/2);,arrays,VLEN 128
+size-line-buffers,if (!cy && buf.out.size()==0) buf.out.resize((many-1)*dy);,arrays,VLEN 128
+size-real-rows-tmp,T0 *rows(size_t n) const { return tmp.get(n*cnt-cnt); },arrays,VLEN 512
+all_together-no-alignment,"return lock_step(std::min(most, g.inner()));",arrays,VLEN 128
+in-ok-ignores-base,"lines<T0,E> in() const { return {pi+g.oi, si, g.li, n, multiples(sizeof(T0), {si, g.li})}; }",arrays,VLEN 128
+rows-np1-bwd,"fwd ? out : out+ptrdiff_t(n-1)*os, fwd ? os : -os, 0, fct, lanes);",arrays,VLEN 128
+lazy-loser-leaks-null,f.release();,nothing: the program does the same as before,
+prime-fwd-im-sign,"prime_sums<sums_to_half>(w.data(), sines(), signs(), m, s, r0, T0(0), q, fct, -fct);",arrays,"VLEN 256, fills tails with ones"
+odd-line-fwd-cj,"copy_scaled(u, u+d, zs, q, q+1, -xs, m-m/2, fct, fct);",arrays,VLEN 128
+share-tail,"rem = b/per*inner()+b%per*unit; rem = std::min(rem-first, inner()*8);",arrays,VLEN 128
+fht-as-hartley-back,"if (pack) return {row(2*k-1), row(2*k), z.ls, T0(1), T0(0), o.back ? T0(1) : T0(-1), T0(0)};",arrays,VLEN 128
+roots-tables-1e-9-double,"vfloat64m2_t z = __riscv_vfmul_vv_f64m2(x, x, vl), zl = __riscv_vfmul_vf_f64m2(z, 0., vl)",nothing: the tables are off by up to 0.73 instead of 0.66 units in the last place,
+negative-strides-merge,static size_t mag(ptrdiff_t s) { return size_t(s); },nothing: affects the speed only,
+out-ignores-base,"lines<T0,F> out() const { return {po+g.oo, so, g.lo, m, multiples(sizeof(T0), {so, g.lo})}; }",arrays,VLEN 128
+in-ignores-step,"{pi+g.oi, si, g.li, n, multiples(sizeof(T0), {g.li, rest(pi+g.oi)})}",arrays,VLEN 128
+out-ignores-step,"{po+g.oo, so, g.lo, m, multiples(sizeof(T0), {g.lo, rest(po+g.oo)})}",arrays,VLEN 128
+few-3-sign,x[3] = s3()*(b-c)*g;,arrays,VLEN 128
+few-4-sign,x[2] = (a-c)*f; x[3] = (b-d)*g;,arrays,VLEN 128
+few-5-sines,x[5] = (s2()*u+s1()*v)*g;,arrays,VLEN 128
+few-5-back-sines,v=s1()*i-s2()*i2;,arrays,VLEN 128
+few-4-back-order,out[1] = (q+i)*f; out[2] = (p-r)*f; out[3] = (q-i)*f;,arrays,VLEN 128
+few-back-cj,i = n>2 ? 2*x[3] : T0(0);,arrays,"VLEN 256, fills tails with ones"
+few-5-back-cj,i2 = 2*x[5];,arrays with guard pages,"VLEN 256, memory from the guard page"
+few-cos-1e-13,return T0(0.3090169943750474241L); },arrays,VLEN 128
+gather-buffer-step,vl = R::setvl(n-k); const T0 *a = p; T0 *o = buf-(E-1)*(k!=0);,arrays,VLEN 128
+one-piece-alignment,"multiples(8, {st, ls})",arrays,VLEN 256
+one-piece-distance,"multiples(8, {st, ptrdiff_t(reinterpret_cast<uintptr_t>(p)%8)})",arrays,VLEN 256
+size-line-buffers-2,buf.out.resize(dy);,arrays,VLEN 128
+least-four-of-group,bool together(size_t least=1) const { return (g.cnt>=least),arrays,VLEN 128
+scatter-second-number,"R::stores(a, st, R::get0(v), vl); R::stores(a+1, ls, R::get1(v), vl);",arrays,VLEN 128
+own-lines-of-two,if (side) g.share_lines();,nothing: affects the speed only,
+first-draft-0.7.1,return true;,draft V 0.7.1,without V
+name-without_1thread,#define POCKETFFT_RVV_THREADS _1thread,other uses,VLEN 256
+name-without_pthreads,#define POCKETFFT_RVV_THREADS _pthreads,other uses,VLEN 256
+name-without_memalign,#define POCKETFFT_RVV_ALLOC _memalign,other uses,VLEN 256
+name-without_abort,#define POCKETFFT_RVV_FAIL _abort,other uses,VLEN 256
+matrix-last-block-width,"group=o-(o&(strip-1)), rows=strip;",lines,VLEN 128
+matrix-block-start,m+2*(group*n2+j*strip)+(o-group);,lines,VLEN 128
+matrix-turned-input,"p, p+lanes",arrays,VLEN 512
+matrix-strips,const size_t g=n2/strip;,lines,VLEN 128
+size-matrix-scratch,return cols ? cols->rows_scratch(strip),arrays,VLEN 512
+matrix-sines,"y0, y0+strip-1, t[o]",arrays,VLEN 512
+group-one-vector-less,"const size_t cnt=std::min(most, side ? std::max<size_t>(64, room) : room)/el/v*v-(rows>256 ? 1 : 0);",nothing: affects the speed only,
+matrix-one-radix,return (c>=1) && (f.cnt>=c+1) ? m : 0;,lines,VLEN 128
+matrix-no-rows,return (c>=2) ? m : 0;,lines,VLEN 128
+prime-sum-order,const size_t k=j; T0 *const o=s+4*k;,other uses,VLEN 256
+prime-sum-order-real,{ const size_t k=j; const T0 a=in[pos[k]],other uses,VLEN 256
+radix-11-sum-order,"{ PFR_ADD(x,a,p1); PFR_ADD(y,p2,p3); PFR_ADD(z,p4,p5); PFR_ADD(w,x,y); PFR_ADD(v,w,z); PFR_ST0(v); }",other uses,VLEN 256
+row-0-two-products,"R::fma(R::mul(p, g, vl), q, g, vl), o, vl);",other uses,VLEN 256

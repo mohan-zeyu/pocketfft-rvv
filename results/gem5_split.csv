@@ -1,0 +1,37 @@
+machine,points,code,matrix,cycles_per_point,l1_misses_per_point,l2_misses_per_point,dram_bytes_per_point
+in order,40960,round 2,,462.2,7.101,4.349,420.6
+in order,40960,"radices in order, strips of 256 bytes",64 x 640,241.3,4.211,1.666,170.8
+in order,40960,"radices in order, strips of 512 bytes",64 x 640,246.2,4.729,1.71,181.3
+in order,40960,"closest to a square, strips of 512 bytes (now)",160 x 256,237.9,4.701,1.65,163
+in order,100000,round 2,,525.2,7.608,5.141,505
+in order,100000,"radices in order, strips of 256 bytes",160 x 625,241.2,4.278,1.606,159.5
+in order,100000,"radices in order, strips of 512 bytes",160 x 625,249,4.346,1.723,183.8
+in order,100000,"closest to a square, strips of 512 bytes (now)",200 x 500,241.2,4.312,1.681,173.7
+in order,196608,round 2,,626.5,8.954,5.634,539.7
+in order,196608,"radices in order, strips of 256 bytes",256 x 768,272.9,4.634,1.736,171.2
+in order,196608,"radices in order, strips of 512 bytes",256 x 768,275,4.809,1.767,181.7
+in order,196608,"closest to a square, strips of 512 bytes (now)",384 x 512,294.6,5.457,1.984,196.2
+"in order, prefetching",40960,round 2,,164.3,3.57,1.273,431
+"in order, prefetching",40960,"radices in order, strips of 256 bytes",64 x 640,144.9,2.808,1.215,236
+"in order, prefetching",40960,"radices in order, strips of 512 bytes",64 x 640,112.3,2.504,0.8427,225.7
+"in order, prefetching",40960,"closest to a square, strips of 512 bytes (now)",160 x 256,121,2.211,1.079,220.9
+"in order, prefetching",100000,round 2,,165.5,0.9909,1.461,529.7
+"in order, prefetching",100000,"radices in order, strips of 256 bytes",160 x 625,149.9,1.406,1.06,232.2
+"in order, prefetching",100000,"radices in order, strips of 512 bytes",160 x 625,110.7,0.7455,0.7981,236.5
+"in order, prefetching",100000,"closest to a square, strips of 512 bytes (now)",200 x 500,115.5,0.6974,0.9567,252
+"in order, prefetching",196608,round 2,,197.9,4.462,1.48,554.3
+"in order, prefetching",196608,"radices in order, strips of 256 bytes",256 x 768,171.8,2.296,1.587,272.9
+"in order, prefetching",196608,"radices in order, strips of 512 bytes",256 x 768,124.1,1.94,0.9862,250.7
+"in order, prefetching",196608,"closest to a square, strips of 512 bytes (now)",384 x 512,130.2,2.973,1.097,262.7
+"out of order, prefetching",40960,round 2,,44.45,9.214,0.5431,82.57
+"out of order, prefetching",40960,"radices in order, strips of 256 bytes",64 x 640,31.56,5.193,0.3521,51.04
+"out of order, prefetching",40960,"radices in order, strips of 512 bytes",64 x 640,32.77,4.404,0.465,67.46
+"out of order, prefetching",40960,"closest to a square, strips of 512 bytes (now)",160 x 256,34.26,5.761,0.4321,56.23
+"out of order, prefetching",100000,round 2,,123.2,8.148,2.662,477.1
+"out of order, prefetching",100000,"radices in order, strips of 256 bytes",160 x 625,48.54,5.329,1.057,139.8
+"out of order, prefetching",100000,"radices in order, strips of 512 bytes",160 x 625,43.17,3.804,0.9016,148.4
+"out of order, prefetching",100000,"closest to a square, strips of 512 bytes (now)",200 x 500,44.16,4.018,0.922,144.6
+"out of order, prefetching",196608,round 2,,157.4,11.67,3.065,536.6
+"out of order, prefetching",196608,"radices in order, strips of 256 bytes",256 x 768,80.75,6.82,1.315,169.7
+"out of order, prefetching",196608,"radices in order, strips of 512 bytes",256 x 768,72.18,5.66,1.182,185.7
+"out of order, prefetching",196608,"closest to a square, strips of 512 bytes (now)",384 x 512,63.7,5.912,1.083,171.3

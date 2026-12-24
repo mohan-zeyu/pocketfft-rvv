@@ -1,13 +1,13 @@
-# Related work: FFT on RISC-V Vector (for the design document)
+# Related work: FFT on RISC-V Vector
 
-Status: 2026-11-08. Every claim carries a link or a path; **[V]** = checked against the primary source or our own
-experiment (details in `/home/user/research/survey/fft.md`), **[L]** = secondary source, **[U]** = unverified.
+Survey of 2026-11-08 (round 1), with additions of 2026-12-23 in sections 4 and 7. Every claim carries a link; **[V]** = checked against the primary source or by an experiment of round 1, **[L]** = secondary source,
+**[U]** = unverified.
 
 ## 1. FFTW: no RVV upstream, three unmerged attempts
 
 * FFTW 3.3.11 (NEWS dated 2026-04-18) and `master` (a7b679c, 2026-10-17) have SIMD backends for SSE2/AVX/AVX2/AVX-512/KCVI/
   AltiVec/VSX/NEON/SVE/LSX/LASX only; `simd-support/` contains no RVV file and the only RISC-V code is the cycle
-  counter in `kernel/cycle.h` (`/home/user/research/src/fftw3`) **[V]**. Debian/Ubuntu/Fedora build FFTW scalar on riscv64 **[V]**.
+  counter in `kernel/cycle.h` **[V]**. Debian/Ubuntu/Fedora build FFTW scalar on riscv64 **[V]**.
 * [PR #279](https://github.com/FFTW/fftw3/pull/279) (sh-zheng, opened 2022-03-29): first "RISC-V vector spec v1.0" port;
   SiFive built it for customers (2023); superseded **[V]**.
 * [PR #377](https://github.com/FFTW/fftw3/pull/377) (R. Dolbeau, 2025-02-05, open): "r5v" masked multi-width backend
@@ -25,7 +25,7 @@ experiment (details in `/home/user/research/survey/fft.md`), **[L]** = secondary
   interleaved complex data into re/im vectors instead of in-register shuffles; implement VDUPL/VDUPH/FLIP_RI with a single
   **masked `vslideup`/`vslidedown`** rather than `vrgather`; use **`vfsgnjn`** for conjugation / multiply-by-i sign flips;
   write the complex multiply shuffle-free as `vfmul` + `vfnmsac` (real part) and `vfmul` + `vfmacc` (imaginary part);
-  consider Zvzip once hardware exists **[V]**. All of this is what the pocketfft-RVV design adopts.
+  consider Zvzip once hardware exists **[V]**. Rounds 1 and 2 of this project followed the advice on segment accesses; round 3 needs them at the two ends of a transform only.
 * Pre-RVV-1.0 FFTW work on SG2042 (RVV 0.7.1): EPCC ISC23 slides
   ([Zhang, "FFT on SG2042"](http://riscv.epcc.ed.ac.uk/assets/files/isc23/zhang_isc23.pdf); split re/im vectors,
   register groups for small radices) **[V, partial]**; [arXiv 2506.08653](https://arxiv.org/abs/2506.08653) (2025-06-10):
@@ -43,10 +43,10 @@ experiment (details in `/home/user/research/survey/fft.md`), **[L]** = secondary
 * Our QEMU experiment (clang 18, `-march=rv64gcv_zvl256b -mrvv-vector-bits=zvl`): the generic-vector path does become
   RVV (`vfadd.vv` 1201, `vfsub.vv` 1111, `vfmul.vf` 921, `vfmacc.vf` 829, `vlseg2e64.v` 154 ... static), results
   bit-identical to scalar, **but the binary is VLEN-specific** (crashes at VLEN 128 and 512) and **GCC 13 emits no RVV at
-  all** for `vector_size` types (`/home/user/research/survey/fft.md` §1, §4) **[V]**.
+  all** for `vector_size` types **[V]**.
 * Consumers pin older commits: NumPy `numpy/fft/pocketfft @ 33ae5dc` (2024-03-22), PyTorch `third_party/pocketfft @ 0fa0ef5`
   (2024-11-30) - both pre-RVV; ITK vendors `c90e55b` (2026-06-30, post-RVV). Checked against the `main` branches on
-  2026-11-07/08 (`docs/integration.md` §1) **[V]**.
+  2026-11-07/08 (`rounds-1-2/integration-survey.md` §1) **[V]**.
 
 ## 3. PFFFT RVV backend (merged 2026-10-25)
 
@@ -68,6 +68,10 @@ segmented loads (`vlsseg`/`vsseg`) pay off on X280 but not on X100; only 32 vect
 double register pressure (radix <= 16 on X100 to avoid spills); large N is memory-bound everywhere, worst on SG2044;
 RISC-V cores reach ~15% of a Zen 5 core single-threaded **[V]**.
 
+[arXiv 2612.15532](https://arxiv.org/abs/2612.15532) (Seibel et al., same group, 2026): compares three ways to vectorize Stockham kernels on real chips: interleaved numbers, segment accesses in every
+pass, and separate arrays between the first and the last pass. The last one is what this project does since round 3. Read off their figure 2, its speed relative to segment accesses in every pass is
+0.92 to 1.04 on X60 and X100, 1.04 to 1.5 on C920v2, 1.2 to 1.6 on A100 and 0.77 to 0.97 on X280. Their conclusion is that no single way is best everywhere **[V]**.
+
 ## 5. Other RVV FFT implementations and papers
 
 * **NMSIS-DSP** (Nuclei, Apache-2.0): CMSIS-style `riscv_cfft_f32.c` with an RVV 1.0 path
@@ -78,16 +82,16 @@ RISC-V cores reach ~15% of a Zen 5 core single-threaded **[V]**.
   support in mainline Linux 6.16 **[V]**. Earlier: [arXiv 2309.00381](https://arxiv.org/html/2309.00381v2) (SG2042, 2023).
 * **Peak numbers** for the cores we target come from Nassyr et al., [arXiv 2608.28097](https://arxiv.org/abs/2608.28097)
   (GEMM paper, Table 1): X60 1.6 GHz VLEN 256 -> 12.8 GFLOPS FP64 / 25.6 FP32 per core; X100 2.2 GHz -> 17.6 FP64/core;
-  SG2044 C920v2 2.6 GHz VLEN 128 -> 20.8 FP64/core (`/home/user/research/survey/gemm.md`) **[V]**.
+  SG2044 C920v2 2.6 GHz VLEN 128 -> 20.8 FP64/core **[V]**.
 * **Vector-length-agnostic FFT convolutions** (Chalmers MSc thesis, 2023,
   [link](https://odr.chalmers.se/items/6824a91f-24ea-4c00-96dd-41d15132cc50)): VLA FFT code for RVV and SVE, 3-11x over
   GEMM/Winograd on small kernels in simulation **[L]**. **BSC long-vector FFT** (NEC SX-Aurora + RVV, Concurrency and
   Computation, [listing](https://bsc.es/ca/printpdf/research-and-development/publications/acceleration-long-vector-architectures-implementation-and)) **[L]**.
   **Zoozve** (LCTES 2025, [link](https://pldi25.sigplan.org/details/LCTES-2025-main/6/Zoozve-A-Strip-Mining-Free-RISC-V-Vector-Extension-with-Arbitrary-Register-Grouping-)):
   ISA proposal; FFT dynamic instruction count -10x - shows how much strip-mining/LMUL limits cost today **[L]**.
-* **KissFFT**: no RISC-V code (`USE_SIMD` = SSE/LSX only) **[V]**; **Google Highway**: no FFT **[V]**; **SciPy** uses
-  ducc0 whose `infra/simd.h` has no RVV path and whose `std::experimental::simd` fallback is width 1 on RISC-V
-  (our QEMU test, `integration.md` §5) **[V]**; **OpenCV `cv::dft`** RVV status **[U]**.
+* **KissFFT**: no RISC-V code (`USE_SIMD` = SSE/LSX only) **[V]**; **Google Highway**: no FFT **[V]**; **SciPy** from 1.18 on uses
+  ducc0, whose `infra/simd.h` has no RVV path and whose `std::experimental::simd` fallback is width 1 on RISC-V
+  (our QEMU test, `rounds-1-2/integration-survey.md` §5) **[V]**; **OpenCV `cv::dft`** RVV status **[U]**.
 
 ## 6. Compiler support that bounds the design space
 
@@ -102,13 +106,15 @@ RISC-V cores reach ~15% of a Zen 5 core single-threaded **[V]**.
 * Runtime detection: `getauxval(AT_HWCAP)` bit 21 or `riscv_hwprobe` (`RISCV_HWPROBE_IMA_V`; glibc 2.40 `__riscv_hwprobe`),
   xtheadvector via `RISCV_HWPROBE_KEY_VENDOR_EXT_THEAD_0` ([kernel docs](https://docs.kernel.org/arch/riscv/hwprobe.html)) **[V]**.
 
-## 7. Microarchitectural facts that drive the design (SpacemiT X60 = K1)
+## 7. Microarchitectural facts (SpacemiT X60 = K1)
+
+The survey of round 1 read this table as advice for segment loads. It has no row for them: rvv-bench measures 2.6 times the cost of two plain loads for `vlseg2e64.v` on this core. Round 3 uses the full set of measurements for four
+cores (`plugins/costs/`).
 
 Source: camel-cdr's rvv-bench results for the Banana Pi BPI-F3
 ([bpi_f3 page](https://camel-cdr.github.io/rvv-bench-results/bpi_f3/index.html), 8x X60 @ 1.6 GHz, RVV 1.0 + Zvfh,
 VLEN 256; the page notes the vector unit "seems to be exactly the same as the one from the XuanTie C908" and links
-P. Reames' [bp3-microarch notes](https://github.com/preames/public-notes/blob/master/bp3-microarch.md)); summary also in
-`/home/user/research/survey/gemm.md` (E17) **[V]**:
+P. Reames' [bp3-microarch notes](https://github.com/preames/public-notes/blob/master/bp3-microarch.md)) **[V]**:
 
 | Instruction (cycles per instruction, X60) | m1 | m2 | m4 | m8 | Design consequence |
 |---|---|---|---|---|---|
@@ -121,7 +127,7 @@ P. Reames' [bp3-microarch notes](https://github.com/preames/public-notes/blob/ma
 
 Further constraints: only **32 architectural vector registers** (RVV spec), which with LMUL=2 means 16 register
 groups - the reason juFFTe caps radix at 16 on X100 and why our passes keep LMUL=1 for high radices; the X60 is an 8-stage
-in-order dual-issue core (RT-RK GCC scheduler work, `gemm.md`) so instruction scheduling (interleaving loads with FMAs,
+in-order dual-issue core (RT-RK GCC scheduler work) so instruction scheduling (interleaving loads with FMAs,
 `-fno-schedule-insns` experiments as in FFTW) matters more than on the out-of-order C920v2. For SG2044 (VLEN 128, OoO,
 2 MB L2 per 4 cores, 64 MB L3) the published evidence says large transforms are memory-bound and segmented loads are
 less of a win than on X280 (juFFTe); LMUL=2 is the natural way to get 256-bit work units there.
@@ -129,7 +135,8 @@ less of a win than on X280 (juFFTe); LMUL=2 is the natural way to get 256-bit wo
 ## 8. Gap this project fills
 
 No shipped library gives NumPy/PyTorch users an RVV-accelerated **single 1-D** FFT today: FFTW's ports are unmerged
-and fixed-VLEN, pocketfft upstream vectorises only batched lines with a VLEN-specific generic-vector type that GCC 13
-ignores and that crashes on other VLENs, PFFFT covers only `SIMD_SZ=4` real transforms, juFFTe is Fortran with a
+and fixed-VLEN, pocketfft upstream vectorises only batched lines, with generic vectors of a fixed 256 bits (GCC 13 makes scalar code of them, clang with
+plain V uses 128 bits per register whatever the processor has, and a build with `-mrvv-vector-bits=zvl` runs at one vector length only),
+PFFFT's port has four lanes whatever the vector length is and no choice at run time, juFFTe is Fortran with a
 one-plan limitation. A VLEN-agnostic, runtime-dispatched intrinsics backend inside pocketfft (reached by NumPy,
-PyTorch and ITK through the call chains in `integration.md`) is therefore both novel and immediately consumable.
+PyTorch and ITK through the call chains in `integration.md`) fills that gap.

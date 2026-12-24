@@ -1,0 +1,13 @@
+compiler,build,level,code,bytes,cpu_seconds
+GCC,gcc-dispatch,-O2,scalar,288214,12.4
+GCC,gcc-dispatch,-O2,round 2,446468,23.8
+GCC,gcc-dispatch,-O2,now,776466,33.6
+GCC,gcc-dispatch,-O3,scalar,315539,12.3
+GCC,gcc-dispatch,-O3,round 2,460422,22.0
+GCC,gcc-dispatch,-O3,now,850493,36.4
+clang,clang-whole,-O2,scalar,543345,10.6
+clang,clang-whole,-O2,round 2,515897,11.0
+clang,clang-whole,-O2,now,826225,16.7
+clang,clang-whole,-O3,scalar,552767,13.5
+clang,clang-whole,-O3,round 2,529487,11.9
+clang,clang-whole,-O3,now,845047,19.2
