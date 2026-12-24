@@ -226,7 +226,14 @@ def t_bottom():
             v = [math.exp(sum(math.log(c.ratio(k, old, "now", core)) for k in cs) / len(cs)) for core in CORES]
             line.append(f"{min(v):.1f} to {max(v):.1f}")
         body.append(line)
-    return table(["", "calls", "times fewer cycles than the second round", "than scalar code"], body) + source("cycles.csv", "; geometric means, lowest and highest of four cores")
+    numpy = [k for k in c.calls if k[0].startswith("numpy")]
+
+    def mean(col, a, b):
+        v = [math.exp(sum(math.log(c.get(k, a, core, col) / c.get(k, b, core, col)) for k in numpy) / len(numpy)) for core in CORES]
+        return f"{min(v):.2f} to {max(v):.2f}"
+    return (table(["", "calls", "times fewer cycles than the second round", "than scalar code"], body) + source("cycles.csv", "; geometric means, lowest and highest of four cores")
+            + f"\n\nThe calls of `numpy.fft` are also why this round was necessary. The second round executed {mean('instructions', 'scalar', 'round 2')} times fewer instructions for them than the scalar code, "
+            + f"and needed {mean('cycles', 'round 2', 'scalar')} times as many cycles. It had been measured by instructions only.")
 
 
 def t_gem5():

@@ -11,6 +11,8 @@
 | `scipy.fft`, `scipy.fftpack` | 16 | 2.1 to 3.1 | 1.9 to 3.0 |
 
 Source: `results/cycles.csv`; geometric means, lowest and highest of four cores.
+
+The calls of `numpy.fft` are also why this round was necessary. The second round executed 1.52 to 1.72 times fewer instructions for them than the scalar code, and needed 1.15 to 1.48 times as many cycles. It had been measured by instructions only.
 <!-- /gen -->
 
 What does not gain is mostly lines of less than 16 points, and odd lengths on cores with 128-bit vectors (section 11).
