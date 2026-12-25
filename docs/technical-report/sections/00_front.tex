@@ -31,7 +31,6 @@
 \vspace*{8.2cm}
 
 \begin{keybox}[Abstract]
-\small
 pocketfft is the fast Fourier transform inside NumPy, SciPy (up to version 1.17), ITK, and
 PyTorch on processors without Intel's MKL. On RISC-V it runs scalar code; only its newest version
 can leave several lines at once to the vectors of the compiler. This report describes an engine for
@@ -112,6 +111,7 @@ clang~\clangVersion.}\label{fig:typical}
 
 % ---- contents and words ----
 \markboth{Contents}{}
+\setlength{\columnsep}{2em}
 \begin{multicols}{2}[\section*{Contents}]
 \small\setlength{\parskip}{0pt}
 \makeatletter\@starttoc{toc}\makeatother

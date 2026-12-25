@@ -70,8 +70,8 @@ for one, by \scipyBetterBy. These are differences of a fraction of a unit in the
 \plot{rounding_errors}
 \caption{The engine's largest errors stay at a few units of epsilon, also for constant lines, where
 the scalar code reaches \constantScalar{} (a). On average, SciPy's transforms are about equally
-exact with both (b). In (a), each point is the worst case of one transform, input and type over all
-lengths; in (b), the mean over 1,099 lengths.}\label{fig:rounding}
+exact with both (b). In (a), each point is the largest root mean square (rms) error of one
+transform, input and type over all lengths; (b) has means over 1,099 lengths.}\label{fig:rounding}
 \src{\file{results/check\_rounding.csv}, \file{results/scipy\_distro\_float.csv}}
 \end{figure}
 
@@ -79,13 +79,6 @@ lengths; in (b), the mean over 1,099 lengths.}\label{fig:rounding}
 
 The projects have FFT tests of their own. They ran on the packages of Ubuntu 25.04 for riscv64, with
 only the FFT replaced (\tabref{tab:projects}, \secref{sec:ubuntu}).
-
-\begin{table}[!htbp]\centering\small
-\caption{Apart from two tests of SciPy, the projects' own FFT tests pass with the engine. All but
-the last row ran at each of the register lengths 128, 256, 512 and 1,024 bits, the last one at
-256.}\label{tab:projects}
-\tabin{projects}
-\end{table}
 
 Two tests of SciPy fail at every register length. Both allow less than rounding errors:
 
@@ -100,6 +93,13 @@ Two tests of SciPy fail at every register length. Both allow less than rounding 
   that zeros stay zeros. An algorithm that reads a real line as pairs does not. SciPy has corrected
   this test; its release candidate 2.0.0rc1 allows $10^{-15}$.
 \end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{Apart from two tests of SciPy, the projects' own FFT tests pass with the engine. All but
+the last row ran at each of the register lengths 128, 256, 512 and 1,024 bits, the last one at
+256.}\label{tab:projects}
+\tabin{projects}
+\end{table}
 
 \subsection{Do the checks see mistakes?}\label{sec:mistakes}
 

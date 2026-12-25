@@ -32,16 +32,16 @@ with its unit and its reason.
 
 \subsection{One line}\label{sec:line}
 
+\paragraph{Two formats} Callers store complex numbers interleaved. Segment instructions take them
+apart and put them together again, but they are expensive. So the engine uses them at the two ends
+of a line only (\figref{fig:line}). In between, real and imaginary parts are in separate arrays.
+
 \begin{figure}[!htbp]\centering
 \diagram{line}
 \caption{Only the first pass reads interleaved numbers, and only the last one writes them. Between
 them, real and imaginary parts lie in separate arrays, which plain loads and stores can
 handle.}\label{fig:line}
 \end{figure}
-
-\paragraph{Two formats} Callers store complex numbers interleaved. Segment instructions take them
-apart and put them together again, but they are expensive. So the engine uses them at the two ends
-of a line only (\figref{fig:line}). In between, real and imaginary parts are in separate arrays.
 
 \paragraph{Order of the numbers} Every pass reads one array and writes another one, in the order of
 \figref{fig:passes}, which is known as Stockham's~\cite{vanloan}. The result comes out in natural
@@ -91,7 +91,7 @@ need more of the L2 cache.
 \subsection{Several lines in lock step}\label{sec:lockstep}
 
 If several lines are to be transformed, every lane can hold a line of its own. No number ever has to
-change its lane, and the vectors are full from the first pass to the last.
+change its lane, and with enough lines the vectors are full from the first pass to the last.
 
 \begin{figure}[!htbp]\centering
 \diagram{lockstep}
@@ -114,7 +114,7 @@ complex lines of fewer than \rowsComplex{} points, and real ones of up to \rowsR
 prime factor $p$ costs $O(p)$ operations per number. So lengths with one above \lockStepFactor{} are
 normally done line by line.
 
-NumPy asks a constant of the header from how many lines on it should hand over all of them in one
+A constant in the header tells NumPy from how many lines on it should hand over all of them in one
 call. Without vector code upstream's header says 1, which means never. The engine says
 \numpyLines{}.
 
@@ -145,7 +145,7 @@ calculates only $(p+1)/2$ of the $p$ remaining transforms. Up to five points it 
 
 \begin{figure}[!htbp]\centering
 \diagram{real}
-\caption{Real transforms are complex transforms of half the size, with one additional pass after
+\caption{A real transform needs complex transforms of about half its size, and one more pass after
 them (even length) or before them (odd length). The way back is the mirror image.}\label{fig:real}
 \end{figure}
 
@@ -208,18 +208,18 @@ vectors of lines than threads.
 
 \subsection{One program for all processors}\label{sec:dispatch}
 
+A file that is compiled for \code{rv64gc} gets the engine through an attribute on each of its
+functions (\figref{fig:dispatch}). The kernel tells the program whether it may use vectors. Some
+kernels also report V for the draft version 0.7.1, whose instructions differ. One \code{vsetvli}
+finds that out: the draft does not know the settings of V~1.0. The environment variable
+\code{POCKETFFT\_DISABLE\_RVV} selects the scalar code, which allows comparisons with one program.
+
 \begin{figure}[!htbp]\centering
 \diagram{dispatch}
 \caption{One program serves processors with and without vectors: a file that is compiled for the
 baseline of a distribution contains the scalar code and the engine, and the first call
 decides.}\label{fig:dispatch}
 \end{figure}
-
-A file that is compiled for \code{rv64gc} gets the engine through an attribute on each of its
-functions (\figref{fig:dispatch}). The kernel tells the program whether it may use vectors. Some
-kernels also report V for the draft version 0.7.1, whose instructions differ. One \code{vsetvli}
-finds that out: the draft does not know the settings of V~1.0. The environment variable
-\code{POCKETFFT\_DISABLE\_RVV} selects the scalar code, which allows comparisons with one program.
 
 Three pitfalls cost time in this kind of code, and the source explains each of them where it
 matters. GCC does not inline a function without vectors into one with them, so every helper carries
@@ -234,8 +234,8 @@ engine's namespace contains its version and every option that changes a plan.
 \begin{itemize}
 \item \textbf{Permutations} within registers are slow on several cores, and this order of the loops
   does not need them.
-\item \textbf{Radix 16 and larger register groups:} there are not enough registers, or no gain in
-  the model on any two cores.
+\item \textbf{Radix 16 and larger register groups:} there are not enough registers, or the estimates
+  show no gain.
 \item \textbf{Prefetching, non-temporal stores, assembly} would tie the code to one core.
 \item \textbf{Fixed register lengths} would let the compiler do more, but one program has to serve
   all processors.

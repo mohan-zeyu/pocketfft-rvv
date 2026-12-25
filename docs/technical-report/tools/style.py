@@ -139,8 +139,3 @@ plt.rcParams.update(
         "svg.fonttype": "none",
     }
 )
-
-
-def times(value: float) -> str:
-    """A ratio with two decimals below 10 and one above, with the multiplication sign."""
-    return f"{value:.2f}×" if value < 10 else f"{value:.1f}×"

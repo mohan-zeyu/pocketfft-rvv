@@ -4,12 +4,13 @@
 
 \subsection{One command}\label{sec:command}
 
-\needspace{6\baselineskip} No RISC-V board was available. On one, this command makes all calls of
+\begin{together} No RISC-V board was available. On one, this command makes all calls of
 \secref{sec:calls} with the scalar code and with the engine and prints the measured factors beside
 the estimated ones:
 \begin{lstlisting}
 python3 bench/board.py --core x60
 \end{lstlisting}
+\end{together}
 It needs Linux 6.5 or later, a processor with V~1.0, one of the two compilers, and a clock that does
 not change. The documents describe the preparations (\file{docs/hardware-run-guide.md}). Suitable
 processors are the SpacemiT K1 (X60: in order, closest to the cost model), the SpacemiT K3 (X100:
@@ -31,8 +32,8 @@ the scalar code.
   the model.
 \end{enumerate}
 
-Every one of these choices is a number in \file{pocketfft\_rvv/tuning.h}. The widths can be set on
-the compiler's command line for experiments.
+The answers to the last three are numbers in \file{pocketfft\_rvv/tuning.h}. The widths can be set
+on the compiler's command line for experiments.
 
 \subsection{Limits}\label{sec:limits}
 

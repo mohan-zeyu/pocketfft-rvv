@@ -387,6 +387,12 @@ def share_numbers(n: Numbers, cycles: results.Cycles) -> None:
         return part / cycles.get(call, "engine", core)
 
     cases = [(c, core) for _, c in results.CALLS_BY_COST for core in results.TWO_CORES]
+    left = [
+        sum(cycles.get(call, "engine", core, c) for c in ("scalar_memory", "scalar_other"))
+        / cycles.get(call, "scalar", core)
+        for call, core in cases
+    ]
+    n.span("scalarLeft", left, percent)
     n.span("memoryShare", [share(*x, "vload", "vstore", "scalar_memory") for x in cases], percent)
     n.span("arithmeticShare", [share(*x, "varith") for x in cases], percent)
 
@@ -649,10 +655,11 @@ def compilers_table() -> str:
         for group, name in names.items()
     ]
     head = ["calls"] + [CORES[core] for core in results.TWO_CORES] * len(pairs)
-    text = tabular("l" + "rr" * len(pairs), head, body)
+    number = r">{\raggedleft\arraybackslash}p{1.35cm}"
+    text = tabular("l" + number * 2 * len(pairs), head, body)
     above = (
         r" & \multicolumn{2}{c}{scalar code, clang} & \multicolumn{2}{c}{scalar code, GCC}"
-        r" & \multicolumn{2}{c}{upstream, vectors by clang}\\"
+        r" & \multicolumn{2}{c}{upstream’s vectors, clang}\\"
         "\n"
         r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}"
     )

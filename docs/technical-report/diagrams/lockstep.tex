@@ -9,9 +9,11 @@
 \foreach \r in {0,...,7} \foreach \c in {0,...,7}{
   \pgfmathtruncatemacro\inside{\c<4 ? 1 : 0}
   \edef\fillcolour{\ifnum\inside=1 rvlightblue\else rvgreyfill\fi}
-  \fill[\fillcolour] (0.44*\c,0.32*\r) rectangle +(0.42,0.3);}
-\foreach \c in {0,...,3} \fill[lega] (0.44*\c,0.32*5) rectangle +(0.42,0.3);
-\draw[rvnavy,line width=0.9pt] (-0.02,1.58) rectangle (1.74,1.92);
+  \filldraw[draw=white,line width=0.6pt,fill=\fillcolour]
+    (0.44*\c,0.32*\r) rectangle +(0.44,0.32);}
+\foreach \c in {0,...,3}
+  \filldraw[draw=white,line width=0.6pt,fill=lega] (0.44*\c,0.32*5) rectangle +(0.44,0.32);
+\draw[rvnavy,line width=0.9pt] (0,1.6) rectangle (1.76,1.92);
 \draw[<->,rvgrey,line width=0.6pt] (3.72,0) -- node[lab,right,align=left]
   {a line\\is a\\column} (3.72,2.54);
 \node[lab,anchor=north west,align=left] at (-0.05,-0.08)
@@ -47,6 +49,5 @@
 \foreach \name/\number in {q0/2,r00/3,r01/4,q1/5,r10/6,r11/7,q2/8,r20/9,r21/10,q3/11,r30/12,r31/13}
   \node[font=\smallsans] at (\name) {\number};
 \node[lab,anchor=north west,align=left,text width=2.75cm] at (13.45,0.62)
-  {The numbers are the order of the work. A block is finished before the next one begins, and
-   stays in the L1 cache.};
+  {The numbers show the order: one block is finished, in the L1 cache, before the next one begins.};
 \end{tikzpicture}

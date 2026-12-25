@@ -16,11 +16,11 @@
 \node[block,minimum width=3.3cm,right=0pt of a2] (a3) {input, output, scratch};
 \node[page,right=0pt of a3] (a4) {inaccessible};
 \draw[->,rvred,line width=0.8pt] ([xshift=-2mm]a3.south east) to[out=-60,in=-120]
-  node[lab,below,text=rvred] {one byte too far: crash} ([xshift=3mm]a4.south west);
+  node[lab,below=1pt,text=rvred] {one byte too far: crash} ([xshift=3mm]a4.south west);
 \node[page,anchor=west] (b1) at (8.6,0) {inaccessible};
 \node[block,minimum width=3.3cm,right=0pt of b1] (b2) {input, output, scratch};
 \node[slack,minimum width=1.3cm,right=0pt of b2] (b3) {unused};
 \node[page,right=0pt of b3] (b4) {inaccessible};
 \draw[->,rvred,line width=0.8pt] ([xshift=2mm]b2.south west) to[out=-120,in=-60]
-  node[lab,below,text=rvred] {one byte too early: crash} ([xshift=-3mm]b1.south east);
+  node[lab,below=1pt,text=rvred] {one byte too early: crash} ([xshift=-3mm]b1.south east);
 \end{tikzpicture}

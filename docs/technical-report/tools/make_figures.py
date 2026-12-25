@@ -33,11 +33,13 @@ def core_titles() -> dict[str, str]:
 
 
 def log_axis(ax: Axes, limits: tuple[float, float], ticks: Sequence[float]) -> None:
+    """A horizontal axis for ratios. Of more than three ticks every second one has a label."""
+    labelled = ticks[::2] if len(ticks) > 3 else ticks
     ax.set_xscale("log", base=2)
     ax.set_xlim(limits)
     ax.xaxis.set_major_locator(FixedLocator(ticks))
     ax.xaxis.set_minor_locator(NullLocator())
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}×"))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}×" if v in labelled else ""))
     ax.grid(False, axis="y")
 
 
@@ -152,61 +154,65 @@ def instruction_costs() -> Figure:
     return fig
 
 
-def rounding_errors() -> Figure:
-    """Largest errors of the engine against those of the scalar code; SciPy's transforms."""
-    fig, (left, right) = plt.subplots(1, 2, figsize=(style.TEXT_WIDTH, 2.5))
-    fig.subplots_adjust(left=0.07, right=0.98, top=0.88, bottom=0.17, wspace=0.42)
-    kinds = {
-        "random": ("random, similar,\nimpulse", style.SCALAR, "o"),
-        "constant": ("constant", style.ENGINE, "o"),
-    }
+def plot_largest_errors(ax: Axes) -> None:
+    """The engine's largest error over the scalar code's, for each transform, input and type."""
     for (kind, _, _), error in results.rounding_errors().items():
-        _, colour, marker = kinds["constant" if kind == "constant" else "random"]
-        left.plot(
+        constant = kind == "constant"
+        ax.plot(
             error["scalar"],
             error["engine"],
-            marker,
-            color=colour,
-            markersize=5,
-            markeredgecolor="white",
-            markeredgewidth=0.6,
-            zorder=3 if kind == "constant" else 2,
+            "o",
+            color=style.COST if constant else "white",
+            markeredgecolor="white" if constant else style.INK2,
+            markeredgewidth=0.6 if constant else 0.8,
+            markersize=5.2 if constant else 4.2,
+            zorder=3 if constant else 2,
         )
     limits = (1, 24)
-    left.plot(limits, limits, color=style.INK2, linewidth=0.8, dashes=(5, 3), zorder=1)
-    for axis in (left.xaxis, left.yaxis):
-        axis.axes.set_xscale("log")
-        axis.axes.set_yscale("log")
-    for axis in (left.xaxis, left.yaxis):
+    ax.plot(limits, limits, color=style.INK2, linewidth=0.8, dashes=(5, 3), zorder=1)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    for axis in (ax.xaxis, ax.yaxis):
         axis.set_major_locator(FixedLocator((1, 2, 4, 8, 16)))
         axis.set_minor_locator(NullLocator())
         axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
-    left.set_xlim(limits)
-    left.set_ylim(limits)
-    left.set_title("(a) Largest rms error, in units of epsilon")
-    left.set_xlabel("scalar code")
-    left.set_ylabel("engine")
-    left.text(8.2, 9.6, "equal", rotation=45, fontsize=7, color=style.INK2, ha="center")
-    left.text(9.5, 1.38, "constant lines", fontsize=7.2, ha="center")
-    left.text(1.12, 3.35, "random and\nsimilar numbers,\nimpulses", fontsize=7.2, va="bottom")
+    ax.set_xlim(limits)
+    ax.set_ylim(limits)
+    ax.set_title("(a) Largest rms error, in units of epsilon")
+    ax.set_xlabel("scalar code")
+    ax.set_ylabel("engine")
+    ax.text(8.2, 9.6, "equal", rotation=45, fontsize=7, color=style.INK2, ha="center")
+    ax.text(9.5, 1.38, "constant lines", fontsize=7.2, ha="center")
+    ax.text(1.12, 3.35, "random and\nsimilar numbers,\nimpulses", fontsize=7.2, va="bottom")
 
+
+def plot_scipy_errors(ax: Axes) -> None:
+    """The mean errors of SciPy's cosine and sine transforms with both versions."""
     names = {"dct": "cosine", "dst": "sine"}
     errors = results.scipy_errors()
     y = np.arange(len(errors))
     for position, error in zip(y, errors.values(), strict=True):
         a, b = error["scalar"], error["engine"]
-        right.plot((a, b), (position, position), color=style.AXIS, linewidth=1.4, zorder=1)
-        right.plot(a, position, "o", color=style.SCALAR, markersize=6, zorder=2)
-        right.plot(b, position, "o", color=style.ENGINE, markersize=6, zorder=2)
-    right.set_yticks(y, [f"{names[kind]}, type {number}" for kind, number in errors])
-    right.set_ylim(len(errors) - 0.4, -1.1)
-    right.set_xlim(0, 1)
-    right.grid(False, axis="y")
-    right.set_title("(b) Mean error of SciPy's float32 transforms")
-    right.set_xlabel("unit: 1e-7 of the largest result")
+        ax.plot((a, b), (position, position), color=style.AXIS, linewidth=1.4, zorder=1)
+        ax.plot(a, position, "o", color=style.SCALAR, markersize=6, zorder=2)
+        ax.plot(b, position, "o", color=style.ENGINE, markersize=6, zorder=2)
+    ax.set_yticks(y, [f"{names[kind]}, type {number}" for kind, number in errors])
+    ax.set_ylim(len(errors) - 0.4, -1.1)
+    ax.set_xlim(0, 1)
+    ax.grid(False, axis="y")
+    ax.set_title("(b) Mean error of SciPy’s float32 transforms")
+    ax.set_xlabel("in units of 10⁻⁷ of the largest result")
     first = next(iter(errors.values()))
-    right.annotate("scalar", (first["scalar"], -0.35), fontsize=7, ha="right", va="bottom")
-    right.annotate("engine", (first["engine"], -0.35), fontsize=7, ha="left", va="bottom")
+    ax.annotate("scalar code", (first["scalar"], -0.35), fontsize=7, ha="right", va="bottom")
+    ax.annotate("engine", (first["engine"], -0.35), fontsize=7, ha="left", va="bottom")
+
+
+def rounding_errors() -> Figure:
+    """Largest errors of the engine against those of the scalar code; SciPy's transforms."""
+    fig, (left, right) = plt.subplots(1, 2, figsize=(style.TEXT_WIDTH, 2.5))
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.88, bottom=0.17, wspace=0.42)
+    plot_largest_errors(left)
+    plot_scipy_errors(right)
     return fig
 
 
@@ -376,8 +382,8 @@ def memory_bound_calls() -> Figure:
         results.PREFETCHING: "In order, with prefetching",
         results.OUT_OF_ORDER: "Out of order, with prefetching",
     }
-    fig, axes = plt.subplots(2, 3, figsize=(style.TEXT_WIDTH, 3.2), sharey=True)
-    fig.subplots_adjust(left=0.175, right=0.985, top=0.935, bottom=0.115, wspace=0.09, hspace=0.42)
+    fig, axes = plt.subplots(2, 3, figsize=(style.TEXT_WIDTH, 3.7), sharey=True)
+    fig.subplots_adjust(left=0.175, right=0.995, top=0.945, bottom=0.1, wspace=0.09, hspace=0.36)
     for column, (machine, title) in enumerate(machines.items()):
         for row, measure in enumerate(("cycles", "dram_bytes")):
             ax = axes[row, column]
@@ -387,8 +393,8 @@ def memory_bound_calls() -> Figure:
                     continue
                 scalar = simulation.get(machine, shape, "scalar", measure)
                 engine = simulation.get(machine, shape, "engine", measure)
-                ax.barh(position - 0.19, scalar, height=0.34, color=style.SCALAR)
-                ax.barh(position + 0.19, engine, height=0.34, color=style.ENGINE)
+                ax.barh(position - 0.19, scalar, height=0.3, color=style.SCALAR)
+                ax.barh(position + 0.19, engine, height=0.3, color=style.ENGINE)
                 if measure == "cycles":
                     note = f"{scalar / engine:.1f}× as fast"
                 else:
@@ -401,7 +407,7 @@ def memory_bound_calls() -> Figure:
                     va="center",
                     fontsize=7,
                 )
-            ax.set_xlim(left=0)
+            ax.set_xlim(left=0, right=1.16 * ax.dataLim.x1)
             ax.grid(False, axis="y")
             ax.spines["left"].set_visible(False)
         axes[0, column].set_title(title, pad=4)

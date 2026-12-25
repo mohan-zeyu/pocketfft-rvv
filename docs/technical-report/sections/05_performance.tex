@@ -18,6 +18,11 @@ memory; for calls that depend on it, a timing simulation gives a second
 opinion.}\label{fig:estimate}
 \end{figure}
 
+The four cores have registers of 128 and 256 bits. For longer ones there is only a count of
+instructions: for a line of 65,536 points, the engine executes \instructionsLong{} times fewer than
+the scalar code at 512 bits, \instructionsMedium{} times at 256 and \instructionsShort{} times at
+128 bits. What this is worth in time depends on the processor.
+
 \begin{caveat}[What an estimate can say]
 \small
 \begin{itemize}
@@ -40,12 +45,11 @@ opinion.}\label{fig:estimate}
 \end{itemize}
 \end{caveat}
 
-The four cores have registers of 128 and 256 bits. For longer ones there is only a count of
-instructions: for a line of 65,536 points, the engine executes \instructionsLong{} times fewer than
-the scalar code at 512 bits, \instructionsMedium{} times at 256 and \instructionsShort{} times at
-128 bits. What this is worth in time depends on the processor.
-
 \subsection{Calls of NumPy, PyTorch and SciPy}\label{sec:calls}
+
+\figref{fig:calls} shows all calls that were estimated: single lines of 1 to 65,536 points, arrays
+of short and long rows, columns, images, and primes. The gain is larger on the two cores with
+registers of 256 bits.
 
 \begin{figure}[!htbp]\centering
 \plot{all_calls}
@@ -55,10 +59,6 @@ geometric means of the groups. NumPy and PyTorch make a plan in every call, SciP
 plans.}\label{fig:calls}
 \src{\file{results/cycles.csv}}
 \end{figure}
-
-\figref{fig:calls} shows all calls that were estimated: single lines of 1 to 65,536 points, arrays
-of short and long rows, columns, images, and primes. The gain is larger on the two cores with
-registers of 256 bits.
 
 \paragraph{One line} From 16 points on, the gain grows with the length and is largest at 1,000 to
 4,000 points (\figref{fig:length}). Single precision gains \floatMoreLow{} to \floatMoreHigh{} times
@@ -88,17 +88,18 @@ times in the mean.
 
 \subsection{What the time is spent on}\label{sec:where}
 
+The scalar code moves and calculates one number at a time (\figref{fig:where}). With the engine, the
+scalar instructions that are left take \scalarLeftLow{} to \scalarLeftHigh{} of those cycles. Vector
+and scalar memory accesses together take \memoryShareLow{} to \memoryShareHigh{} of the cycles, and
+arithmetic \arithmeticShareLow{} to \arithmeticShareHigh{}. This is why the format in memory and the
+number of passes over the data count for more than the arithmetic of the butterflies.
+
 \begin{figure}[!htbp]\centering
 \plot{where_cycles_go}
-\caption{The engine replaces nearly all scalar work, and loads and stores remain the largest part of
+\caption{The engine replaces most of the scalar work, and loads and stores are the largest part of
 what is left. Upper bars: scalar code; lower bars: engine.}\label{fig:where}
 \src{\file{results/cycles.csv}}
 \end{figure}
-
-The scalar code moves and calculates one number at a time (\figref{fig:where}). With the engine,
-vector and scalar memory accesses together take \memoryShareLow{} to \memoryShareHigh{} of the
-cycles, and arithmetic \arithmeticShareLow{} to \arithmeticShareHigh{}. This is why the format in
-memory and the number of passes over the data count for more than the arithmetic of the butterflies.
 
 \subsection{Long lines and columns}\label{sec:memory}
 
@@ -116,10 +117,10 @@ Percentages: engine relative to scalar code.}\label{fig:memory}
 \end{figure}
 
 The scalar code copies each column out of the array and back. The engine transforms a group of
-columns together and uses all of every cache line that it loads. For a long line the matrix of
-\secref{sec:long} takes the place of passes over the whole line. With half the memory bandwidth, the
-factors for the machine in order with prefetching are \halfBandwidthLow{} to \halfBandwidthHigh{}
-instead of \fullBandwidthLow{} to \fullBandwidthHigh{}.
+columns together and uses nearly all of every cache line that it loads. For a long line the matrix
+of \secref{sec:long} takes the place of passes over the whole line. With half the memory bandwidth,
+the factors for the machine in order with prefetching are \halfBandwidthLow{} to
+\halfBandwidthHigh{} instead of \fullBandwidthLow{} to \fullBandwidthHigh{}.
 
 The best width of a group of columns depends on the caches. For more than \narrowRows{} rows, groups
 of \wideBytes{} bytes were faster than narrow ones on every simulated machine with a prefetcher, by
@@ -145,6 +146,12 @@ upstream's code. Times fewer cycles with the engine, geometric means.}\label{tab
 
 \subsection{What is not faster}\label{sec:slower}
 
+A transform of a few points contains little arithmetic, and most of the work is around it. If its
+plan exists already, the scalar code is faster by up to \slowerCycles{} cycles in a call
+(\figref{fig:slower}). A call of NumPy, which makes a plan, gains already at 8 points. Arrays of
+eight very short rows gain little or lose a little, because the call of the public function costs
+more than these transforms. Odd lengths gain least on cores with registers of 128 bits.
+
 \begin{figure}[!htbp]\centering
 \plot{slower_calls}
 \caption{\slowerAll{} of \callsTotal{} calls take more cycles than the scalar code on at least one
@@ -152,12 +159,6 @@ core: transforms of a few points, and small arrays of odd or very short lines. N
 slower.}\label{fig:slower}
 \src{\file{results/cycles.csv}}
 \end{figure}
-
-A transform of a few points contains little arithmetic, and most of the work is around it. If its
-plan exists already, the scalar code is faster by up to \slowerCycles{} cycles in a call
-(\figref{fig:slower}). A call of NumPy, which makes a plan, gains already at 8 points. Arrays of
-eight very short rows gain little or lose a little, because the call of the public function costs
-more than these transforms. Odd lengths gain least on cores with registers of 128 bits.
 
 \subsection{Size of the code}\label{sec:size}
 

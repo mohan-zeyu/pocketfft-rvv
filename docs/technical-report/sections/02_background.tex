@@ -69,8 +69,8 @@ cycles.
 \plot{instruction_costs}
 \caption{One segment instruction replaces two plain ones, but on most cores it takes longer than
 both together. Strided accesses cost \stridedLow{} to \stridedHigh{} times as much as plain ones.
-Measured reciprocal throughput for one register of 64-bit elements (for segment accesses, two
-registers).}\label{fig:costs}
+Measured cycles per instruction in a steady stream of them, for one register of 64-bit elements
+(segment accesses: two registers).}\label{fig:costs}
 \src{\file{plugins/costs/*.tsv}, from rvv-bench~\cite{rvvbench}}
 \end{figure}
 
