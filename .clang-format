@@ -1,5 +1,8 @@
-# The brace style is upstream's (Whitesmiths). `make format` applies this to the files of this project;
-# pocketfft_hdronly.h keeps the format of upstream.
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# The brace style is upstream's (Whitesmiths). `make format` applies this to the C++ files of this
+# project; pocketfft_hdronly.h keeps the format of upstream. clang-format 18.
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: c++11
