@@ -1,44 +1,58 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (C) 2026 the pocketfft-rvv authors
 //
-// Part of pocketfft_rvv.h: real transforms of even length.
+// Part of pocketfft_rvv.h: real transforms of even length, by a complex transform of half the
+// length and one more pass over its result.
+//
+// With m = n/2, a line x is read as m complex numbers z[j] = x[2j] + i x[2j+1]. If A and B are the
+// spectra of the even and of the odd elements, that of z is Z = A + i B. Spectra of real numbers
+// have A[m-k] = conj A[k], and that separates the two:
+//   2 A[k] = Z[k] + conj Z[m-k],    2 i B[k] = Z[k] - conj Z[m-k].
+// Combined, they are the spectrum X of the line; with w = exp(-2 pi i/n)
+//   X[k] = A[k] + w^k B[k],         X[m-k] = conj(A[k] - w^k B[k]).
+// The way back begins with the inverse of this pass, which leads from X to
+//   Z[k] = A[k] + i B[k],           Z[m-k] = conj A[k] + i conj B[k].
 
-// ---- real transforms of even length ----
-
-// The transform Z of a + i*b, where a and b are the even and the odd elements of the line and m =
-// n/2, contains those of a and b:
-//   2 A[k] = Z[k] + conj Z[m-k],   2 i B[k] = Z[k] - conj Z[m-k];   back: Z[k] = A[k] + i B[k],
-//   Z[m-k] = conj A[k] + i conj B[k],
-// and with w = exp(-2 pi i/n)   X[k] = A[k] + w^k B[k],   X[m-k] = conj(A[k] - w^k B[k]).
-// cj: conjugate the spectrum. (c, s) = conj w^k; g is a factor.
-template<typename R, bool cj>
+// The pass for a pair of elements k and m-k, in registers. (c, s) = conj w^k, as vectors or as
+// numbers. conjugate: the spectrum is conj X instead of X.
+template<typename R, bool conjugate>
 struct spectrum_pair
   {
   using V = typename R::vec;
   using T = typename R::T;
-  // Z[k], Z[m-k] -> (x, y) = X[k], X[m-k] times 2g; Tw is a vector or a number
-  template<typename Tw>
-  static POCKETFFT_RVV_INLINE void post(V &zr, V &zi, V &yr, V &yi, Tw c, Tw s, T g, size_t vl)
+
+  // before: Z[k] in x and Z[m-k] in y; after: 2 g X[k] in x and 2 g X[m-k] in y
+  template<typename Factor>
+  static POCKETFFT_RVV_INLINE void from_half(
+      V &xr, V &xi, V &yr, V &yi, Factor c, Factor s, T g, size_t vl)
     {
-    V ar = R::add(zr, yr, vl), ai = cj ? R::sub(yi, zi, vl) : R::sub(zi, yi, vl),
-      br = R::add(zi, yi, vl), bi = R::sub(yr, zr, vl);
-    const V tr = R::fma(R::mul(br, c, vl), bi, s, vl),
-            ti = cj ? R::fms(R::mul(br, s, vl), bi, c, vl) : R::fms(R::mul(bi, c, vl), br, s, vl);
+    // a = 2 A[k], b = 2 B[k], t = w^k b; with the other sign of ai and ti if conjugate
+    V ar = R::add(xr, yr, vl), ai = conjugate ? R::sub(yi, xi, vl) : R::sub(xi, yi, vl);
+    const V br = R::add(xi, yi, vl), bi = R::sub(yr, xr, vl);
+    const V tr = R::fma(R::mul(br, c, vl), bi, s, vl);
+    const V ti =
+        conjugate ? R::fms(R::mul(br, s, vl), bi, c, vl) : R::fms(R::mul(bi, c, vl), br, s, vl);
     ar = R::mul(ar, g, vl);
     ai = R::mul(ai, g, vl);
-    zr = R::fma(ar, tr, g, vl);
-    zi = R::fma(ai, ti, g, vl);
+    xr = R::fma(ar, tr, g, vl);
+    xi = R::fma(ai, ti, g, vl);
     yr = R::fms(ar, tr, g, vl);
     yi = R::fmsr(ai, ti, g, vl);
     }
-  // (x, y) = X[k], X[m-k] -> Z[k], Z[m-k] (times 1, for the transform without a factor)
-  template<typename Tw>
-  static POCKETFFT_RVV_INLINE void pre(V &xr, V &xi, V &yr, V &yi, Tw c, Tw s, size_t vl)
+
+  // before: X[k] in x and X[m-k] in y; after: 2 Z[k] in x and 2 Z[m-k] in y, which is what the
+  // transform without a factor needs
+  template<typename Factor>
+  static POCKETFFT_RVV_INLINE void to_half(
+      V &xr, V &xi, V &yr, V &yi, Factor c, Factor s, size_t vl)
     {
-    const V ar = R::add(xr, yr, vl), ai = cj ? R::sub(yi, xi, vl) : R::sub(xi, yi, vl),
-            dr = R::sub(xr, yr, vl), di = R::add(xi, yi, vl);
-    const V br = cj ? R::fma(R::mul(dr, c, vl), di, s, vl) : R::fms(R::mul(dr, c, vl), di, s, vl);
-    const V bi = cj ? R::fms(R::mul(dr, s, vl), di, c, vl) : R::fma(R::mul(dr, s, vl), di, c, vl);
+    // a = 2 A[k], t = w^k b, b = 2 B[k]; with the other sign of ti on the way in if conjugate
+    const V ar = R::add(xr, yr, vl), ai = conjugate ? R::sub(yi, xi, vl) : R::sub(xi, yi, vl);
+    const V tr = R::sub(xr, yr, vl), ti = R::add(xi, yi, vl);
+    const V br =
+        conjugate ? R::fma(R::mul(tr, c, vl), ti, s, vl) : R::fms(R::mul(tr, c, vl), ti, s, vl);
+    const V bi =
+        conjugate ? R::fms(R::mul(tr, s, vl), ti, c, vl) : R::fma(R::mul(tr, s, vl), ti, c, vl);
     xr = R::sub(ar, bi, vl);
     xi = R::add(ai, br, vl);
     yr = R::add(ar, bi, vl);
@@ -46,321 +60,257 @@ struct spectrum_pair
     }
   };
 
-// ---- a line of even length: Z in split format, X interleaved, 0 < k <= m/2 ----
+// ---- the pass for one line ----
 
-template<typename T0, typename Cj>
+// Z in split format <-> X interleaved, for 0 < k < m; c[k] and s[k] are cos and sin of 2 pi k/n.
+// g: half of the factor of the transform. For k = m/2 the pair is one element; both stores write
+// it.
+template<bool conjugate, typename T0>
 POCKETFFT_RVV_TARGET void spectrum_from_half(
-    Cj, size_t m, const T0 *zr, const T0 *zi, T0 *x, const T0 *c, const T0 *s, T0 g)
+    size_t m, const T0 *zr, const T0 *zi, T0 *x, const T0 *c, const T0 *s, T0 g)
   {
   using R = vector_ops<T0, 1>;
   const ptrdiff_t back = -ptrdiff_t(sizeof(T0));
-  for (size_t k = 1, vl, e = m / 2; k <= e; k += vl)
+  for (size_t k = 1, vl, last = m / 2; k <= last; k += vl)
     {
-    vl = R::setvl(e + 1 - k);
-    auto ar = R::load(zr + k, vl), ai = R::load(zi + k, vl),
-         br = R::load_strided(zr + m - k, back, vl), bi = R::load_strided(zi + m - k, back, vl);
-    spectrum_pair<R, Cj::value>::post(
-        ar, ai, br, bi, R::load(c + k, vl), R::load(s + k, vl), g, vl);
-    R::store_strided(x + 2 * (m - k), 2 * back, br, vl);
-    R::store_strided(x + 2 * (m - k) + 1, 2 * back, bi, vl);
-    R::store_interleaved(x + 2 * k, ar, ai, vl);
+    vl = R::setvl(last + 1 - k);
+    auto xr = R::load(zr + k, vl), xi = R::load(zi + k, vl);
+    auto yr = R::load_strided(zr + m - k, back, vl), yi = R::load_strided(zi + m - k, back, vl);
+    spectrum_pair<R, conjugate>::from_half(
+        xr, xi, yr, yi, R::load(c + k, vl), R::load(s + k, vl), g, vl);
+    R::store_strided(x + 2 * (m - k), 2 * back, yr, vl);
+    R::store_strided(x + 2 * (m - k) + 1, 2 * back, yi, vl);
+    R::store_interleaved(x + 2 * k, xr, xi, vl);
     }
   }
-template<typename T0, typename Cj>
+template<bool conjugate, typename T0>
 POCKETFFT_RVV_TARGET void half_from_spectrum(
-    Cj, size_t m, const T0 *x, T0 *zr, T0 *zi, const T0 *c, const T0 *s)
+    size_t m, const T0 *x, T0 *zr, T0 *zi, const T0 *c, const T0 *s)
   {
   using R = vector_ops<T0, 1>;
   const ptrdiff_t back = -ptrdiff_t(sizeof(T0));
-  for (size_t k = 1, vl, e = m / 2; k <= e; k += vl)
+  for (size_t k = 1, vl, last = m / 2; k <= last; k += vl)
     {
-    vl = R::setvl(e + 1 - k);
-    const auto a = R::load_interleaved(x + 2 * k, vl);
-    auto ar = R::get0(a), ai = R::get1(a), br = R::load_strided(x + 2 * (m - k), 2 * back, vl),
-         bi = R::load_strided(x + 2 * (m - k) + 1, 2 * back, vl);
-    spectrum_pair<R, Cj::value>::pre(ar, ai, br, bi, R::load(c + k, vl), R::load(s + k, vl), vl);
-    R::store_strided(zr + m - k, back, br, vl);
-    R::store_strided(zi + m - k, back, bi, vl);
-    R::store(zr + k, ar, vl);
-    R::store(zi + k, ai, vl);
+    vl = R::setvl(last + 1 - k);
+    const auto xk = R::load_interleaved(x + 2 * k, vl);
+    auto xr = R::get0(xk), xi = R::get1(xk);
+    auto yr = R::load_strided(x + 2 * (m - k), 2 * back, vl),
+         yi = R::load_strided(x + 2 * (m - k) + 1, 2 * back, vl);
+    spectrum_pair<R, conjugate>::to_half(
+        xr, xi, yr, yi, R::load(c + k, vl), R::load(s + k, vl), vl);
+    R::store_strided(zr + m - k, back, yr, vl);
+    R::store_strided(zi + m - k, back, yi, vl);
+    R::store(zr + k, xr, vl);
+    R::store(zi + k, xi, vl);
     }
   }
 
-// ---- the same for rows; z and y are rows in scratch format ----
+// ---- the pass for lines in lock step ----
 
-template<typename T0>
-struct complex_rows
-  {
-  T0 *p;
-  ptrdiff_t st, ls;  // bytes from row to row, from lane to lane
-  complex_row<T0> operator()(size_t k) const { return {bytes_after<T0>(p, ptrdiff_t(k) * st), ls}; }
-  };
-// Two rows of real numbers a, b in place of a row of complex numbers z, for the transforms with
-// real results:
-//   a = ca*re(z) + sa*im(z), b = sb*re(z) - cb*im(z)   (put),      z = ca*a + sa*b + i(sb*a - cb*b)
-//   (get)
-template<typename T0>
-struct real_row_pair
-  {
-  T0 *a, *b;
-  ptrdiff_t ls;
-  T0 ca, sa, cb, sb;
-  template<typename R>
-  static POCKETFFT_RVV_INLINE typename R::vec ld(const T0 *p, ptrdiff_t l, ptrdiff_t ls, size_t vl)
-    {
-    return ls == ptrdiff_t(sizeof(T0)) ? R::load(p + l, vl)
-                                       : R::load_strided(bytes_after_v<T0>(p, l * ls), ls, vl);
-    }
-  template<typename R>
-  static POCKETFFT_RVV_INLINE void sto(
-      T0 *p, ptrdiff_t l, ptrdiff_t ls, typename R::vec v, size_t vl)
-    {
-    if (ls == ptrdiff_t(sizeof(T0)))
-      R::store(p + l, v, vl);
-    else
-      R::store_strided(bytes_after_v<T0>(p, l * ls), ls, v, vl);
-    }
-  // b first: if both are the same row, that is a
-  template<typename R>
-  POCKETFFT_RVV_INLINE void put(size_t l, typename R::vec x, typename R::vec y, size_t vl) const
-    {
-    sto<R>(b, ptrdiff_t(l), ls, R::fms(R::mul(x, sb, vl), y, cb, vl), vl);
-    sto<R>(a, ptrdiff_t(l), ls, R::fma(R::mul(x, ca, vl), y, sa, vl), vl);
-    }
-  template<typename R>
-  POCKETFFT_RVV_INLINE void get(size_t l, typename R::vec &x, typename R::vec &y, size_t vl) const
-    {
-    const typename R::vec p = ld<R>(a, ptrdiff_t(l), ls, vl), q = ld<R>(b, ptrdiff_t(l), ls, vl);
-    x = R::fma(R::mul(p, ca, vl), q, sa, vl);
-    y = R::fms(R::mul(p, sb, vl), q, cb, vl);
-    }
-  };
-template<typename T0, typename Cj, typename X>
+// Rows k and m-k of the half transform, packed at zk and zmk <-> rows k and m-k of the spectrum.
+// (c, s) = cos, sin of 2 pi k/n
+template<bool conjugate, typename T0, typename Row>
 POCKETFFT_RVV_TARGET void spectrum_from_half_row(
-    Cj, const T0 *z, const T0 *y, const X xk, const X xm, size_t lanes, T0 c, T0 s, T0 g)
-  {
-  using R = vector_ops<T0, 1>;
-  for (size_t l = 0, vl; l < lanes; l += vl)
-    {
-    vl = R::setvl(lanes - l);
-    auto ar = R::load(z + 2 * l, vl), ai = R::load(z + 2 * l + vl, vl), br = R::load(y + 2 * l, vl),
-         bi = R::load(y + 2 * l + vl, vl);
-    spectrum_pair<R, Cj::value>::post(ar, ai, br, bi, c, s, g, vl);
-    xk.template put<R>(l, ar, ai, vl);
-    xm.template put<R>(l, br, bi, vl);
-    }
-  }
-// X[0] and X[m], which are real, from Z[0], in the way of real_even_plan::forward for one line
-template<typename T0, typename X>
-POCKETFFT_RVV_TARGET void spectrum_from_half_row0(
-    const T0 *z, const X a, const X b, size_t lanes, T0 g)
+    const T0 *zk, const T0 *zmk, const Row xk, const Row xmk, size_t lanes, T0 c, T0 s, T0 g)
   {
   using R = vector_ops<T0, 1>;
   using V = typename R::vec;
   for (size_t l = 0, vl; l < lanes; l += vl)
     {
     vl = R::setvl(lanes - l);
-    const V p = R::load(z + 2 * l, vl), q = R::load(z + 2 * l + vl, vl), o = R::set(T0(0), vl);
-    a.template put<R>(l, R::mul(R::add(p, q, vl), g, vl), o, vl);
-    b.template put<R>(l, R::mul(R::sub(p, q, vl), g, vl), o, vl);
+    V xr, xi, yr, yi;
+    load_packed<R>(zk, l, xr, xi, vl);
+    load_packed<R>(zmk, l, yr, yi, vl);
+    spectrum_pair<R, conjugate>::from_half(xr, xi, yr, yi, c, s, g, vl);
+    xk.template put<R>(l, xr, xi, vl);
+    xmk.template put<R>(l, yr, yi, vl);
     }
   }
-template<typename T0, typename Cj, typename X>
+template<bool conjugate, typename T0, typename Row>
 POCKETFFT_RVV_TARGET void half_from_spectrum_row(
-    Cj, const X xk, const X xm, T0 *z, T0 *y, size_t lanes, T0 c, T0 s, T0 g)
+    const Row xk, const Row xmk, T0 *zk, T0 *zmk, size_t lanes, T0 c, T0 s, T0 fct)
   {
   using R = vector_ops<T0, 1>;
   using V = typename R::vec;
   for (size_t l = 0, vl; l < lanes; l += vl)
     {
     vl = R::setvl(lanes - l);
-    V ar, ai, br, bi;
-    xk.template get<R>(l, ar, ai, vl);
-    xm.template get<R>(l, br, bi, vl);
-    ar = R::mul(ar, g, vl);
-    ai = R::mul(ai, g, vl);
-    br = R::mul(br, g, vl);
-    bi = R::mul(bi, g, vl);
-    spectrum_pair<R, Cj::value>::pre(ar, ai, br, bi, c, s, vl);
-    R::store(z + 2 * l, ar, vl);
-    R::store(z + 2 * l + vl, ai, vl);
-    R::store(y + 2 * l, br, vl);
-    R::store(y + 2 * l + vl, bi, vl);
+    V xr, xi, yr, yi;
+    xk.template get<R>(l, xr, xi, vl);
+    xmk.template get<R>(l, yr, yi, vl);
+    xr = R::mul(xr, fct, vl);
+    xi = R::mul(xi, fct, vl);
+    yr = R::mul(yr, fct, vl);
+    yi = R::mul(yi, fct, vl);
+    spectrum_pair<R, conjugate>::to_half(xr, xi, yr, yi, c, s, vl);
+    store_packed<R>(zk, l, xr, xi, vl);
+    store_packed<R>(zmk, l, yr, yi, vl);
     }
   }
-// Z[0] from X[0] and X[m], which are real
-template<typename T0, typename X>
-POCKETFFT_RVV_TARGET void half_from_spectrum_row0(const X a, const X b, T0 *z, size_t lanes, T0 g)
+
+// The same for k = 0: X[0] and X[m] are real, the sum and the difference of the two parts of Z[0].
+template<typename T0, typename Row>
+POCKETFFT_RVV_TARGET void spectrum_from_half_row0(
+    const T0 *z0, const Row x0, const Row xm, size_t lanes, T0 fct)
   {
   using R = vector_ops<T0, 1>;
   using V = typename R::vec;
   for (size_t l = 0, vl; l < lanes; l += vl)
     {
     vl = R::setvl(lanes - l);
-    V p, q, o;
-    a.template get<R>(l, p, o, vl);
-    b.template get<R>(l, q, o, vl);
-    p = R::mul(p, g, vl);
-    q = R::mul(q, g, vl);
-    R::store(z + 2 * l, R::add(p, q, vl), vl);
-    R::store(z + 2 * l + vl, R::sub(p, q, vl), vl);
+    const V zero = R::set(T0(0), vl);
+    V zr, zi;
+    load_packed<R>(z0, l, zr, zi, vl);
+    x0.template put<R>(l, R::mul(R::add(zr, zi, vl), fct, vl), zero, vl);
+    xm.template put<R>(l, R::mul(R::sub(zr, zi, vl), fct, vl), zero, vl);
     }
   }
-// a row of complex numbers outside <-> scratch format; factors fr and fi for the re and im parts
-template<typename T0, typename X>
-POCKETFFT_RVV_TARGET void read_complex_row(const X x, T0 *z, size_t lanes, T0 fr, T0 fi)
+template<typename T0, typename Row>
+POCKETFFT_RVV_TARGET void half_from_spectrum_row0(
+    const Row x0, const Row xm, T0 *z0, size_t lanes, T0 fct)
   {
   using R = vector_ops<T0, 1>;
   using V = typename R::vec;
   for (size_t l = 0, vl; l < lanes; l += vl)
     {
     vl = R::setvl(lanes - l);
-    V a, b;
-    x.template get<R>(l, a, b, vl);
-    R::store(z + 2 * l, R::mul(a, fr, vl), vl);
-    R::store(z + 2 * l + vl, R::mul(b, fi, vl), vl);
+    V a, b, unused;
+    x0.template get<R>(l, a, unused, vl);
+    xm.template get<R>(l, b, unused, vl);
+    a = R::mul(a, fct, vl);
+    b = R::mul(b, fct, vl);
+    store_packed<R>(z0, l, R::add(a, b, vl), R::sub(a, b, vl), vl);
     }
   }
-// rows of re and im parts, lanes ls bytes apart <-> scratch format
-template<typename T0>
-POCKETFFT_RVV_TARGET void gather_row(T0 *z, const T0 *r, const T0 *i, ptrdiff_t ls, size_t lanes)
-  {
-  using R = vector_ops<T0, 1>;
-  for (size_t l = 0, vl; l < lanes; l += vl)
-    {
-    vl = R::setvl(lanes - l);
-    const ptrdiff_t o = ptrdiff_t(l) * ls;
-    R::store(z + 2 * l, R::load_strided(bytes_after_v<T0>(r, o), ls, vl), vl);
-    R::store(z + 2 * l + vl, R::load_strided(bytes_after_v<T0>(i, o), ls, vl), vl);
-    }
-  }
-template<typename T0>
-POCKETFFT_RVV_TARGET void scatter_row(T0 *r, T0 *i, ptrdiff_t ls, const T0 *z, size_t lanes)
-  {
-  using R = vector_ops<T0, 1>;
-  for (size_t l = 0, vl; l < lanes; l += vl)
-    {
-    vl = R::setvl(lanes - l);
-    const ptrdiff_t o = ptrdiff_t(l) * ls;
-    R::store_strided(bytes_after_v<T0>(r, o), ls, R::load(z + 2 * l, vl), vl);
-    R::store_strided(bytes_after_v<T0>(i, o), ls, R::load(z + 2 * l + vl, vl), vl);
-    }
-  }
+
+// ---- the plan ----
 
 template<typename T0>
 class real_even_plan
   {
   private:
-  size_t n, m;  // m = n/2
-  complex_line_plan<T0> l;
-  complex_plan<T0> r;  // complex transforms of length m: for single lines or for rows only, the
-                       // other one is empty
-  arr<T0> tw;          // cos and then sin of 2 pi k/n, 0 <= k <= m/2
+  size_t m;                    // half of the length
+  complex_line_plan<T0> line;  // The complex transform of length m, for a single line, or if the
+  complex_plan<T0> rows;       // plan is for lines in lock step only this one; the other is empty.
+  arr<T0> roots;               // cos and then sin of 2 pi k/n for 0 <= k <= m/2
+
+  const T0 *cosines() const { return roots.data(); }
+  const T0 *sines() const { return roots.data() + m / 2 + 1; }
 
   public:
-  // n even. line: for single lines, too
-  real_even_plan(size_t length, bool line)
-      : n(length), m(n / 2), l(line ? m : 0), r(line ? 0 : m, 1, true), tw(2 * (m / 2 + 1))
+  // single_line: the plan is for single lines, too
+  real_even_plan(size_t length, bool single_line)
+      : m(length / 2),
+        line(single_line ? m : 0),
+        rows(single_line ? 0 : m, 1, true),
+        roots(2 * (m / 2 + 1))
     {
-    const size_t cnt = m / 2 + 1;
-    root_table(tw.data(), size_t(twiddle_chunk<T0>()), 0, cnt, n, 1, 2, cnt);
+    const size_t count = m / 2 + 1;
+    root_table(roots.data(), size_t(twiddle_chunk<T0>()), 0, count, length, 1, 2, count);
     }
 
-  // ---- one line. s: scratch_size() elements ----
+  // ---- one line ----
 
-  size_t scratch_size() const { return l.scratch_size(); }
-  // interleaved result X[k] at x+2*k for 0 < k < n/2; the real numbers X[0] and X[n/2] go to x0 and
-  // xm
-  void forward(const T0 *in, T0 *x, T0 &x0, T0 &xm, T0 fct, bool cj, T0 *s) const
+  size_t scratch_size() const { return line.scratch_size(); }
+
+  // X[k] goes to x + 2*k for 0 < k < m, the real numbers X[0] and X[m] go to x0 and xm
+  void forward(const T0 *in, T0 *x, T0 &x0, T0 &xm, T0 fct, bool conjugate, T0 *scratch) const
     {
-    const T0 *z = l.transform({in, nullptr, nullptr}, nullptr, T0(1), true, s),
-             *zi = z + l.im_distance(), *w = tw.data();
-    const T0 p = z[0], q = zi[0], g = fct * T0(0.5);
-    if (cj)
-      spectrum_from_half(yes(), m, z, zi, x, w, w + m / 2 + 1, g);
+    const T0 *const zr = line.transform({in, nullptr, nullptr}, nullptr, T0(1), true, scratch);
+    const T0 *const zi = zr + line.im_distance();
+    const T0 re0 = zr[0], im0 = zi[0];
+    if (conjugate)
+      spectrum_from_half<true>(m, zr, zi, x, cosines(), sines(), fct * T0(0.5));
     else
-      spectrum_from_half(no(), m, z, zi, x, w, w + m / 2 + 1, g);
-    x0 = (p + q) * fct;
-    xm = (p - q) * fct;
+      spectrum_from_half<false>(m, zr, zi, x, cosines(), sines(), fct * T0(0.5));
+    x0 = (re0 + im0) * fct;
+    xm = (re0 - im0) * fct;
     }
-  // the unnormalized backward transform to consecutive real numbers; x may overlap with out
-  void backward(const T0 *x, T0 x0, T0 xm, T0 *out, T0 fct, bool cj, T0 *s) const
+
+  // the unnormalized backward transform; x may overlap with out
+  void backward(const T0 *x, T0 x0, T0 xm, T0 *out, T0 fct, bool conjugate, T0 *scratch) const
     {
-    const T0 *w = tw.data();
-    T0 *si = s + l.im_distance();
-    if (cj)
-      half_from_spectrum(yes(), m, x, s, si, w, w + m / 2 + 1);
+    T0 *const zr = scratch, *const zi = scratch + line.im_distance();
+    if (conjugate)
+      half_from_spectrum<true>(m, x, zr, zi, cosines(), sines());
     else
-      half_from_spectrum(no(), m, x, s, si, w, w + m / 2 + 1);
-    s[0] = x0 + xm;
-    si[0] = x0 - xm;
-    l.transform({nullptr, s, si}, out, fct, false, s);
+      half_from_spectrum<false>(m, x, zr, zi, cosines(), sines());
+    zr[0] = x0 + xm;
+    zi[0] = x0 - xm;
+    line.transform({nullptr, zr, zi}, out, fct, false, scratch);
     }
 
-  // ---- lines side by side: lane l of element j is at in + j*is + l*li, the same for out (strides
-  // in bytes); sp(k): row k of the ----
+  // ---- lines in lock step ----
 
-  // spectrum, see complex_rows
-  const complex_plan<T0> *rows_plan() const
-    {
-    return l.empty() ? &r : l.rows_plan();
-    }  // null: not possible with this plan
+  // Lane l of element j is at in + j*in_distance + l*lane_distance (distances in bytes), the same
+  // for out. spectrum(k) is row k of the spectrum, 0 <= k <= m; see array_rows.h. scratch:
+  // rows_scratch(lanes) numbers
+
+  // the plan for the complex transforms; null: this one is for single lines only
+  const complex_plan<T0> *rows_plan() const { return line.empty() ? &rows : line.rows_plan(); }
   size_t rows_scratch(size_t lanes) const { return rows_plan()->rows_scratch(lanes); }
-  template<typename Sp>
-  void forward_rows(const T0 *in, ptrdiff_t is, ptrdiff_t li, const Sp &sp, size_t lanes, T0 fct,
-      bool cj, T0 *s) const
+
+  template<typename Spectrum>
+  void forward_rows(const T0 *in, ptrdiff_t in_distance, ptrdiff_t lane_distance,
+      const Spectrum &spectrum, size_t lanes, T0 fct, bool conjugate, T0 *scratch) const
     {
-    const complex_plan<T0> &c = *rows_plan();
-    const ptrdiff_t T = sizeof(T0);
-    if ((li == T) && (is % T == 0))
-      c.transform_rows_from_split(in, bytes_after<T0>(in, is), 2 * is / T, lanes, s);
+    const complex_plan<T0> &plan = *rows_plan();
+    const ptrdiff_t number_bytes = sizeof(T0);
+    if ((lane_distance == number_bytes) && (in_distance % number_bytes == 0))
+      plan.transform_rows_from_split(
+          in, bytes_after<T0>(in, in_distance), 2 * in_distance / number_bytes, lanes, scratch);
     else
       {
       for (size_t j = 0; j < m; ++j)
-        gather_row(s + 2 * j * lanes, bytes_after<T0>(in, ptrdiff_t(2 * j) * is),
-            bytes_after<T0>(in, ptrdiff_t(2 * j + 1) * is), li, lanes);
-      c.transform_rows_in_place(s, lanes, true, s + 2 * m * lanes);
+        gather_row(scratch + 2 * j * lanes, bytes_after<T0>(in, ptrdiff_t(2 * j) * in_distance),
+            bytes_after<T0>(in, ptrdiff_t(2 * j + 1) * in_distance), lane_distance, lanes);
+      plan.transform_rows_in_place(scratch, lanes, true, scratch + 2 * m * lanes);
       }
-    typename complex_plan<T0>::row_index a(c, 0), b(c, 0);
-    const T0 g = fct * T0(0.5), *w = tw.data(), *v = w + m / 2 + 1;
-    spectrum_from_half_row0(s, sp(0), sp(m), lanes, fct);
+    typename complex_plan<T0>::row_index index_k(plan, 0), index_mk(plan, 0);
+    const T0 *const c = cosines(), *const s = sines(), g = fct * T0(0.5);
+    spectrum_from_half_row0(scratch, spectrum(0), spectrum(m), lanes, fct);
     for (size_t k = 1; k <= m / 2; ++k)
       {
-      a.up();
-      b.down();
-      const T0 *z = s + 2 * a.row() * lanes, *y = s + 2 * b.row() * lanes;
-      if (cj)
-        spectrum_from_half_row(yes(), z, y, sp(k), sp(m - k), lanes, w[k], v[k], g);
+      index_k.up();
+      index_mk.down();
+      const T0 *zk = scratch + 2 * index_k.row() * lanes,
+               *zmk = scratch + 2 * index_mk.row() * lanes;
+      if (conjugate)
+        spectrum_from_half_row<true>(zk, zmk, spectrum(k), spectrum(m - k), lanes, c[k], s[k], g);
       else
-        spectrum_from_half_row(no(), z, y, sp(k), sp(m - k), lanes, w[k], v[k], g);
+        spectrum_from_half_row<false>(zk, zmk, spectrum(k), spectrum(m - k), lanes, c[k], s[k], g);
       }
     }
-  template<typename Sp>
-  void backward_rows(
-      const Sp &sp, T0 *out, ptrdiff_t os, ptrdiff_t lo, size_t lanes, T0 fct, bool cj, T0 *s) const
+
+  template<typename Spectrum>
+  void backward_rows(const Spectrum &spectrum, T0 *out, ptrdiff_t out_distance,
+      ptrdiff_t lane_distance, size_t lanes, T0 fct, bool conjugate, T0 *scratch) const
     {
-    const complex_plan<T0> &c = *rows_plan();
-    const ptrdiff_t T = sizeof(T0);
-    const T0 *w = tw.data(), *v = w + m / 2 + 1;
+    const complex_plan<T0> &plan = *rows_plan();
+    const ptrdiff_t number_bytes = sizeof(T0);
+    const T0 *const c = cosines(), *const s = sines();
     for (size_t k = 0; k <= m / 2; ++k)
       {
-      T0 *z = s + 2 * k * lanes, *y = s + 2 * (m - k) * lanes;
+      T0 *zk = scratch + 2 * k * lanes, *zmk = scratch + 2 * (m - k) * lanes;
       if (k == 0)
-        half_from_spectrum_row0(sp(k), sp(m - k), z, lanes, fct);
-      else if (cj)
-        half_from_spectrum_row(yes(), sp(k), sp(m - k), z, y, lanes, w[k], v[k], fct);
+        half_from_spectrum_row0(spectrum(k), spectrum(m - k), zk, lanes, fct);
+      else if (conjugate)
+        half_from_spectrum_row<true>(spectrum(k), spectrum(m - k), zk, zmk, lanes, c[k], s[k], fct);
       else
-        half_from_spectrum_row(no(), sp(k), sp(m - k), z, y, lanes, w[k], v[k], fct);
+        half_from_spectrum_row<false>(
+            spectrum(k), spectrum(m - k), zk, zmk, lanes, c[k], s[k], fct);
       }
-    if ((lo == T) && (os % T == 0))
+    if ((lane_distance == number_bytes) && (out_distance % number_bytes == 0))
       {
-      c.transform_rows_to_split(s, lanes, out, bytes_after<T0>(out, os), 2 * os / T);
+      plan.transform_rows_to_split(
+          scratch, lanes, out, bytes_after<T0>(out, out_distance), 2 * out_distance / number_bytes);
       return;
       }
-    c.transform_rows_in_place(s, lanes, false, s + 2 * m * lanes);
-    typename complex_plan<T0>::row_index a(c, 0);
-    for (size_t j = 0; j < m; ++j, a.up())
-      scatter_row(bytes_after<T0>(out, ptrdiff_t(2 * j) * os),
-          bytes_after<T0>(out, ptrdiff_t(2 * j + 1) * os), lo, s + 2 * a.row() * lanes, lanes);
+    plan.transform_rows_in_place(scratch, lanes, false, scratch + 2 * m * lanes);
+    typename complex_plan<T0>::row_index index(plan, 0);
+    for (size_t j = 0; j < m; ++j, index.up())
+      scatter_row(bytes_after<T0>(out, ptrdiff_t(2 * j) * out_distance),
+          bytes_after<T0>(out, ptrdiff_t(2 * j + 1) * out_distance), lane_distance,
+          scratch + 2 * index.row() * lanes, lanes);
     }
   };
