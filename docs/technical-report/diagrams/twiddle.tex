@@ -1,0 +1,21 @@
+% vectorised twiddle generation rvv::fill_twiddles (pocketfft_rvv.h lines 430-462)
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=3.5mm and 3mm]
+\tikzset{st/.style={draw=rvblue,fill=rvblue!8,rounded corners=2pt,align=center,inner sep=3pt,font=\sffamily\scriptsize,minimum height=0.95cm,text width=2.45cm},
+         ms/.style={draw=rvamber!80!black,fill=rvamber!12,rounded corners=2pt,align=center,inner sep=3pt,font=\sffamily\scriptsize,minimum height=0.95cm,text width=2.45cm},
+         mem/.style={draw=rvorange,fill=rvorange!10,rounded corners=2pt,align=center,inner sep=3pt,font=\sffamily\scriptsize,minimum height=0.95cm,text width=2.45cm}}
+\node[st] (a) {\code{vid} $\times$ \code{step} $+$ \code{start}\\[1pt]{\tiny idx (e64m2)}};
+\node[ms,right=of a] (b) {$\mathrm{lo} = 2\,\mathrm{idx}\le N$\\[1pt]{\tiny \code{vmsleu} mask}};
+\node[st,right=of b] (c) {$\mathrm{idx2} = \mathrm{lo}\,?\,\mathrm{idx} : N-\mathrm{idx}$\\[1pt]{\tiny \code{vrsub} + \code{vmerge}}};
+\node[st,right=of c] (d) {byte offsets\\ $(\mathrm{idx2}\,\&\,\mathrm{mask})\ll4$\\ $(\mathrm{idx2}\gg\mathrm{shift})\ll4$};
+\node[mem,below=8mm of d] (e) {indexed segment gathers\\ \code{vluxseg2ei64} from \code{v1}, \code{v2}};
+\node[st,left=of e] (f) {complex product $x_1\cdot x_2$\\[1pt]{\tiny \code{vfmul}+\code{vfnmsac}, \code{vfmul}+\code{vfmacc}}};
+\node[ms,left=of f] (g) {$\mathrm{im} = \mathrm{lo}\,?\,\mathrm{im} : -\mathrm{im}$\\[1pt]{\tiny \code{vfneg} + masked \code{vmerge}}};
+\node[mem,left=of g] (h) {interleaving store\\ double: \code{vsseg2e64}\\ float: \code{vfncvt} + \code{vsseg2e32}};
+\draw[flow] (a) -- (b); \draw[flow] (b) -- (c); \draw[flow] (c) -- (d); \draw[flow] (d) -- (e);
+\draw[flow] (e) -- (f); \draw[flow] (f) -- (g); \draw[flow] (g) -- (h);
+\draw[flow,dashed,rvamber!80!black] (b.south) to[out=-90,in=90] (g.north);
+\node[lab,anchor=north,text width=14.5cm] at ([yshift=-3mm]$(h.south)!0.5!(e.south)$) {Each strip of \code{vl = vsetvl\_e64m2(count-t)} twiddles
+$e^{2\pi\mathrm{i}(\mathrm{start}+t\cdot\mathrm{step})/N}$ is computed exactly like the scalar \code{sincos\_2pibyn::operator[]}: two table entries
+(\code{cmplx<double>} for both float and double plans) are multiplied, and the symmetry $\mathrm{idx}\rightarrow N-\mathrm{idx}$ is undone by
+conjugating the result where $2\,\mathrm{idx}>N$. \code{long double} plans keep the scalar loop (the generic overload returns \code{false}).};
+\end{tikzpicture}

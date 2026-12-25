@@ -1,0 +1,22 @@
+% tests/guard_malloc.cpp: every heap block is its own mapping between two inaccessible pages.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  pg/.style={draw=rvred,fill=rvredfill,minimum height=0.55cm,minimum width=1.25cm,inner sep=0pt,font=\sffamily\tiny},
+  blk/.style={draw=rvblue,fill=rvfill,minimum height=0.55cm,inner sep=0pt,font=\sffamily\tiny},
+  sl/.style={draw=rvlightgrey,fill=white,minimum height=0.55cm,inner sep=0pt,font=\sffamily\tiny}]
+\node[anchor=west,font=\sffamily\footnotesize\bfseries] at (-0.65,0.75) {(a) block at the end of its mapping (default)};
+\node[pg] (g1) at (0,0) {PROT\_NONE};
+\node[sl,minimum width=2.2cm,right=0pt of g1] (s1) {unused slack};
+\node[blk,minimum width=3.6cm,right=0pt of s1] (b1) {heap block (input, output, \code{arr<T>})};
+\node[pg,right=0pt of b1] (g2) {PROT\_NONE};
+\draw[->,rvred,line width=0.8pt] ([xshift=-2mm]b1.south east) to[out=-60,in=-120] node[lab,below,text=rvred]{read past the end $\Rightarrow$ SIGSEGV} ([xshift=3mm]g2.south west);
+\node[anchor=west,font=\sffamily\footnotesize\bfseries] at (8.6,0.75) {(b) \code{GUARD\_FRONT}: block at the start};
+\node[pg] (h1) at (9.25,0) {PROT\_NONE};
+\node[blk,minimum width=3.6cm,right=0pt of h1] (c1) {heap block};
+\node[sl,minimum width=1.2cm,right=0pt of c1] (t1) {slack};
+\node[pg,right=0pt of t1] (h2) {PROT\_NONE};
+\draw[->,rvred,line width=0.8pt] ([xshift=2mm]c1.south west) to[out=-120,in=-60] node[lab,below,text=rvred]{before the start $\Rightarrow$ SIGSEGV} ([xshift=-3mm]h1.south east);
+\node[box,draw=rvlightblue,text width=16.2cm,align=left,anchor=north west] at (-0.65,-1.15)
+ {Linked into \code{tests/fftdump} for the guard builds of \code{scripts/check\_numpy.py}. Every \code{malloc} is a fresh \code{mmap}; freed blocks are unmapped at once
+  (a use after free traps too). The script first checks that a deliberate one-element over-read (\code{GUARD\_SELFTEST=1}) dies with SIGSEGV. Stand-in for
+  AddressSanitizer, which does not start under qemu-riscv64 user mode; it covers out-of-bounds accesses to heap blocks, not undefined behaviour in general.};
+\end{tikzpicture}

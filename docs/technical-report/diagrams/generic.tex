@@ -1,0 +1,16 @@
+% drive_g (pocketfft_rvv.h, the vector version of pocketfft's passg): four sweeps, all vector loops.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  st/.style={box,text width=3.05cm,align=left,minimum height=2.15cm,anchor=north},
+  num/.style={step=rvblue}]
+\node[st,newbox] (s1) at (0,0) {\textbf{1. symmetric sums}\\ $\mathrm{CH}(i,k,j),\mathrm{CH}(i,k,ip{-}j) = \mathrm{CC}(i,j,k)\pm\mathrm{CC}(i,ip{-}j,k)$\\[2pt] lanes along $i$ (unit stride) if $\mathtt{ido}\ge(\mathrm{vlmax}{+}1)/2$, else along $k$ (strided)};
+\node[st,newbox] (s2) at (3.55,0) {\textbf{2. DC term}\\ $\mathrm{CX2}(ik,0)=\sum_{j<(ip+1)/2}\mathrm{CH2}(ik,j)$\\[2pt] one vector loop over the flattened index $ik<\mathtt{ido}\cdot l_1$};
+\node[st,newbox] (s3) at (7.1,0) {\textbf{3. the $ip\times ip$ rotation}\\ for each output plane $l$: accumulate $\mathrm{wal}[jl].r\cdot\mathrm{CH2}(ik,j)$ and $\mathrm{wal}[jl].i\cdot\mathrm{CH2}(ik,ip{-}j)$; accumulators stay in registers};
+\node[st,newbox] (s4) at (10.65,0) {\textbf{4. combine and twiddle}\\ $(\mathrm{CX}(j)\pm\mathrm{CX}(ip{-}j))\cdot\mathrm{WA}$; $i=0$ column along $k$; mode A / B rule as in \code{drive}};
+\foreach \a/\bb in {s1/s2,s2/s3,s3/s4} \draw[flow] (\a.east) -- (\bb.west);
+\foreach \a/\n in {s1/1,s2/2,s3/3,s4/4} \node[num] at ([yshift=0.5mm]\a.north west) {\n};
+\node[box,draw=rvlightblue,text width=13.6cm,align=left,anchor=north west] at (-1.55,-2.45)
+ {Same algorithm and the same use of \code{cc} as scratch space as the scalar \code{passg}; the caller (\code{passg\_d}) prepares
+  \code{wal[j]} $=e^{\pm2\pi\mathrm{i}j/ip}$ (conjugated for the forward transform). The sweeps are accumulate-and-store loops with at most
+  8 live register groups, so the pass runs at \lmul{} 4 (\code{POCKETFFT\_RVV\_LMULG}). The real generic pass \code{rg<T0,LM>} has the
+  same shape on the half-complex layout: pairs $(i,i{+}1)$ as nf\,=\,2 segments, mirrored columns as negative-stride segment stores.};
+\end{tikzpicture}

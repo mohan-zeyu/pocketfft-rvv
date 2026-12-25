@@ -1,0 +1,37 @@
+\begin{tikzpicture}[node distance=4mm and 3mm, font=\sffamily\footnotesize]
+% users
+\node[okbox,minimum width=3.3cm,minimum height=0.9cm] (np) {\code{np.fft.fft / rfft}\\[-1pt]{\scriptsize NumPy}};
+\node[okbox,minimum width=3.3cm,minimum height=0.9cm,right=3mm of np] (pt) {\code{torch.fft.fft / rfft}\\[-1pt]{\scriptsize PyTorch CPU (no MKL)}};
+\node[okbox,minimum width=3.3cm,minimum height=0.9cm,right=3mm of pt] (itk) {ITK FFT filters\\[-1pt]{\scriptsize 1-D and N-D images}};
+\node[oldbox,minimum width=3.3cm,minimum height=0.9cm,right=3mm of itk,dashed] (sp) {\code{scipy.fft}\\[-1pt]{\scriptsize via ducc0}};
+% glue
+\node[oldbox,below=5mm of np,minimum width=3.3cm,text width=3.1cm] (npg) {\code{\_pocketfft\_umath.cpp}\\[-1pt]{\scriptsize submodule \code{33ae5dc} (2024-03)\\[-2pt]pre-RVV, no plan cache}};
+\node[oldbox,below=5mm of pt,minimum width=3.3cm,text width=3.1cm] (ptg) {\code{SpectralOps.cpp}\\[-1pt]{\scriptsize \code{0fa0ef5} (2024-11)\\[-2pt]pre-RVV, \code{nthreads}=1}};
+\node[oldbox,below=5mm of itk,minimum width=3.3cm,text width=3.1cm] (itkg) {\code{itkPocketFFT*.hxx}\\[-1pt]{\scriptsize \code{c90e55b} (2026-06)\\[-2pt]post-PR\,\#31}};
+\node[oldbox,below=5mm of sp,minimum width=3.3cm,text width=3.1cm,dashed] (spg) {ducc0 \code{cfftp/rfftp}\\[-1pt]{\scriptsize separate code base;\\[-2pt]out of scope (future work)}};
+\foreach \a/\b in {np/npg,pt/ptg,itk/itkg,sp/spg} \draw[flow] (\a) -- (\b);
+% pocketfft
+\node[draw=rvaxis,fill=rvgreyfill,rounded corners=3pt,minimum width=11.0cm,minimum height=0.75cm,below=7mm of ptg.south west,anchor=north west,xshift=-1.0cm] (api)
+   {\textbf{pocketfft public API}\quad \code{c2c / r2c / c2r}\quad\textperiodcentered\quad \code{detail::get\_plan + plan->exec}};
+\draw[flow] (npg.south) -- (npg.south |- api.north);
+\draw[flow] (ptg.south) -- (ptg.south |- api.north);
+\draw[flow] (itkg.south) -- (itkg.south |- api.north);
+\node[newbox,below=6mm of api.south west,anchor=north west,xshift=0.3cm,minimum width=5.5cm,minimum height=1.2cm,text width=5.3cm] (one)
+   {\textbf{every line: single 1-D transforms and the lines of batched / N-D calls}\\ scalar on RISC-V today $\rightarrow$ \textbf{RVV intrinsics passes} (this work)};
+\node[oldbox,right=4mm of one,minimum width=4.6cm,minimum height=1.2cm,text width=4.4cm] (bat)
+   {\textbf{upstream batched path} (groups of \code{VLEN<T>}, 256-bit generic vectors, PR\,\#31): switched off on RISC-V when the kernels are compiled in};
+\draw[newflow] (api.south -| one.north) -- (one.north);
+\draw[dashedflow] (api.south -| bat.north) -- (bat.north);
+% hardware
+\node[draw=rvgrey,fill=white,rounded corners=2pt,below=6mm of one.south west,anchor=north west,minimum width=10.4cm,minimum height=0.65cm] (hw)
+   {RISC-V RVV 1.0 cores: \VLEN{} 128 (C920v2) \textperiodcentered{} 256 (X60, X100) \textperiodcentered{} 512 (X280) \textperiodcentered{} 1024 --- \emph{one binary}};
+\draw[newflow] (one.south) -- (one.south |- hw.north);
+\draw[dashedflow] (bat.south) -- (bat.south |- hw.north);
+% legend
+\node[okbox,anchor=north west,minimum width=0.4cm,minimum height=0.3cm,inner sep=0pt] (l1) at ([yshift=-3mm]hw.south west) {};
+\node[anchor=west,lab] (t1) at (l1.east) {consumer};
+\node[newbox,anchor=west,minimum width=0.4cm,minimum height=0.3cm,inner sep=0pt] (l2) at ([xshift=4mm]t1.east) {};
+\node[anchor=west,lab] (t2) at (l2.east) {added by this work};
+\node[oldbox,anchor=west,minimum width=0.4cm,minimum height=0.3cm,inner sep=0pt] (l3) at ([xshift=4mm]t2.east) {};
+\node[anchor=west,lab] at (l3.east) {existing, unchanged};
+\end{tikzpicture}

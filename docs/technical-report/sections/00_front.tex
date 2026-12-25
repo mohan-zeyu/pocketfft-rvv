@@ -1,0 +1,80 @@
+% ------------------------------------------------------------------ title page
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[rvnavy] (current page.north west) rectangle ([yshift=-9.6cm]current page.north east);
+  \fill[rvblue] (current page.north west) rectangle ([xshift=0.32cm,yshift=-9.6cm]current page.north west);
+  % strip-mined "vector lanes" as decoration: chunks of vl = 4, 4, 4, 3 and a bar strip
+  \foreach \i/\h in {0/0.9,1/1.6,2/0.7,3/2.1,4/1.2,5/2.6,6/0.8,7/1.9,8/0.6,9/2.3,10/1.3,11/0.9,12/1.8,13/1.1,14/1.5}{
+    \fill[white,opacity=0.13] ([xshift=13.4cm+\i*0.405cm,yshift=-9.6cm]current page.north west) rectangle ++(0.3,\h);}
+  \foreach \i in {0,...,14}{
+    \pgfmathsetmacro\op{\i<4 ? 0.5 : (\i<8 ? 0.34 : (\i<12 ? 0.22 : 0.12))}
+    \fill[white,opacity=\op] ([xshift=13.4cm+\i*0.405cm,yshift=-6.35cm]current page.north west) rectangle ++(0.3,0.3);}
+  \node[anchor=north west,inner sep=0pt,text=rvlightblue,font=\sffamily\small\bfseries]
+    at ([xshift=2.25cm,yshift=-2.0cm]current page.north west)
+    {RISC-V VECTOR 1.0 \,$\cdot$\, FAST FOURIER TRANSFORM \,$\cdot$\, TECHNICAL REPORT};
+  \node[anchor=north west,inner sep=0pt] at ([xshift=2.25cm,yshift=-2.9cm]current page.north west)
+    {{\sffamily\color{white}\fontsize{34}{38}\selectfont\bfseries pocketfft\enspace}%
+     {\sffamily\colorbox{rvblue}{\color{white}\fontsize{30}{34}\selectfont\bfseries RVV}}};
+  \node[anchor=north west,inner sep=0pt,text=white,font=\sffamily\large,align=left,text width=10.6cm]
+    at ([xshift=2.25cm,yshift=-4.75cm]current page.north west)
+    {A vector-length-agnostic RISC-V Vector backend for the FFT inside NumPy, PyTorch and ITK};
+  \node[anchor=north west,inner sep=0pt,text=rvlightblue,font=\sffamily\footnotesize]
+    at ([xshift=2.25cm,yshift=-6.55cm]current page.north west)
+    {every pass vectorised \quad$\cdot$\quad one binary with and without V, \vlen{} 128--1024 \quad$\cdot$\quad
+     no API change};
+  \node[anchor=north west,inner sep=0pt,text=rvlightblue,font=\sffamily\scriptsize,align=left]
+    at ([xshift=2.25cm,yshift=-7.6cm]current page.north west)
+    {pocketfft \code{cpp} upstream 4d865cb $\cdot$ NumPy 33ae5dc / PyTorch 0fa0ef5 / ITK c90e55b vendored copies\\
+     branch \code{claude/magical-lamport-poy2p4}, results as of commit 6b12aae, November 2026};
+\end{tikzpicture}
+\vspace*{8.2cm}
+
+\begin{keybox}[Abstract]
+\small
+pocketfft is the header-only C++ FFT that \code{numpy.fft}, \code{torch.fft} on CPU and ITK vendor; on RISC-V
+everything it executes is scalar. This report describes a vector-length-agnostic RVV~1.0 intrinsics backend for it:
+every pass a transform can execute (complex radix 2, 3, 4, 5, 7, 8, 11 and generic, real radix 2--5 and generic),
+Bluestein's multiplications, twiddle generation, copies and half-complex repacking, with batched calls going line by
+line through the same kernels. A unit compiled with V uses the kernels directly; a unit compiled for plain
+\code{rv64gc}, the baseline of most distributions, carries them with \code{target("arch=+v")} and selects them at run
+time, so one binary serves CPUs with and without V. Under QEMU the kernel needs 2.5\x\ to 13\x\ fewer instructions than
+the scalar build at \vlen{} 256 over 19 lengths and 3.2\x\ to 24\x\ at \vlen{} 512; a complete \code{numpy.fft} call in
+Ubuntu's NumPy with only its FFT module rebuilt needs 2.42\x\ fewer (geometric mean of 19 calls). Results agree with
+NumPy and FFTW to rounding. These are instruction counts, not times: no RISC-V hardware was available.
+\end{keybox}
+\newpage
+
+% ------------------------------------------------------------------ at a glance
+\section*{Results at a glance}
+\markboth{Results at a glance}{}
+\addcontentsline{toc}{section}{Results at a glance}
+\noindent\tile{Kernel, 19 lengths, \vlen{} 256}{2.5--13\x}{fewer instructions than the scalar build (clang~19.1, double; \figref{fig:headline})}\hfill
+\tile{Kernel per \vlen{}, $n=65{,}536$}{9.8\x}{at \vlen{} 512; 2.5\x\ at 128, 5.0\x\ at 256: halving per doubling}\hfill
+\tile{Factors 7, 11 and primes}{4.1\x}{for $n=7^4$ at \vlen{} 256; 44{,}100: 4.3\x; the prime 4099: 3.9\x}\hfill
+\tile{Whole \code{numpy.fft} call}{2.42\x}{geometric mean of 19 calls at \vlen{} 256; 1.52\x--5.27\x\ (GCC~14.2, \code{-O2})}
+
+\vspace{5pt}
+\noindent\tile{Batched calls}{1.5--5.1\x}{fewer instructions than upstream's 256-bit generic vectors, in every measured shape}\hfill
+\tile{vs x86-64 AVX2 build}{3.9\x}{fewer kernel instructions than the same library on x86-64, $n=4096$, \vlen{} 256 (clang~23)}\hfill
+\tile{CPUs with and without V}{1 binary}{an \code{rv64gc} build runs the kernels where V exists and scalar code elsewhere}\hfill
+\tile{Accuracy}{$2.9{\cdot}10^{-16}$}{worst relative error against \code{numpy.fft} (double): the scalar build's, up to rounding}
+
+\vspace{4pt}
+\begin{figure}[!htbp]\centering
+\plot{fig_headline}
+\caption{Kernel instructions (\code{plan->exec} on a cached plan, NumPy's per-row path) of 19 lengths chosen to exercise
+every pass, relative to the scalar build of the same compiler: clang~19.1, double, one binary at three vector lengths.
+The value at \vlen{} 512 is printed. QEMU instruction counts are a trend indicator, not time
+(\secref{sec:perf-caveats}).}\label{fig:headline}
+\src{\file{results/lengths\_insns.csv}}
+\end{figure}
+
+\begin{rules}{What is delivered}
+\small
+\file{pocketfft\_hdronly.h} (upstream 4d865cb + hooks), \file{pocketfft\_rvv.h} and \file{pocketfft\_rvv\_real.h} (the
+backend), a single-file form and patch in \file{dist/}, tests, measurement scripts and CI. All performance numbers are
+QEMU 11.1.3 instruction counts; the compilers behind each number are listed once, in \secref{sec:perf-method}.
+\end{rules}
+\newpage
+{\small\setlength{\parskip}{0pt}\tableofcontents}
+\newpage

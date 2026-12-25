@@ -1,0 +1,42 @@
+% split re/im complex arithmetic: twmul (forward) and rot90
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=4mm and 6mm]
+\tikzset{reg/.style={draw=white,minimum width=1.25cm,minimum height=0.48cm,font=\scriptsize\ttfamily,inner sep=0pt},
+         op/.style={draw=rvviolet,fill=rvviolet!10,rounded corners=2pt,font=\scriptsize\ttfamily,minimum width=1.9cm,minimum height=0.5cm,inner sep=1pt}}
+\node[font=\sffamily\footnotesize\bfseries,anchor=west] at (-0.7,1.0) {(a) \code{twmul<fwd>}: $a\cdot\overline{w}$ in four instructions};
+\node[reg,fill=rvblue!35] (ar) at (0,0) {a.re};
+\node[reg,fill=rvorange!35] (ai) at (0,-0.65) {a.im};
+\node[reg,fill=rvblue!20] (wr) at (0,-1.5) {w.re};
+\node[reg,fill=rvorange!20] (wi) at (0,-2.15) {w.im};
+\node[op] (m1) at (2.8,0) {vfmul.vv};
+\node[op] (f1) at (5.2,0) {vfmacc.vv};
+\node[op] (m2) at (2.8,-1.5) {vfmul.vv};
+\node[op] (f2) at (5.2,-1.5) {vfnmsac.vv};
+\node[reg,fill=rvblue!35] (rr) at (7.4,0) {re};
+\node[reg,fill=rvorange!35] (ri) at (7.4,-1.5) {im};
+\draw[flow] (ar.east) -- (m1.west); \draw[flow] (wr.east) -- ([yshift=-1mm]m1.west);
+\draw[flow] (m1) -- (f1);
+\draw[flow] (ai.east) to[out=0,in=200] ([yshift=-1mm]f1.west);
+\draw[flow] (wi.east) to[out=0,in=220] ([yshift=-2mm]f1.south west);
+\draw[flow] (ai.east) to[out=-10,in=160] (m2.west); \draw[flow] (wr.east) -- ([yshift=-1mm]m2.west);
+\draw[flow] (m2) -- (f2);
+\draw[flow] (ar.east) to[out=-20,in=150] ([yshift=1mm]f2.north west);
+\draw[flow] (wi.east) to[out=0,in=200] ([yshift=-1mm]f2.west);
+\draw[flow] (f1) -- (rr); \draw[flow] (f2) -- (ri);
+\node[lab,anchor=north] at (4.0,-2.35) {re = a.re$\cdot$w.re + a.im$\cdot$w.im;\quad im = a.im$\cdot$w.re $-$ a.re$\cdot$w.im};
+\node[lab,anchor=north,text=rvmuted,text width=8.2cm] at (4.0,-2.75) {backward ($a\cdot w$): same four instructions with the roles of \code{vfmacc}/\code{vfnmsac} swapped -- chosen at compile time};
+% rot90
+\begin{scope}[xshift=9.7cm]
+\node[font=\sffamily\footnotesize\bfseries,anchor=west] at (-0.6,1.0) {(b) \code{rot90<fwd>}: $\times(-\mathrm{i})$};
+\node[reg,fill=rvblue!35] (xr) at (0,0) {a.re};
+\node[reg,fill=rvorange!35] (xi) at (0,-0.65) {a.im};
+\node[op,minimum width=1.3cm] (ng) at (2.1,-0.65) {vfneg.v};
+\node[reg,fill=rvblue!35] (yr) at (4.1,0) {re};
+\node[reg,fill=rvorange!35] (yi) at (4.1,-0.65) {im};
+\draw[flow] (xi.east) to[out=20,in=180] (yr.west);
+\draw[flow] (xr.east) to[out=-20,in=150] (ng.west);
+\draw[flow] (ng) -- (yi);
+\node[lab,anchor=north,text width=4.7cm] at (2.0,-1.25) {(re, im) $\leftarrow$ (a.im, $-$a.re): a register \emph{renaming} plus one negation. Conjugation itself costs no instruction.};
+\node[font=\sffamily\footnotesize\bfseries,anchor=west] at (-0.6,-2.75) {(c) instruction cost};
+\node[anchor=north west,lab,align=left] at (-0.6,-2.95) {\begin{tabular}{@{}ll@{}}complex add / sub & 2\\ complex $\times$ twiddle & 4\\ $\times(\pm\mathrm{i})$ & 1\\ $\times e^{\pm\mathrm{i}\pi/4}$ (radix 8) & 4 (2 add/sub + 2 \code{.vf})\end{tabular}};
+\end{scope}
+\end{tikzpicture}

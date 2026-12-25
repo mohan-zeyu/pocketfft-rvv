@@ -1,0 +1,117 @@
+\needspace{12\baselineskip}
+\section{Verification}\label{sec:verif}
+
+\begin{keybox}[Verdict]
+Every case of every check passes the criterion $\max_i|\mathrm{out}_i-\mathrm{ref}_i|/\max_i|\mathrm{ref}_i|\le10^{-5}$
+by about ten orders of magnitude in double precision and two in single precision. The RVV results equal the scalar
+build's up to FMA rounding and are bit-identical across vector lengths. A CPU without V runs the scalar code of the
+same binary, and no kernel reads or writes outside its buffers.
+\end{keybox}
+
+\subsection{Method}
+
+\paragraph{Oracles} (a) \code{numpy.fft} on the x86-64 host, fed the same input file that \file{tests/fftdump.cpp} used
+under QEMU and wrote its output next to (\file{tests/compare\_numpy.py}); (b) FFTW 3.3.11 in double precision, built for
+plain \code{rv64gc} and linked into \file{tests/fft\_check.cpp}, a reference that runs on a board and contains none of
+the code under test; (c) the scalar build of the same header (\code{-DPOCKETFFT\_NO\_RVV}) on bit-identical inputs,
+which isolates what the RVV code changes; (d) an exact long-double / double-double reference for the real passes
+(\file{tests/test\_real.cpp}); (e) NumPy's own test suite inside a distribution's NumPy (\secref{sec:numpy-distro}).
+
+\paragraph{Metric and inputs} Per transform the rubric's $\max|\mathrm{out}-\mathrm{ref}|/\max|\mathrm{ref}|$ (pass iff
+$\le10^{-5}$) and the relative $L_2$ error; for the scalar comparison the element-wise difference with thresholds
+$10^{-12}$ (double) and $10^{-4}$ (float), four orders above the expected rounding differences, so a wrong lane, stride,
+twiddle or sign fails loudly. Inputs come from integer LCGs seeded from the case parameters and are identical on every
+machine; float inputs are the double samples rounded to float.
+
+\paragraph{Programs and CPUs} \figref{fig:verif2} shows the builds and emulated CPUs: the dispatch build (whose
+\code{rv64gc} binary must take the RVV path where V exists and the scalar path where it does not), the whole-program
+build, the dispatch build with guard pages, and a build without RVV code; QEMU 11.1.3 at \vlen{} 128, 256, 512 and 1024,
+without V, and with \code{POCKETFFT\_DISABLE\_RVV} set. Because every loop is strip-mined, a different \vlen{} changes
+the chunking of every pass and the mode-A/B decision, so identical results across \vlen{}s check the VLA code paths.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{verification2}}
+\caption{The NumPy matrix (four builds on six emulated CPU configurations against \code{numpy.fft}), the batched
+check, NumPy's own tests in a distribution's NumPy, and the CI workflow (clang 19.1 and GCC 14.2).}\label{fig:verif2}
+\end{figure}
+
+\subsection{The evidence}
+
+\begin{table}[!htbp]\centering\footnotesize
+\caption{The correctness checks and their results (\file{docs/correctness-report.md} \S3, \S4). Worst error =
+$\max|\mathrm{out}-\mathrm{ref}|/\max|\mathrm{ref}|$, double / float.}\label{tab:checks}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{1.7cm}X
+  >{\raggedright\arraybackslash}p{2.1cm}r>{\raggedright\arraybackslash}p{1.9cm}@{}}
+\toprule
+check & header & scope & compilers & cases & worst error\\\midrule
+NumPy matrix (\file{check\_numpy.py}) & 1b61131 & 86 lengths 5--44{,}100 reaching every pass (powers of two, 3- and 5-smooth, $7^k$, $11^k$, products with 13/17/19/23, six Bluestein primes) $\times$ c2c fwd/bwd, r2c, c2r $\times$ double/float; 22 configurations & clang 19.1, GCC 14.2 & \cnTotal & \num{2.9e-16} / \num{1.6e-7}\\
+batched calls (\file{check\_batch.py}) & 1b61131 & 6 (rows, $n$) shapes, c2c and r2c along the last axis; per-row and generic-vector routes & clang 19.1, GCC 14.2 & \batchConfigs & \num{\batchWorst} / --\\
+NumPy's own tests & 1b61131 & \code{pytest --pyargs numpy.fft.tests} in Ubuntu 25.04's NumPy 2.2.3, FFT module rebuilt; 16 situations & GCC 14.2 & $16\times156$ & all pass, except the expected SIGILL\\
+FFTW (\file{fft\_check}) & 2e99710, d1a003c & 85 lengths 1--$2^{20}$; 1-D, batched, strided 3/2, in place; 13 configurations incl.\ scalar and x86-64 & clang 23.1, GCC 15.3 & $13\times1080$ & \num{1.4e-15} / \num{3.7e-7}\\
+NumPy dumps & 3b58513--d1a003c & up to 37 lengths, c2c/r2c/c2r, four sets & clang 23.1, GCC 15.3 & 4,802 & \num{2.7e-16} / \num{1.2e-7}\\
+exact reference & real-pass branch & r2c, c2r, 226 lengths 1--65536 & clang 23.1, GCC 15.3 & $6\times904$ & all pass\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\tabref{tab:checks} lists the checks. The FFTW, dump and exact-reference checks ran on headers that contained the
+complex radix-2/3/4/5/8 and real radix-2--5 kernels, twiddles, copies and repacking; the NumPy matrix covers every
+kernel of the current header, including radix 7, 11, the generic passes and Bluestein's multiplications, and was run on
+the header of 1b61131 (a run on 0305346 gave a byte-identical result file).
+
+\begin{figure}[!htbp]\centering
+\plot{fig_check_numpy}
+\caption{The NumPy matrix: (a) worst error per length over all 22 configurations, (b) worst error per configuration and
+the number of passing cases. The configurations are indistinguishable, including the CPU without V and the guard-page
+runs (clang 19.1, GCC 14.2).}\label{fig:check-numpy}
+\src{\file{results/check\_numpy.csv}}
+\end{figure}
+
+\paragraph{What the NumPy matrix establishes} (\figref{fig:check-numpy}) \emph{A CPU without V runs the dispatch build}
+(a whole-program V binary dies there with SIGILL, exit 132); the \code{POCKETFFT\_DISABLE\_RVV} row shows the run-time
+switch. \emph{\vlen{} 1024} is covered with both compilers. \emph{The outputs are bit-identical across \vlen{} 128 to 1024}
+for the dispatch builds: \cnSameGcc{} of \cnKeysGcc{} cases with GCC, \cnSameClang{} of \cnKeysClang{} with clang,
+including the generic passes, whose loop shape depends on \vlen{}. \emph{Guard pages} (\figref{fig:guardpages}): in the
+guard builds every heap block is its own mapping between inaccessible pages, placed against the trailing page in one run
+and the leading page in another, so an out-of-bounds access in any kernel ends the run with SIGSEGV; the script first
+checks that a deliberate over-read does trap. This stands in for AddressSanitizer, which does not start under
+qemu-riscv64 user mode.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{guardpages}}
+\caption{The guard-page allocator \file{tests/guard\_malloc.cpp}: (a) block against the trailing guard page, (b)
+against the leading one (\code{GUARD\_FRONT}).}\label{fig:guardpages}
+\end{figure}
+
+\begin{figure}[!htbp]\centering
+\plot{fig_margin}
+\caption{Worst error of the RVV builds per oracle against the $10^{-5}$ criterion. FFTW and scalar build: clang 23.1,
+\vlen{} 256; \code{numpy.fft} and batched calls: clang 19.1 and GCC 14.2; Ubuntu module: GCC 14.2, rebuilt module
+against the shipped one. Single-precision errors are the float32 rounding of pocketfft itself.}\label{fig:margin}
+\src{\file{results/correctness\_riscv64\_clang23-rvv-vlen256.csv}, \file{results/check\_numpy.csv},
+\file{results/batch\_insns.csv}, \file{results/numpy\_distro\_accuracy.csv}}
+\end{figure}
+
+\paragraph{The scalar build as reference} Against FFTW the RVV build has the same worst cases as the scalar build of the
+same compiler (clang 23.1 at \vlen{} 256: \num{\corrWorstRvvDouble} / \num{\corrWorstRvvFloat} against
+\num{\corrWorstScalarDouble} / \num{\corrWorstScalarFloat}); of the \corrPairsDouble{} double cases with non-zero error in
+both builds, \corrPairsEqDouble{} have exactly the scalar error, \corrPairsGtDouble{} a slightly larger and
+\corrPairsLtDouble{} a slightly smaller one. The element-wise RVV-vs-scalar differences are $10^{-17}$--$10^{-16}$
+(double) and $10^{-9}$--$5\cdot10^{-8}$ (float) and reach \num{\corrWorstDumpDouble} / \num{\corrWorstDumpFloat} only
+for the 65537-point Bluestein transform; they come from FMA contraction and summation order. The per-case results at
+\vlen{} 128, 256 and 512 agree in every column for all \corrIdentical{} of \corrTotal{} cases.
+
+\paragraph{NumPy's own tests} The dispatch-mode module passes all 156 tests on a CPU without V and at \vlen{} 128 to
+1024; the count of executed \code{vset*} instructions (zero without V, 6.3 to 9.0 million with V) shows that the tests
+exercise the kernels. The module compiled with V everywhere passes at every \vlen{} and dies with SIGILL without V in
+the first test that performs a transform -- the reason mode (b) exists (\file{results/numpy\_distro\_tests.csv}).
+
+\paragraph{CI} \file{.github/workflows/ci.yml} runs on every push with Ubuntu 24.04 packages (GCC 14, clang 19, QEMU 8.2,
+NumPy): the quick tier of the NumPy matrix (20 lengths, 2,240 cases: both build modes, \vlen{} 128--1024, no V, guard
+pages), the batched check, the same test program on x86-64 and AArch64, and a check that \file{dist/} is current.
+
+
+
+\paragraph{Open items} PyTorch's \code{test\_spectral\_ops.py} (\code{libtorch\_cpu.so} could not be rebuilt here);
+sanitizer builds (ASan does not start under qemu-riscv64 user mode, valgrind has no RVV support; the guard pages cover
+heap out-of-bounds accesses only); and the correctness gate on a board (\secref{sec:hardware}).

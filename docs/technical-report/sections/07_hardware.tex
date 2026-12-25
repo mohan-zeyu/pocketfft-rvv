@@ -1,0 +1,33 @@
+\needspace{12\baselineskip}
+\section{Hardware evaluation protocol}\label{sec:hardware}
+
+No RISC-V board was available, so every speed number in this report is an instruction count. The repository contains
+the procedure that turns the counts into times (\file{docs/hardware-run-guide.md}). Candidate machines are a SpacemiT K1
+board (X60, \vlen{} 256, the best-documented RVV~1.0 core, with \code{perf} counters) and an SG2044 (C920v2, \vlen{} 128)
+or K3 (X100, \vlen{} 256) system; a core without V (P550, U74) is the negative test of the dispatch build, and RVV 0.7.1
+parts (SG2042, TH1520) run its scalar code because their kernels do not report V. Prerequisites: Linux\,$\ge$\,6.5 with
+V allowed, \code{performance} governor, a pinned core other than 0, $\ge$\,5 launches of $\ge$\,0.5\,s, and \code{perf
+stat} cycles and instructions on $N$ and $2N$ repetitions -- the instruction difference must match the QEMU count, and
+the cycle ratio is the speed-up.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{hw_ab}}
+\caption{The one-binary A/B procedure: one \code{rv64gc} dispatch build, a correctness gate with the board's compilers,
+then the same file with and without \code{POCKETFFT\_DISABLE\_RVV}.}\label{fig:hw-ab}
+\end{figure}
+
+\begin{lstlisting}[style=sh]
+# correctness gate first, with the board's compilers
+RV_GXX=g++ RV_CLANGXX=clang++ python3 scripts/check_numpy.py --native --quick
+clang++ -O3 -std=c++17 -march=rv64gc -I. bench/fft_bench.cpp -o fft_bench
+# run A: RVV kernels; run B: the same file with the scalar passes
+taskset -c 2 ./fft_bench --type double --kind c2c-fwd --n 4096 --mode plan --trials 11
+POCKETFFT_DISABLE_RVV=1 taskset -c 2 ./fft_bench --type double --kind c2c-fwd --n 4096 --mode plan --trials 11
+perf stat -e cycles,instructions -r 5 taskset -c 2 ./fft_bench --type double --kind c2c-fwd --n 4096 --reps 200 --trials 1
+\end{lstlisting}
+
+Both runs execute the same file, loader layout and scalar code outside the kernels, so the difference is the kernels
+alone (\figref{fig:hw-ab}). Run B includes the \code{enabled()} guards; for the cost of shipping the dispatch build the
+baseline is a \code{-DPOCKETFFT\_NO\_RVV} build (\secref{sec:perf-dispatch}). Per machine the report should give
+ns/transform, speed-up, cycles and instructions per transform, IPC and GFLOP/s ($5n\log_2 n$ for c2c), for powers of two,
+$2^a3^b5^c$, 7 and 11 mixes and a Bluestein prime.

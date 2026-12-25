@@ -1,0 +1,48 @@
+\needspace{12\baselineskip}
+\section{How it was developed}\label{sec:dev}
+
+The design is the result of fifteen measured steps (\figref{fig:steps}; \file{docs/design.md} \S3). The first version
+was \emph{slower} than the scalar build: written against a generic helper layer with ordinary \code{inline} members, it
+compiled with GCC 15 to out-of-line helpers and butterflies, about 400 instructions and 19 \code{vsetvli} per
+\code{bf4} call (step 0). The same source with clang 23 was already 2.2\x\ better than scalar, which located the problem
+in code generation, not in the algorithm (step 1); forced inlining, precomputed base pointers and compile-time access
+patterns halved the kernel for both compilers (step 2). Two experiments failed: two strided stores instead of one segment
+store cost 2.5--5\,\% (step 3), and lowering LMUL or changing GCC flags did not help (steps 4, 5). Step 9 found GCC's
+remaining excess with an instruction-class plugin (\file{harness/rvvclass.c}): both compilers executed the same 42,081
+vector floating-point instructions for the $n=4096$ kernel, but GCC added 31\,k whole-register moves and 8.8\,k
+\code{vsetvl}, the signature of its pre-allocation scheduler hoisting loads and spilling; disabling that scheduler per
+entry point (\code{POCKETFFT\_RVV\_NOSCHED}) cut GCC's kernel by 32\,\%. Steps 6, 7 and 10 vectorised the code around
+the passes, which NumPy and PyTorch run on every call; steps 8 and 14 the real passes. Step 11 introduced the dispatch
+build; with V it executes the same instructions as the whole-program build (clang 19.1: 69,564 against 69,560 for the
+$n=4096$ kernel). Step 12 forced the kernel lambdas inline, which GCC 14 had emitted as calls: GCC's radix-5 lengths
+improved 1.7\x--2.5\x\ ($5^5$: 246,505 $\rightarrow$ 100,812). Step 13 added the radix-7, radix-11 and generic kernels and
+Bluestein's multiplications; \figref{fig:dev-before-after} compares an earlier version of the header that lacked them
+with the current one.
+
+\begin{figure}[!htbp]\centering
+\resizebox{\textwidth}{!}{\diagram{steps}}
+\caption{The development steps (\file{docs/design.md} \S3). Green: kept improvement; red/orange: regression or negative
+experiment; grey: neutral; violet: diagnostic; blue: new build mode. Steps 0--10 were measured with clang 23.1 and GCC 15.3
+(API or kernel, $n=4096$, \vlen{} 256 unless stated), steps 11--14 with clang 19.1 and GCC 14.2.}\label{fig:steps}
+\end{figure}
+
+\begin{figure}[!htbp]\centering
+\plot{fig_dev_before_after}
+\caption{Kernel instructions relative to scalar for the 19 lengths: an earlier version of the header (commit
+\code{a583b75}, whole-program V build), which had no RVV kernels for radix 7, 11, the generic passes and Bluestein's
+multiplications, against the current header (dispatch build). Lengths built from 2, 3 and 5 only do not move; $n=7^4$
+goes from 0.88\x\ (more instructions than scalar) to 4.1\x. clang 19.1, double, \vlen{} 256.}\label{fig:dev-before-after}
+\src{\file{results/lengths\_insns\_before.csv}, \file{results/lengths\_insns.csv}}
+\end{figure}
+
+\begin{rules}{Rules distilled from the steps}
+\begin{enumerate}[leftmargin=1.3em,itemsep=0pt]
+\item Measure both compilers from the first day; GCC's handling of RVV tuple types is not representative of the algorithm.
+\item Make every access pattern a compile-time property, so butterfly bodies contain no run-time tests.
+\item Never let a helper or lambda that takes an RVV tuple type be a call: force inlining.
+\item An instruction count that goes down when one store is replaced by two signals register-allocation trouble.
+\item Plan construction and copies matter as much as the passes for the calls NumPy and PyTorch make.
+\item Count many lengths, not only powers of two: the earlier header was slower than scalar on $7^4$.
+\item Do not assume the target has V: per-function target attributes and one run-time check reach distribution builds.
+\end{enumerate}
+\end{rules}

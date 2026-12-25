@@ -1,0 +1,23 @@
+% The distribution-NumPy experiment (docs/numpy-distro.md): one module replaced in an overlay, five variants, situations.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  v/.style={box,text width=3.35cm,align=left,minimum height=0.95cm}]
+\node[inbox,text width=3.2cm,align=left] (sys) at (0,0) {\textbf{sysroot}: Ubuntu 25.04 riscv64 packages (SHA256 pinned, \code{dpkg-deb -x}); CPython 3.13.3, NumPy 2.2.3; never written to};
+\node[box,text width=3.2cm,align=left] (ov) at (0,-2.05) {\textbf{overlay}: private copy of the \code{numpy} package with exactly one file replaced, \code{fft/\_pocketfft\_umath*.so}; first on \code{PYTHONPATH}};
+\draw[flow] (sys) -- (ov);
+\node[font=\sffamily\footnotesize\bfseries,text=rvnavy,anchor=west] at (2.25,0.85) {module variants (GCC 14.2, distribution flags)};
+\node[v,oldbox] (m1) at (4.3,0.1) {\textbf{distro}: file from the package};
+\node[v,oldbox] (m2) at (4.3,-1.0) {\textbf{stock-rebuild}: NumPy's vendored header, same flags (control)};
+\node[v,oldbox] (m3) at (4.3,-2.1) {\textbf{norvv}: this header, \code{-DPOCKETFFT\_NO\_RVV}};
+\node[v,newbox] (m4) at (8.0,-0.45) {\textbf{rvv}: this header, \code{-march=rv64gc}: dispatch build, the form an rv64gc distribution could ship};
+\node[v,newbox] (m5) at (8.0,-1.65) {\textbf{rvv-march-v}: whole unit with V; needs a CPU with V};
+\draw[rvgrey,line width=0.6pt] (ov.east) -- (2.3,-2.05);
+\draw[rvgrey,line width=0.6pt] (2.3,0.1) -- (2.3,-2.85) -- (6.25,-2.85) -- (6.25,-0.45);
+\foreach \m in {m1,m2,m3} \draw[flow] (2.3,0 |- \m.west) -- (\m.west);
+\draw[flow] (6.25,-0.45) -- (m4.west);
+\draw[flow] (6.25,-1.65) -- (m5.west);
+\node[font=\sffamily\footnotesize\bfseries,text=rvnavy,anchor=west] at (10.1,0.85) {under QEMU 11.1.3};
+\node[box,text width=3.5cm,align=left,anchor=north west] (t) at (10.1,0.45) {\textbf{tests}: \code{pytest --pyargs numpy.fft.tests} (156 tests) on no V, \vlen{} 128/256/512/1024};
+\node[box,text width=3.5cm,align=left,anchor=north west] (cn) at (10.1,-0.8) {\textbf{counts}: 19 whole \code{numpy.fft} calls, $(\mathrm{insns}(N)-\mathrm{insns}(1))/(N{-}1)$, Python and plan construction included};
+\node[box,text width=3.5cm,align=left,anchor=north west] (ac) at (10.1,-2.3) {\textbf{outputs} vs the distro module: 37 arrays, limit $10^{-12}$ / $10^{-5}$};
+\draw[flow] (9.7,-1.05) -- (t.west); \draw[flow] (9.7,-1.05) -- (cn.west); \draw[flow] (9.7,-1.05) -- (ac.west);
+\end{tikzpicture}

@@ -1,0 +1,25 @@
+\needspace{12\baselineskip}
+\section{Limitations}\label{sec:limits}
+
+\begin{table}[H]\centering\small
+\caption{Limitations and what mitigates them (\file{docs/design.md} \S7).}\label{tab:limits}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}X@{}}
+\toprule
+limitation & status / mitigation\\\midrule
+No hardware timing; all speed numbers are QEMU instruction counts & board protocol ready (\secref{sec:hardware}); counts can over- or understate cycles (\secref{sec:perf-caveats})\\
+Small transforms gain little & $n=64$: 2.5\x\ in the kernel but 1.2\x--1.4\x\ through the public calls; a length threshold in the dispatch is one comparison\\
+Whole \code{numpy.fft} calls gain less than the kernel & 1.52\x--5.27\x\ at \vlen{} 256 (geometric mean 2.42\x): Python, NumPy and plan construction are unchanged scalar code\\
+GCC behind clang & GCC 14.2 needs 1.7\x\ clang 19.1's kernel instructions on powers of two and 2.2\x--2.6\x\ on radix 11 (spills); correct everywhere; clang recommended for complex-heavy use\\
+Cost of the dispatch build without V & up to +2.6\,\% (clang) and +4.8\,\% (GCC, public \code{c2c}); \code{POCKETFFT\_RVV\_NO\_DISPATCH} for builds that never run without V\\
+Plan construction partly scalar & factorisation and Bluestein's chirp table and its transform; \code{r2c} of the prime 4099 gains 3.0\x\ where the kernel gains 3.9\x; \code{POCKETFFT\_CACHE\_SIZE} removes the cost for repeated lengths\\
+DCT/DST, \code{long double} & DCT/DST inherit the real passes through \code{rfftp::exec} but were not measured; \code{long double} stays scalar\\
+$n=2^{20}$ efficiency & 3.8\x\ against 4.8\x\ at $2^{16}$ (\vlen{} 256); cause not isolated; memory-bound on hardware anyway\\
+Tuning for counts, not cores & LMUL per radix chosen for instruction count; \code{POCKETFFT\_RVV\_LMUL*} to re-tune with cycles\\
+Untested consumers and parts & PyTorch not tested end to end; RVV 0.7.1 parts excluded (they run the scalar code)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Results are not bit-identical to the scalar build: FMA contraction and summation order differ, typically by $10^{-17}$
+(double) and $10^{-8}$ (float) relative, below the disagreement between the reference libraries themselves
+(\secref{sec:verif}). Misaligned vector accesses do not occur (every access is element-aligned).

@@ -1,0 +1,30 @@
+% Structure of bf7 / bf11 (pocketfft_rvv.h, pocketfft's pass7 / pass11), drawn for ip = 7, h = 3.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\scriptsize,
+  cin/.style={box,fill=rvfill,draw=rvblue,minimum width=1.25cm,font=\scriptsize\ttfamily},
+  sd/.style={box,fill=rvvioletfill,draw=rvviolet,minimum width=1.9cm},
+  acc/.style={box,fill=rvyellow,draw=rvorange,text width=4.3cm,align=left,font=\sffamily\tiny},
+  cout/.style={box,fill=rvgreenfill,draw=rvgreen,minimum width=1.5cm,font=\scriptsize\ttfamily}]
+\node[cin] (c0) at (0,0) {CC(0)};
+\foreach \j/\y in {1/-1.1,2/-2.3,3/-3.5}{
+  \pgfmathtruncatemacro\jc{7-\j}
+  \node[cin] (a\j) at (0,\y) {CC(\j)};
+  \node[cin] (b\j) at (1.45,\y) {CC(\jc)};
+  \node[sd] (s\j) at (3.75,\y) {$s_\j$, $d_\j$};
+  \draw[flow] (a\j.east) to[out=0,in=180] (s\j.west);
+  \draw[flow] (b\j.east) -- (s\j.west);
+}
+\node[lab,text width=3.2cm,align=left,anchor=north] at (3.5,-4.0) {$s_j=\mathrm{CC}(j)+\mathrm{CC}(ip{-}j)$\\ $d_j=\mathrm{CC}(j)-\mathrm{CC}(ip{-}j)$\\ 6 complex vectors for $ip=7$, 10 for $ip=11$};
+\node[cout] (o0) at (11.6,0) {CH(0)};
+\draw[flow] (c0.east) -- node[lab,above,pos=0.6]{$\mathrm{CC}(0)+\sum_j s_j$} (o0.west);
+\foreach \u/\y in {1/-1.1,2/-2.3,3/-3.5}{
+  \pgfmathtruncatemacro\uc{7-\u}
+  \node[acc] (k\u) at (7.35,\y) {\textbf{step} $u=\u$: $c_a=\mathrm{CC}(0)+\sum_j \cos(2\pi uj/7)\,s_j$\\ $c_b=\mathrm{i}\sum_j \sin(2\pi uj/7)\,d_j$ \quad (FMA chains)};
+  \node[cout] (p\u) at (11.6,\y+0.3) {CH(\u)};
+  \node[cout] (q\u) at (11.6,\y-0.3) {CH(\uc)};
+  \draw[flow] (k\u.east) -- node[lab,above]{$+$} (p\u.west);
+  \draw[flow] (k\u.east) -- node[lab,below]{$-$} (q\u.west);
+}
+\foreach \j in {1,2,3} \foreach \u in {1,2,3} \draw[rvlightgrey,line width=0.4pt] (s\j.east) -- (k\u.west);
+\node[lab,text width=4.2cm,align=left,anchor=north west] at (5.4,-4.15) {each step: \code{.vf} FMAs with the constants of the scalar macros in their order; outputs $u$ and $ip{-}u$ multiplied by $\mathrm{WA}(u{-}1,i)$ / $\mathrm{WA}(ip{-}u{-}1,i)$ through \code{twm}; the lambda is \code{always\_inline} (step 12)};
+\node[lab,text width=1.9cm,align=left,anchor=north] at (11.6,-4.15) {twiddled outputs, as in \code{bf4}};
+\end{tikzpicture}
