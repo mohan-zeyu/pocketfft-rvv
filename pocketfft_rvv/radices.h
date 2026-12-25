@@ -19,6 +19,7 @@ struct radices
 
   explicit radices(size_t length) : n(length), count(0), top(0)
     {
+    f[0] = 1;  // for n = 1: radix_any with radix 1 copies its input
     if (n == 0) return;
     size_t rest = n, twos = 0;
     for (; rest % 2 == 0; rest /= 2)
@@ -40,7 +41,7 @@ struct radices
     std::reverse(f + first_odd, f + count);
 
     if (twos == 1) f[count++] = 2;
-    if (n == 1) f[count++] = 1;  // radix_any with radix 1 copies its input
+    if (n == 1) count = 1;
     }
   };
 
