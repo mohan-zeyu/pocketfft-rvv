@@ -27,7 +27,7 @@ class complex_line_plan
     }
   complex_line_plan(size_t n, way w)
       : mix((w.sums || (w.conv != 0)) ? mixed_radix_plan<T0>() : mixed_radix_plan<T0>(radices(n))),
-        prime(w.sums ? n : 0),
+        prime(w.sums ? prime_plan<T0>(n) : prime_plan<T0>()),
         blue(w.conv != 0 ? new bluestein_plan<T0>(n, w.conv) : nullptr),
         d(blue ? blue->im_distance() : scratch_distance<T0>(n))
     {
