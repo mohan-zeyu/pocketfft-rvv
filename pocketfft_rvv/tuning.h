@@ -95,6 +95,22 @@ constexpr size_t max_dct_length()
   {
   return 1024 / sizeof(T0);
   }
+// The same for type 4 of even length, which is a complex transform of half the length
+template<typename T0>
+constexpr size_t max_dct4_length()
+  {
+  return max_dct_length<T0>() / 2;
+  }
+
+// Real transforms of odd length and cosine and sine transforms of types 2 and 3 gain less from lock
+// step than others. They need so many lines, however these lie.
+constexpr size_t min_lines_for_small_gain() { return 4; }
+
+// A vector costs the same however few lines are in it. So lines that lie side by side have to fill
+// more than half a vector, and long ones that must be transposed more than three quarters of the
+// lanes of all vectors that they need.
+constexpr bool fill_half(size_t lines, size_t lanes) { return 2 * lines > lanes; }
+constexpr bool fill_three_quarters(size_t lines, size_t lanes) { return 4 * lines > 3 * lanes; }
 
 // ---- memory ----
 

@@ -7,6 +7,7 @@
 template<typename T>
 struct constants
   {
+  static constexpr T sqrt2() { return T(1.414213562373095048801688724209698L); }
   static constexpr T sqrt_half() { return T(0.707106781186547524400844362104849L); }
 
   static constexpr T sin1_3() { return T(0.8660254037844386467637231707529362L); }
