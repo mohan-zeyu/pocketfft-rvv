@@ -22,6 +22,7 @@ Cases (n = transform length):
   rfft_f32 np.fft.rfft(x, norm="ortho")   x float32
   irfft_c64 np.fft.irfft(X, n)            X complex64
 """
+
 import sys
 
 import numpy as np
@@ -51,31 +52,49 @@ def make_case(case, n):
         x = rng.standard_normal((BATCH_ROWS, n)) + 1j * rng.standard_normal((BATCH_ROWS, n))
         return (lambda a: np.fft.fft(a, axis=-1)), (x,)
     if case == "fft_c64":
-        x = (rng.standard_normal(n).astype(np.float32) + 1j * rng.standard_normal(n).astype(np.float32))
+        x = rng.standard_normal(n).astype(np.float32) + 1j * rng.standard_normal(n).astype(
+            np.float32
+        )
         return (lambda a: np.fft.fft(a, norm="ortho")), (x.astype(np.complex64),)
     if case == "rfft_f32":
-        return (lambda a: np.fft.rfft(a, norm="ortho")), (rng.standard_normal(n).astype(np.float32),)
+        return (lambda a: np.fft.rfft(a, norm="ortho")), (
+            rng.standard_normal(n).astype(np.float32),
+        )
     if case == "irfft_c64":
         m = n // 2 + 1
-        x = (rng.standard_normal(m).astype(np.float32) + 1j * rng.standard_normal(m).astype(np.float32))
+        x = rng.standard_normal(m).astype(np.float32) + 1j * rng.standard_normal(m).astype(
+            np.float32
+        )
         return np.fft.irfft, (x.astype(np.complex64), n)
     raise SystemExit("unknown case %r" % case)
 
 
 def cmd_run(case, n, reps):
     import numpy.fft._pocketfft_umath as ext
+
     f, args = make_case(case, n)
     out = None
     for _ in range(reps):
         out = f(*args)
     # a checksum keeps the work observable; the module path documents what was measured
-    print("module=%s case=%s n=%d reps=%d dtype=%s shape=%s checksum=%.17g"
-          % (ext.__file__, case, n, reps, out.dtype, "x".join(map(str, out.shape)),
-             float(np.abs(out).sum())), flush=True)
+    print(
+        "module=%s case=%s n=%d reps=%d dtype=%s shape=%s checksum=%.17g"
+        % (
+            ext.__file__,
+            case,
+            n,
+            reps,
+            out.dtype,
+            "x".join(map(str, out.shape)),
+            float(np.abs(out).sum()),
+        ),
+        flush=True,
+    )
 
 
 def cmd_dump(path):
     import numpy.fft._pocketfft_umath as ext
+
     res = {}
     for n in LENGTHS:
         for case in DOUBLE_CASES + SINGLE_CASES:
@@ -98,7 +117,10 @@ def cmd_compare(ref_path, new_path, label, csv_path=None):
         if a.shape != b.shape or a.dtype != b.dtype:
             err, ok = float("nan"), False
         else:
-            err = float(np.max(np.abs(b.astype(np.complex128) - a.astype(np.complex128))) / np.max(np.abs(a)))
+            err = float(
+                np.max(np.abs(b.astype(np.complex128) - a.astype(np.complex128)))
+                / np.max(np.abs(a))
+            )
             ok = err <= tol
         bad += not ok
         rows.append((label, case, int(n), str(a.dtype), err, tol, "ok" if ok else "FAIL"))
@@ -106,8 +128,11 @@ def cmd_compare(ref_path, new_path, label, csv_path=None):
     worst_s = max((r[4] for r in rows if r[5] == TOL_SINGLE), default=0.0)
     for r in rows:
         print("%s %-9s n=%-6d %-10s max_rel_err=%.3e tol=%g %s" % r)
-    print("%s: %d arrays, max relative error double %.3e (limit %g), single %.3e (limit %g), failures %d"
-          % (label, len(rows), worst_d, TOL_DOUBLE, worst_s, TOL_SINGLE, bad), flush=True)
+    print(
+        "%s: %d arrays, max relative error double %.3e (limit %g), single %.3e (limit %g), failures %d"
+        % (label, len(rows), worst_d, TOL_DOUBLE, worst_s, TOL_SINGLE, bad),
+        flush=True,
+    )
     if csv_path:
         with open(csv_path, "w") as f:
             f.write("comparison,case,n,dtype,max_rel_err,tolerance,status\n")

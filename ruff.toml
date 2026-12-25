@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# Linter and formatter of the Python files (`make lint`, `make format`).
+line-length = 100
+target-version = "py312"
+extend-exclude = ["build"]
+
+[lint]
+select = ["B", "C4", "E", "F", "I", "PIE", "RUF", "SIM", "UP", "W"]

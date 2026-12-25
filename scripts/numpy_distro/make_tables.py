@@ -8,6 +8,7 @@ Blocks are delimited by  <!-- BEGIN GENERATED name -->  and  <!-- END GENERATED 
 Every figure printed here is read from results/numpy_distro_{packages,builds,tests,counts,accuracy}.csv;
 nothing is computed except the quotients and extrema stated in the column headers.
 """
+
 import csv
 import os
 import re
@@ -28,8 +29,10 @@ def rows(name):
 
 def table(header, body, align=None):
     align = align or ["l"] + ["r"] * (len(header) - 1)
-    out = ["| " + " | ".join(header) + " |",
-           "|" + "|".join(":---" if a == "l" else "---:" for a in align) + "|"]
+    out = [
+        "| " + " | ".join(header) + " |",
+        "|" + "|".join(":---" if a == "l" else "---:" for a in align) + "|",
+    ]
     out += ["| " + " | ".join(str(c) for c in r) + " |" for r in body]
     return "\n".join(out)
 
@@ -46,26 +49,78 @@ def block_packages():
 
 def block_builds():
     r = rows("numpy_distro_builds.csv")
-    body = [(x["variant"], x["header"], ("`%s`" % x["march"]) if x["march"] else "-", x["defines"] or "-", x["vector_insns_static"],
-             x["module_bytes"], "`%s`" % x["module_sha256"][:16]) for x in r]
-    return table(["variant", "pocketfft header", "-march", "defines", "vector instructions in the file (static)",
-                  "size (bytes)", "module SHA256 (first 16 hex digits)"], body, ["l", "l", "l", "l", "r", "r", "l"])
+    body = [
+        (
+            x["variant"],
+            x["header"],
+            ("`%s`" % x["march"]) if x["march"] else "-",
+            x["defines"] or "-",
+            x["vector_insns_static"],
+            x["module_bytes"],
+            "`%s`" % x["module_sha256"][:16],
+        )
+        for x in r
+    ]
+    return table(
+        [
+            "variant",
+            "pocketfft header",
+            "-march",
+            "defines",
+            "vector instructions in the file (static)",
+            "size (bytes)",
+            "module SHA256 (first 16 hex digits)",
+        ],
+        body,
+        ["l", "l", "l", "l", "r", "r", "l"],
+    )
 
 
 def block_tests():
     r = rows("numpy_distro_tests.csv")
     body = []
     for x in r:
-        body.append((x["variant"], x["cpu"], x["outcome"], x["passed"], x["failed"], x["errors"], x["skipped"],
-                     x["exit_status"], fmt_int(x["vset_insns_executed"]), "`%s`" % x["module_sha256"][:16],
-                     "`%s`" % x["log"]))
-    return table(["module", "emulated CPU", "outcome", "passed", "failed", "errors", "skipped", "exit status",
-                  "vset* instructions executed", "imported module SHA256 (first 16)", "log"], body,
-                 ["l", "l", "l", "r", "r", "r", "r", "r", "r", "l", "l"])
+        body.append(
+            (
+                x["variant"],
+                x["cpu"],
+                x["outcome"],
+                x["passed"],
+                x["failed"],
+                x["errors"],
+                x["skipped"],
+                x["exit_status"],
+                fmt_int(x["vset_insns_executed"]),
+                "`%s`" % x["module_sha256"][:16],
+                "`%s`" % x["log"],
+            )
+        )
+    return table(
+        [
+            "module",
+            "emulated CPU",
+            "outcome",
+            "passed",
+            "failed",
+            "errors",
+            "skipped",
+            "exit status",
+            "vset* instructions executed",
+            "imported module SHA256 (first 16)",
+            "log",
+        ],
+        body,
+        ["l", "l", "l", "r", "r", "r", "r", "r", "r", "l", "l"],
+    )
 
 
 CASE_ORDER = ["fft", "rfft", "irfft", "fft2d"]
-CASE_LABEL = {"fft": "`fft` c128", "rfft": "`rfft` f64", "irfft": "`irfft` c128", "fft2d": "`fft(axis=-1)` (64, n) c128"}
+CASE_LABEL = {
+    "fft": "`fft` c128",
+    "rfft": "`rfft` f64",
+    "irfft": "`irfft` c128",
+    "fft2d": "`fft(axis=-1)` (64, n) c128",
+}
 
 
 def count_index():
@@ -77,7 +132,7 @@ def count_index():
 
 def keys_in_order(idx):
     seen = []
-    for (v, c, k, n) in idx:
+    for v, c, k, n in idx:
         if (k, n) not in seen:
             seen.append((k, n))
     return sorted(seen, key=lambda kn: (CASE_ORDER.index(kn[0]), 0))  # stable: keeps CSV order of n
@@ -97,11 +152,16 @@ def counts_by_vlen(variant):
     idx = count_index()
     cpus = ["vlen128", "vlen256", "vlen512"]
     body = []
-    for (k, n) in keys_in_order(idx):
-        body.append([CASE_LABEL[k], n, cell(idx, "distro", "vlen256", k, n, False)] +
-                    [cell(idx, variant, c, k, n) for c in cpus])
-    return table(["call", "n", "distro module"] + ["%s module, VLEN %s" % (variant, c[4:]) for c in cpus], body,
-                 ["l", "r", "r", "r", "r", "r"])
+    for k, n in keys_in_order(idx):
+        body.append(
+            [CASE_LABEL[k], n, cell(idx, "distro", "vlen256", k, n, False)]
+            + [cell(idx, variant, c, k, n) for c in cpus]
+        )
+    return table(
+        ["call", "n", "distro module"] + ["%s module, VLEN %s" % (variant, c[4:]) for c in cpus],
+        body,
+        ["l", "r", "r", "r", "r", "r"],
+    )
 
 
 def block_counts_main():
@@ -115,19 +175,39 @@ def block_counts_march_v():
 def block_counts_controls():
     idx = count_index()
     body = []
-    for (k, n) in keys_in_order(idx):
-        body.append([CASE_LABEL[k], n,
-                     cell(idx, "distro", "novec", k, n, False),
-                     cell(idx, "distro", "vlen256", k, n, False),
-                     cell(idx, "stock-rebuild", "vlen256", k, n),
-                     cell(idx, "norvv", "vlen256", k, n),
-                     cell(idx, "rvv", "novec", k, n)])
-    return table(["call", "n", "distro, no V", "distro, VLEN 256", "stock-rebuild, VLEN 256", "norvv, VLEN 256",
-                  "rvv, no V"], body, ["l", "r", "r", "r", "r", "r", "r"])
+    for k, n in keys_in_order(idx):
+        body.append(
+            [
+                CASE_LABEL[k],
+                n,
+                cell(idx, "distro", "novec", k, n, False),
+                cell(idx, "distro", "vlen256", k, n, False),
+                cell(idx, "stock-rebuild", "vlen256", k, n),
+                cell(idx, "norvv", "vlen256", k, n),
+                cell(idx, "rvv", "novec", k, n),
+            ]
+        )
+    return table(
+        [
+            "call",
+            "n",
+            "distro, no V",
+            "distro, VLEN 256",
+            "stock-rebuild, VLEN 256",
+            "norvv, VLEN 256",
+            "rvv, no V",
+        ],
+        body,
+        ["l", "r", "r", "r", "r", "r", "r"],
+    )
 
 
 def block_counts_summary():
-    r = [x for x in rows("numpy_distro_counts.csv") if x["distro_over_variant"] and x["variant"] != "distro"]
+    r = [
+        x
+        for x in rows("numpy_distro_counts.csv")
+        if x["distro_over_variant"] and x["variant"] != "distro"
+    ]
     groups = {}
     for x in r:
         groups.setdefault((x["variant"], x["cpu"]), []).append(x)
@@ -140,11 +220,30 @@ def block_counts_summary():
         for val in q:
             gm *= val
         gm **= 1.0 / len(q)
-        body.append((v, c, len(q), "%.2fx (%s, n = %s)" % (float(lo["distro_over_variant"]), lo["case"], lo["n"]),
-                     "%.2fx" % gm, "%.2fx (%s, n = %s)" % (float(hi["distro_over_variant"]), hi["case"], hi["n"]),
-                     sum(1 for x in xs if int(x["insns_per_call"]) > int(x["distro_insns_per_call"]))))
-    return table(["module", "emulated CPU", "cases", "smallest ratio", "geometric mean", "largest ratio",
-                  "cases with more instructions"], body, ["l", "l", "r", "l", "r", "l", "r"])
+        body.append(
+            (
+                v,
+                c,
+                len(q),
+                "%.2fx (%s, n = %s)" % (float(lo["distro_over_variant"]), lo["case"], lo["n"]),
+                "%.2fx" % gm,
+                "%.2fx (%s, n = %s)" % (float(hi["distro_over_variant"]), hi["case"], hi["n"]),
+                sum(1 for x in xs if int(x["insns_per_call"]) > int(x["distro_insns_per_call"])),
+            )
+        )
+    return table(
+        [
+            "module",
+            "emulated CPU",
+            "cases",
+            "smallest ratio",
+            "geometric mean",
+            "largest ratio",
+            "cases with more instructions",
+        ],
+        body,
+        ["l", "l", "r", "l", "r", "l", "r"],
+    )
 
 
 def block_counts_noise():
@@ -158,12 +257,23 @@ def block_counts_noise():
         "- rows in `results/numpy_distro_counts.csv`: %d; rows whose two REPS=1 runs gave the identical count: %d"
         % (len(r), exact),
         "- largest difference between the two REPS=1 runs of a row: %s instructions (%s, %s, %s, n = %s)"
-        % (fmt_int(str(abs(int(worst_abs["insns_1"]) - int(worst_abs["insns_1_repeat"])))), worst_abs["variant"],
-           worst_abs["cpu"], worst_abs["case"], worst_abs["n"]),
+        % (
+            fmt_int(str(abs(int(worst_abs["insns_1"]) - int(worst_abs["insns_1_repeat"])))),
+            worst_abs["variant"],
+            worst_abs["cpu"],
+            worst_abs["case"],
+            worst_abs["n"],
+        ),
         "- largest `noise_per_call / insns_per_call`: %.3f %% (%s, %s, %s, n = %s: %s of %s instructions per call)"
-        % (100.0 * int(worst_rel["noise_per_call"]) / max(1, int(worst_rel["insns_per_call"])), worst_rel["variant"],
-           worst_rel["cpu"], worst_rel["case"], worst_rel["n"], fmt_int(worst_rel["noise_per_call"]),
-           fmt_int(worst_rel["insns_per_call"])),
+        % (
+            100.0 * int(worst_rel["noise_per_call"]) / max(1, int(worst_rel["insns_per_call"])),
+            worst_rel["variant"],
+            worst_rel["cpu"],
+            worst_rel["case"],
+            worst_rel["n"],
+            fmt_int(worst_rel["noise_per_call"]),
+            fmt_int(worst_rel["insns_per_call"]),
+        ),
     ]
     return "\n".join(lines)
 
@@ -179,11 +289,28 @@ def block_accuracy():
         g["n"] += 1
     body = []
     for (v, c), g in groups.items():
-        body.append((v, c, g["n"], "%.2e" % max(g["d"]) if g["d"] else "n/a",
-                     "%.2e" % max(g["s"]) if g["s"] else "n/a", g["fail"]))
-    return table(["module", "emulated CPU", "arrays compared", "max rel. error, double (limit 1e-12)",
-                  "max rel. error, single (limit 1e-5)", "arrays over the limit"], body,
-                 ["l", "l", "r", "r", "r", "r"])
+        body.append(
+            (
+                v,
+                c,
+                g["n"],
+                "%.2e" % max(g["d"]) if g["d"] else "n/a",
+                "%.2e" % max(g["s"]) if g["s"] else "n/a",
+                g["fail"],
+            )
+        )
+    return table(
+        [
+            "module",
+            "emulated CPU",
+            "arrays compared",
+            "max rel. error, double (limit 1e-12)",
+            "max rel. error, single (limit 1e-5)",
+            "arrays over the limit",
+        ],
+        body,
+        ["l", "l", "r", "r", "r", "r"],
+    )
 
 
 BLOCKS = {
@@ -206,7 +333,9 @@ def main():
         return 0
     text = open(DOC, encoding="utf-8").read()
     for name, fn in BLOCKS.items():
-        pat = re.compile(r"(<!-- BEGIN GENERATED %s -->\n).*?(<!-- END GENERATED %s -->)" % (name, name), re.S)
+        pat = re.compile(
+            r"(<!-- BEGIN GENERATED %s -->\n).*?(<!-- END GENERATED %s -->)" % (name, name), re.S
+        )
         if not pat.search(text):
             sys.stderr.write("marker for block %r not found in %s\n" % (name, DOC))
             return 1

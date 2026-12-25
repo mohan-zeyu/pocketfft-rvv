@@ -10,6 +10,7 @@ Everything is taken from the environment when set, otherwise from what an Ubuntu
   PLUGIN_INSN  QEMU TCG plugin libinsn.so        (only for instruction counts; no default on PATH)
   JOBS         parallel emulator processes       (default: number of CPUs)
 """
+
 import os
 import shutil
 import subprocess
@@ -29,7 +30,9 @@ def _first(*names):
 GXX = os.environ.get("RV_GXX") or _first("riscv64-linux-gnu-g++-14", "riscv64-linux-gnu-g++")
 CLANGXX = os.environ.get("RV_CLANGXX") or _first("clang++-23", "clang++-20", "clang++-19")
 QEMU = os.environ.get("QEMU_RV") or _first("/opt/qemu/bin/qemu-riscv64", "qemu-riscv64")
-PLUGIN_INSN = os.environ.get("PLUGIN_INSN") or _first("/home/user/env/qemu-11.1.3/build/tests/tcg/plugins/libinsn.so")
+PLUGIN_INSN = os.environ.get("PLUGIN_INSN") or _first(
+    "/home/user/env/qemu-11.1.3/build/tests/tcg/plugins/libinsn.so"
+)
 JOBS = int(os.environ.get("JOBS", os.cpu_count() or 2))
 
 # name -> (compiler argv prefix, description). "dispatch": the translation unit has no V, the kernels carry
@@ -40,13 +43,25 @@ if GXX:
     BUILDS["gcc-dispatch"] = [GXX, "-march=rv64gc" + EXT]
     BUILDS["gcc-whole"] = [GXX, "-march=rv64gcv" + EXT]
     BUILDS["gcc-scalar"] = [GXX, "-march=rv64gc" + EXT, "-DPOCKETFFT_NO_RVV"]
-    BUILDS["gcc-guard"] = BUILDS["gcc-dispatch"]            # + tests/guard_malloc.cpp (scripts/check_numpy.py)
+    BUILDS["gcc-guard"] = BUILDS[
+        "gcc-dispatch"
+    ]  # + tests/guard_malloc.cpp (scripts/check_numpy.py)
 if CLANGXX:
     BUILDS["clang-guard"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gc" + EXT]
     BUILDS["clang-dispatch"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gc" + EXT]
     BUILDS["clang-whole"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gcv" + EXT]
-    BUILDS["clang-scalar"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gc" + EXT, "-DPOCKETFFT_NO_RVV"]
-    BUILDS["clang-auto"] = [CLANGXX, "--target=riscv64-linux-gnu", "-march=rv64gcv" + EXT, "-DPOCKETFFT_NO_RVV"]
+    BUILDS["clang-scalar"] = [
+        CLANGXX,
+        "--target=riscv64-linux-gnu",
+        "-march=rv64gc" + EXT,
+        "-DPOCKETFFT_NO_RVV",
+    ]
+    BUILDS["clang-auto"] = [
+        CLANGXX,
+        "--target=riscv64-linux-gnu",
+        "-march=rv64gcv" + EXT,
+        "-DPOCKETFFT_NO_RVV",
+    ]
 
 
 def cpu(v):
@@ -56,12 +71,23 @@ def cpu(v):
 
 def version(cmd):
     try:
-        return subprocess.run([cmd, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+        return subprocess.run(
+            [cmd, "--version"], capture_output=True, text=True
+        ).stdout.splitlines()[0]
     except Exception:
         return "?"
 
 
-def build(names, outdir, src="tests/fftdump.cpp", exe="fftdump", include=None, extra=None, first=None, flags=("-O3",)):
+def build(
+    names,
+    outdir,
+    src="tests/fftdump.cpp",
+    exe="fftdump",
+    include=None,
+    extra=None,
+    first=None,
+    flags=("-O3",),
+):
     """compile src for the given build names, in parallel; returns {name: path}.
     include: directory holding pocketfft_hdronly.h (default: the repository root)
     extra: {name: [more source or object files or options]} for that build, first: the same, but before src"""
@@ -69,14 +95,24 @@ def build(names, outdir, src="tests/fftdump.cpp", exe="fftdump", include=None, e
     procs = {}
     for n in names:
         out = os.path.join(outdir, f"{exe}_{n}")
-        tmp = f"{out}.tmp{os.getpid()}"      # link to a private name, then rename: a concurrent run never sees a partial file
+        tmp = f"{out}.tmp{os.getpid()}"  # link to a private name, then rename: a concurrent run never sees a partial file
         cmd = BUILDS[n] + [*flags, "-std=c++17", "-static", "-I", include or ROOT]
-        if include:   # -include wins over the test's relative #include of the header
+        if include:  # -include wins over the test's relative #include of the header
             cmd += ["-include", os.path.join(include, "pocketfft_hdronly.h")]
-        cmd += [x if x.startswith("-") else os.path.join(ROOT, x) for x in (first or {}).get(n, []) + [src] + (extra or {}).get(n, [])] + ["-o", tmp]
-        if len(procs) >= JOBS:               # one compiler per job at a time
-            next(iter(p for *_, p in procs.values() if p.poll() is None), procs[next(iter(procs))][3]).wait()
-        procs[n] = (out, tmp, cmd, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+        cmd += [
+            x if x.startswith("-") else os.path.join(ROOT, x)
+            for x in (first or {}).get(n, []) + [src] + (extra or {}).get(n, [])
+        ] + ["-o", tmp]
+        if len(procs) >= JOBS:  # one compiler per job at a time
+            next(
+                iter(p for *_, p in procs.values() if p.poll() is None), procs[next(iter(procs))][3]
+            ).wait()
+        procs[n] = (
+            out,
+            tmp,
+            cmd,
+            subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True),
+        )
     res = {}
     for n, (out, tmp, cmd, p) in procs.items():
         log = p.communicate()[0]

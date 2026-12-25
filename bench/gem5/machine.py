@@ -5,6 +5,7 @@
 The defaults resemble a SpacemiT X60 (in order, VLEN 256, 32 KiB L1D, 512 KiB L2, 1.6 GHz).  Not a model of that core: gem5's generic
 MinorCPU with its default latencies.
 """
+
 import argparse
 
 import m5
@@ -20,32 +21,60 @@ p.add_argument("--l2ways", type=int, default=16)
 p.add_argument("--mem", default="DDR3_1600_8x8")
 p.add_argument("--clock", default="1.6GHz")
 p.add_argument("--prefetch", action="store_true", help="stride prefetchers in both caches")
-p.add_argument("--tagged", type=int, default=0, help="next-line prefetchers of this degree in both caches")
+p.add_argument(
+    "--tagged", type=int, default=0, help="next-line prefetchers of this degree in both caches"
+)
 p.add_argument("command", nargs=argparse.REMAINDER)
 a = p.parse_args()
 command = [c for c in a.command if c != "--"]
 
-s = System(clk_domain=SrcClockDomain(clock=a.clock, voltage_domain=VoltageDomain()), mem_mode="timing", mem_ranges=[AddrRange("1GiB")])
+s = System(
+    clk_domain=SrcClockDomain(clock=a.clock, voltage_domain=VoltageDomain()),
+    mem_mode="timing",
+    mem_ranges=[AddrRange("1GiB")],
+)
 s.cpu = {"minor": RiscvMinorCPU, "o3": RiscvO3CPU}[a.cpu]()
 s.cpu.isa = [RiscvISA(vlen=a.vlen, elen=64)]
 if a.cpu == "minor":
     # the default pool of functional units has none for segment accesses: a program with vlseg2 would wait for ever
     from m5.objects.BaseMinorCPU import *  # noqa: F401,F403
+
     vector = """UnitStrideLoad UnitStrideStore UnitStrideMaskLoad UnitStrideMaskStore StridedLoad StridedStore IndexedLoad IndexedStore
         UnitStrideFaultOnlyFirstLoad WholeRegisterLoad WholeRegisterStore UnitStrideSegmentedLoad UnitStrideSegmentedStore
         UnitStrideSegmentedFaultOnlyFirstLoad StrideSegmentedLoad StrideSegmentedStore""".split()
 
     class MemoryUnit(MinorFU):
-        opClasses = minorMakeOpClassSet(["MemRead", "MemWrite", "FloatMemRead", "FloatMemWrite"] + ["Simd" + v for v in vector])
+        opClasses = minorMakeOpClassSet(
+            ["MemRead", "MemWrite", "FloatMemRead", "FloatMemWrite"] + ["Simd" + v for v in vector]
+        )
         timings = [MinorFUTiming(description="Mem", srcRegsRelativeLats=[1], extraAssumedLat=2)]
         opLat = 1
 
-    s.cpu.executeFuncUnits = MinorFUPool(funcUnits=[MinorDefaultIntFU(), MinorDefaultIntFU(), MinorDefaultIntMulFU(), MinorDefaultIntDivFU(),
-                                                    MinorDefaultFloatSimdFU(), MinorDefaultPredFU(), MemoryUnit(), MinorDefaultMiscFU()])
+    s.cpu.executeFuncUnits = MinorFUPool(
+        funcUnits=[
+            MinorDefaultIntFU(),
+            MinorDefaultIntFU(),
+            MinorDefaultIntMulFU(),
+            MinorDefaultIntDivFU(),
+            MinorDefaultFloatSimdFU(),
+            MinorDefaultPredFU(),
+            MemoryUnit(),
+            MinorDefaultMiscFU(),
+        ]
+    )
 
 
 def cache(size, ways, latency, mshrs, targets):
-    return Cache(size=size, assoc=ways, tag_latency=latency, data_latency=latency, response_latency=1, mshrs=mshrs, tgts_per_mshr=targets, write_buffers=8)
+    return Cache(
+        size=size,
+        assoc=ways,
+        tag_latency=latency,
+        data_latency=latency,
+        response_latency=1,
+        mshrs=mshrs,
+        tgts_per_mshr=targets,
+        write_buffers=8,
+    )
 
 
 s.cpu.icache = cache("32KiB", 4, 1, 4, 8)
@@ -56,7 +85,7 @@ if a.prefetch:
     s.l2.prefetcher = StridePrefetcher(degree=8, latency=1)
 if a.tagged:
     s.cpu.dcache.prefetcher = TaggedPrefetcher(degree=a.tagged, latency=1)
-    s.l2.prefetcher = TaggedPrefetcher(degree=2*a.tagged, latency=1)
+    s.l2.prefetcher = TaggedPrefetcher(degree=2 * a.tagged, latency=1)
 s.l2bus = L2XBar()
 s.membus = SystemXBar()
 s.cpu.icache.cpu_side = s.cpu.icache_port

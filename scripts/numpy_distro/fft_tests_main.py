@@ -5,6 +5,7 @@ extension module was under test.
 Executed by run_tests.sh with the riscv64 CPython of the distribution sysroot under qemu-user.
 Lines starting with "ND_" are parsed by run_tests.sh; everything else is ordinary pytest output.
 """
+
 import hashlib
 import os
 import sys
@@ -16,6 +17,7 @@ def say(*a):
 
 def main(argv):
     import numpy
+
     say("ND_PYTHON", sys.version.replace("\n", " "))
     say("ND_NUMPY", numpy.__version__, numpy.__file__)
     try:
@@ -26,6 +28,7 @@ def main(argv):
         say("ND_CPU_ISA", "unavailable")
 
     import numpy.fft._pocketfft_umath as ext
+
     with open(ext.__file__, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()
     say("ND_MODULE_FILE", ext.__file__)
@@ -39,13 +42,21 @@ def main(argv):
         say("ND_MODULE_MAPPED", "unavailable")
 
     import numpy.fft.tests as tests
+
     say("ND_TESTS_DIR", os.path.dirname(tests.__file__))
 
     import pytest
 
     class Tally:
         def __init__(self):
-            self.n = {"passed": 0, "failed": 0, "skipped": 0, "error": 0, "xfailed": 0, "xpassed": 0}
+            self.n = {
+                "passed": 0,
+                "failed": 0,
+                "skipped": 0,
+                "error": 0,
+                "xfailed": 0,
+                "xpassed": 0,
+            }
 
         def pytest_runtest_logreport(self, report):
             xf = hasattr(report, "wasxfail")
@@ -56,7 +67,7 @@ def main(argv):
                     self.n["failed"] += 1
                 elif report.skipped:
                     self.n["xfailed" if xf else "skipped"] += 1
-            elif report.failed:                      # setup / teardown error
+            elif report.failed:  # setup / teardown error
                 self.n["error"] += 1
             elif report.when == "setup" and report.skipped:
                 self.n["xfailed" if xf else "skipped"] += 1

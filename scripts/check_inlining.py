@@ -8,6 +8,7 @@ This compiles bench/calls.cpp with run-time dispatch and lists the functions tha
 
     python3 scripts/check_inlining.py       (RV_GXX=<compiler>, see toolchain.py)
 """
+
 import collections
 import re
 import subprocess
@@ -16,8 +17,8 @@ import tempfile
 
 from toolchain import GXX, ROOT
 
-SMALL = 40                      # instructions
-ONCE_PER_ROW = "row_index::"    # called between two rows, where no vector registers are in use
+SMALL = 40  # instructions
+ONCE_PER_ROW = "row_index::"  # called between two rows, where no vector registers are in use
 
 
 def functions(disassembly):
@@ -37,22 +38,54 @@ def main():
     bad = 0
     for level in ("-O2", "-O3"):
         with tempfile.TemporaryDirectory() as d:
-            program = f"{d}/calls"          # linked, because only then the calls have names
-            subprocess.run([GXX, "-std=c++17", level, "-w", "-static", "-march=rv64gc", "-I", ROOT, f"{ROOT}/bench/calls.cpp", "-o", program], check=True)
-            code = functions(subprocess.run(["riscv64-linux-gnu-objdump", "-d", "-C", "--no-show-raw-insn", program], check=True, capture_output=True, text=True).stdout)
-        vector = {f for f, body in code.items() if "pocketfft" in f and any(re.match(r"v[ls]\w*e\d+\.v|vf\w+\.v", i) for i, _ in body)}
+            program = f"{d}/calls"  # linked, because only then the calls have names
+            subprocess.run(
+                [
+                    GXX,
+                    "-std=c++17",
+                    level,
+                    "-w",
+                    "-static",
+                    "-march=rv64gc",
+                    "-I",
+                    ROOT,
+                    f"{ROOT}/bench/calls.cpp",
+                    "-o",
+                    program,
+                ],
+                check=True,
+            )
+            code = functions(
+                subprocess.run(
+                    ["riscv64-linux-gnu-objdump", "-d", "-C", "--no-show-raw-insn", program],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout
+            )
+        vector = {
+            f
+            for f, body in code.items()
+            if "pocketfft" in f and any(re.match(r"v[ls]\w*e\d+\.v|vf\w+\.v", i) for i, _ in body)
+        }
         calls = collections.Counter()
         for f in vector:
             for instruction, rest in code[f]:
                 target = re.search(r"<([^+]*)>", rest) if instruction in ("jal", "call") else None
-                if target and len(code.get(target[1], ())) <= SMALL and "stack_chk" not in target[1]:
+                if (
+                    target
+                    and len(code.get(target[1], ())) <= SMALL
+                    and "stack_chk" not in target[1]
+                ):
                     calls[target[1]] += 1
         for f, n in calls.items():
             if ONCE_PER_ROW not in f:
                 bad += 1
                 print(f"{level}: {n} calls of {f}, {len(code[f])} instructions")
-        print(f"{level}: {len(vector)} functions with vector code, {sum(calls.values())} calls of small functions "
-              f"({sum(n for f, n in calls.items() if ONCE_PER_ROW in f)} once per row)")
+        print(
+            f"{level}: {len(vector)} functions with vector code, {sum(calls.values())} calls of small functions "
+            f"({sum(n for f, n in calls.items() if ONCE_PER_ROW in f)} once per row)"
+        )
         if len(vector) < 100:
             sys.exit("too few functions: is this a build with vector code?")
     sys.exit(bad != 0)

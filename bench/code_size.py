@@ -4,6 +4,7 @@ and plans of single lines in float, double and long double. Upstream's scalar co
 
     python3 bench/code_size.py      -> results/code_size.csv   (about 4 minutes)
 """
+
 import csv
 import os
 import resource
@@ -13,8 +14,8 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from toolchain import BUILDS, ROOT                  # noqa: E402
-from cycles import round2_headers                   # noqa: E402
+from toolchain import BUILDS, ROOT  # noqa: E402
+from cycles import round2_headers  # noqa: E402
 
 MODULE = """
 #include "pocketfft_hdronly.h"
@@ -39,11 +40,40 @@ def main():
             f.write(MODULE)
         for compiler, build in (("GCC", "gcc-dispatch"), ("clang", "clang-whole")):
             for level in ("-O2", "-O3"):
-                for code, headers, flags in (("scalar", ROOT, ["-DPOCKETFFT_NO_RVV"]), ("round 2", old, []), ("now", ROOT, [])):
+                for code, headers, flags in (
+                    ("scalar", ROOT, ["-DPOCKETFFT_NO_RVV"]),
+                    ("round 2", old, []),
+                    ("now", ROOT, []),
+                ):
                     before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime
-                    subprocess.run([*BUILDS[build], "-std=c++17", "-w", "-fPIC", level, *flags, "-I", headers, "-c", f"{d}/module.cpp", "-o", f"{d}/m.o"], check=True)
-                    seconds = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime-before
-                    size = subprocess.run(["riscv64-linux-gnu-size", f"{d}/m.o"], check=True, capture_output=True, text=True).stdout.split("\n")[1].split()[0]
+                    subprocess.run(
+                        [
+                            *BUILDS[build],
+                            "-std=c++17",
+                            "-w",
+                            "-fPIC",
+                            level,
+                            *flags,
+                            "-I",
+                            headers,
+                            "-c",
+                            f"{d}/module.cpp",
+                            "-o",
+                            f"{d}/m.o",
+                        ],
+                        check=True,
+                    )
+                    seconds = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime - before
+                    size = (
+                        subprocess.run(
+                            ["riscv64-linux-gnu-size", f"{d}/m.o"],
+                            check=True,
+                            capture_output=True,
+                            text=True,
+                        )
+                        .stdout.split("\n")[1]
+                        .split()[0]
+                    )
                     rows.append([compiler, build, level, code, size, f"{seconds:.1f}"])
                     print(*rows[-1], flush=True)
     with open(os.path.join(ROOT, "results", "code_size.csv"), "w", newline="") as f:
