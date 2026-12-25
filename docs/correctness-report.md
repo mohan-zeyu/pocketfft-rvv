@@ -47,8 +47,8 @@ pass.
 | `fftw` | lines up to 1,048,576 points, rows | FFTW 3.3.10 | 20,520 | 1.1e-15 | 3.4e-7 |
 | `arrays` | random shapes and layouts | scalar code | 28,868 | 7.6e-16 | 2.4e-7 |
 | `arrays` | single long lines | scalar code | 2,416 | 9.7e-16 | 2.5e-7 |
-| `arrays` | unusual uses of the header | section 5 | 47,236 |  |  |
-| `arrays` | allocations that fail | section 5 | 12,278 |  |  |
+| `arrays` | unusual uses of the header | usual calls | 47,236 |  |  |
+| `arrays` | allocations that fail | calls with enough memory | 12,278 |  |  |
 <!-- /gen -->
 
 The errors are the largest ones with the engine. In the first three rows, an error is the largest
@@ -132,8 +132,9 @@ These tests ran on Ubuntu 25.04's packages for riscv64, with registers of 128 to
 NumPy and SciPy only the FFT module was compiled again, with the engine; PyTorch got the extension.
 
 * **NumPy 2.2.3:** 156 of 156 tests of `numpy.fft` pass.
-* **PyTorch 2.6.0:** 324 of 324 tests of `torch.fft`, `torch.stft` and `torch.istft` pass, and 1,463
-  of 1,463 tests of the operators that use them, for example gradients and compiled functions.
+* **PyTorch 2.6.0:** 324 of 324 tests of `torch.fft`, `torch.stft` and `torch.istft` pass. With
+  registers of 256 bits, so do 1,463 of 1,463 tests of the operators that use them, for example
+  gradients and compiled functions. PyTorch skips 43 and 453 more, with and without the extension.
 * **SciPy 1.14.1:** 6,773 of 6,775 tests of `scipy.fft`, `scipy.fftpack` and the spectral part of
   `scipy.signal` pass.
 

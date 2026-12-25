@@ -104,7 +104,7 @@ that everything still fits an L2 cache of 512 KiB.)
 ## 6. Several lines
 
 With one lane per line, a transform needs neither permutations nor tables with an entry for each
-lane. If there are enough lines, every vector is full from the first pass to the last.
+lane. With many lines, nearly every vector is full from the first pass to the last.
 
 * **Format.** In scratch memory a row is a vector of real parts, a vector of imaginary parts, the
   next vector of real parts, and so on. So both parts of a number lie close together.

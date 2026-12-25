@@ -194,14 +194,18 @@ def rounding_errors(code: str, number: str) -> dict[str, float]:
 
 def float_cosines(module: str) -> dict[str, float]:
     """scipy_distro_float.csv: the mean error of each cosine and sine transform of float32."""
-    r = [r for r in rows("scipy_distro_float") if r["module"] == module and not r["note"]]
-    return {f"{y['transform']} {y['type']}": float(y["mean_error_1e-7"]) for y in r}
+    errors = {}
+    for transform in ("dct", "dst"):
+        for number in "1234":
+            r = row("scipy_distro_float", module=module, transform=transform, type=number, note="")
+            errors[f"{transform} {number}"] = float(r["mean_error_1e-7"])
+    return errors
 
 
 def strict_sine_test(module: str) -> tuple[str, str, str]:
-    """The note about SciPy's strictest test: own error, FFTW's error, difference of the two."""
-    notes = [r["note"] for r in rows("scipy_distro_float") if r["module"] == module and r["note"]]
-    own, fftw, difference = re.findall(r"\d+\.\d+", notes[0])
+    """SciPy's strictest test: the own error, FFTW's error, and the difference of the results."""
+    r = row("scipy_distro_float", module=module, transform="dst", type="3", lengths="1")
+    own, fftw, difference = re.findall(r"\d+\.\d+", r["note"])
     return own, fftw, difference
 
 
@@ -217,6 +221,20 @@ def project_tests(name: str, column: str, *modules: str) -> tuple[int, int]:
         raise Incomplete(f"results/{name}.csv has no run with vectors for {modules}")
     passed, tests = min(runs.values())
     return passed, tests
+
+
+def project_processors(name: str, column: str, module: str) -> set[str]:
+    """The processors on which the tests of a project ran."""
+    return {r["cpu"] for r in rows(name) if r[column] == module}
+
+
+def skipped_tests(name: str) -> set[int]:
+    """How many tests the runs of PyTorch's tests skip: one number if it is the same for all."""
+    runs: dict[tuple[str, str], int] = {}
+    for r in rows(name):
+        run = r["kernels"], r["cpu"]
+        runs[run] = runs.get(run, 0) + int(r["skipped"])
+    return set(runs.values())
 
 
 def torch_cycles(call: str, core: str, kernels: str) -> float:
@@ -414,30 +432,21 @@ def longest_line() -> int:
 
 def checks() -> str:
     """One line for each check, or for each program of one."""
-    long_lines = f"lines up to {longest_line():,} points, rows"
-    body = [
-        ("numpy", "one line, lengths for every butterfly", "NumPy", check("numpy")),
-        ("rows", "many lines in one call", "NumPy", check("rows")),
-        ("fftw", long_lines, "FFTW 3.3.10", check("fftw")),
-        ("arrays", "random shapes and layouts", "scalar code", check("arrays", program="nd_check")),
-        ("arrays", "single long lines", "scalar code", check("arrays", program="long_check")),
-        (
-            "arrays",
-            "unusual uses of the header",
-            "section 5",
-            check("arrays", program="uses_check"),
-        ),
-        ("arrays", "allocations that fail", "section 5", check("arrays", program="lifetime_check")),
-    ]
+    body = []
+    for name, program, what, reference in (
+        ("numpy", "", "one line, lengths for every butterfly", "NumPy"),
+        ("rows", "", "many lines in one call", "NumPy"),
+        ("fftw", "", f"lines up to {longest_line():,} points, rows", "FFTW 3.3.10"),
+        ("arrays", "nd_check", "random shapes and layouts", "scalar code"),
+        ("arrays", "long_check", "single long lines", "scalar code"),
+        ("arrays", "uses_check", "unusual uses of the header", "usual calls"),
+        ("arrays", "lifetime_check", "allocations that fail", "calls with enough memory"),
+    ):
+        found = check(name, program=program) if program else check(name)
+        errors = power(found.double), power(found.single)
+        body.append([f"`{name}`", what, reference, f"{found.cases:,}", *errors])
     header = ["check", "what it calculates", "compared with", "cases"]
-    return table(
-        [*header, "error, `double`", "error, `float`"],
-        [
-            [f"`{name}`", what, reference, f"{cases:,}", power(double), power(single)]
-            for name, what, reference, (cases, double, single) in body
-        ],
-        3,
-    )
+    return table([*header, "error, `double`", "error, `float`"], body, 3)
 
 
 def rounding() -> str:
@@ -648,6 +657,8 @@ def correctness() -> Iterator[Claim]:
     yield f"Upstream's scalar code reaches {power(scalar.double)} and {power(scalar.single)}"
     yield "lines of up to a million points", 10**6 < longest_line() < 1.1e6
     yield f"Lines of more than {longest_line():,} points"
+    small = all(max(rounding_errors(ENGINE, number).values()) <= 4 for number in NUMBERS)
+    yield "4 epsilon for inputs that are hard on sums", small
     yield from correctness_cosines()
     yield from correctness_projects()
     mistakes = rows("mistakes")
@@ -693,13 +704,24 @@ def correctness_cosines() -> Iterator[Claim]:
 
 def correctness_projects() -> Iterator[Claim]:
     """Section 6: the tests of NumPy, SciPy and PyTorch."""
+    numpy = "numpy_distro_tests", "variant", "rvv"
+    scipy = "scipy_distro_tests", "module", "rvv"
+    torch = "torch_distro_tests", "kernels", "engine"
+    operators = "torch_distro_ops", "kernels", "threads"
     text = "{:,} of {:,} tests of "
-    yield text.format(*project_tests("numpy_distro_tests", "variant", "rvv")) + "`numpy.fft`"
-    yield text.format(*project_tests("scipy_distro_tests", "module", "rvv")) + "`scipy.fft`"
-    torch = project_tests("torch_distro_tests", "kernels", "engine", "threads")
-    yield text.format(*torch) + "`torch.fft`"
-    operators = project_tests("torch_distro_ops", "kernels", "threads")
-    yield text.format(*operators) + "the operators"
+    yield text.format(*project_tests(*numpy)) + "`numpy.fft`"
+    yield text.format(*project_tests(*scipy)) + "`scipy.fft`"
+    yield text.format(*project_tests(*torch, "threads")) + "`torch.fft`"
+    yield text.format(*project_tests(*operators)) + "the operators"
+
+    lengths = {"vlen128", "vlen256", "vlen512", "vlen1024"}
+    all_lengths = all(lengths <= project_processors(*p) for p in (numpy, scipy, torch))
+    yield "packages for riscv64, with registers of 128 to 1,024 bits", all_lengths
+    yield "With registers of 256 bits, so do", project_processors(*operators) == {"vlen256"}
+    skipped = skipped_tests("torch_distro_tests"), skipped_tests("torch_distro_ops")
+    numbers = " and ".join(str(max(s)) for s in skipped)
+    same = all(len(s) == 1 for s in skipped)
+    yield f"PyTorch skips {numbers} more, with and without the extension", same
     failed = {name for r in rows("scipy_distro_tests") for name in r["failed_tests"].split()}
     for name in sorted(failed):
         yield name.split("::")[-1]
@@ -727,6 +749,8 @@ def guide() -> Iterator[Claim]:
     first = ("numpy-fft double 1,1024", "numpy-fft double 1,65536", "plan-c2c double 262144")
     for call in (*first, "numpy-fft double 1024,64", "numpy-fft double 8,8"):
         yield f"`{call}`", call in measured
+    for shape in ("1024,256", "16,16", "1000,8", "1,8", "4,8"):
+        yield f"`{shape}`", f"numpy-fft double {shape}" in measured
     largest = max(
         (gain(call, core), call.rsplit(" ", 1)[0]) for call in all_calls() for core in CORES
     )
@@ -785,7 +809,7 @@ def main() -> int:
     parser.add_argument(
         "--check", action="store_true", help="write nothing; status 1 if a document is out of date"
     )
-    check = parser.parse_args().check
+    write = not parser.parse_args().check
     try:
         tables = {name: make() for name, make in TABLES.items()}
         claims = {document: list(make()) for document, make in CLAIMS.items()}
@@ -800,11 +824,11 @@ def main() -> int:
         unknown = sorted(names - tables.keys())
         problems += [f"{document}: no function makes the table {name}" for name in unknown]
         new = BLOCK.sub(lambda b: f"{b[1]}{tables[b[2]]}\n{b[3]}" if b[2] in tables else b[0], old)
-        if new != old and check:
-            problems.append(f"{document}: tables are out of date, run docs/gen_tables.py")
-        elif new != old:
+        if new != old and write:
             path.write_text(new)
             print(f"wrote {document}")
+        elif new != old:
+            problems.append(f"{document}: tables are out of date, run docs/gen_tables.py")
         problems += wrong_claims(document, claims.get(document, []))
     problems += [f"no document has the table {name}" for name in sorted(tables.keys() - used)]
     print("\n".join(problems) or "all tables and numbers agree with results/")
