@@ -32,10 +32,9 @@ depend on it, a timing simulation gives a second opinion.}\label{fig:estimate}
 \end{itemize}
 \end{caveat}
 
-The estimates cover registers of 128 and 256 bits, because nobody has published costs of a processor with RVV~1.0 and longer
-registers. At 512 bits a line of 65,536 points executes \instructionsLong{} times fewer instructions than the scalar code; at
-256 bits it is \instructionsMedium{} and at 128 bits \instructionsShort{}. What this is worth in time depends on the
-processor.
+The four cores have registers of 128 and 256 bits. For longer ones there is only a count of instructions: for a line of 65,536
+points, the engine executes \instructionsLong{} times fewer than the scalar code at 512 bits, \instructionsMedium{} times at 256
+and \instructionsShort{} times at 128 bits. What this is worth in time depends on the processor.
 
 \subsection{Calls of NumPy, PyTorch and SciPy}\label{sec:calls}
 
@@ -50,10 +49,10 @@ every call, SciPy keeps 16 plans.}\label{fig:calls}
 \figref{fig:calls} shows all calls that were estimated: single lines of 1 to 65,536 points, arrays of short and long rows,
 columns, images, and primes. The gain is larger on the two cores with registers of 256 bits.
 
-\paragraph{One line} From 16 points on, the gain grows with the length up to about 4,000 points
+\paragraph{One line} From 16 points on, the gain grows with the length and is largest at 1,000 to 4,000 points
 (\figref{fig:length}). Single precision gains \floatMoreLow{} to \floatMoreHigh{} times as much as double precision (1,024
 points), because a register holds twice as many numbers. A call that makes its own plan gains about as much as the transform alone, and for the shortest lines more,
-because the plan is calculated with vectors, too. Lengths with large prime factors gain most among the single lines: up to
+because the engine also makes the plan faster. Lengths with large prime factors gain most among the single lines: up to
 \primesHigh{} times.
 
 \begin{figure}[!htbp]\centering
@@ -66,8 +65,8 @@ cycles.}\label{fig:length}
 
 \paragraph{Arrays} Columns gain more than single lines, because they need no transposition and fill every register: a
 transform of \mbox{1,024 \x\ 64} points along the first axis is \columnsNumpyLow{} to \columnsNumpyHigh{} times as fast. An
-array of \mbox{100 \x\ 64 \x\ 3} points along the middle axis gains less (\threeLinesLow{} to \threeLinesHigh{}), because NumPy
-hands over its lines three at a time, which is too few for lock step on most cores.
+array of \mbox{100 \x\ 64 \x\ 3} points along the middle axis gains less (\threeLinesLow{} to \threeLinesHigh{}): NumPy takes its
+lines three at a time, makes a plan for each three, and has them transformed one by one.
 
 \paragraph{PyTorch and SciPy} Images with many channels are the best case. A layer of a vision model that transforms
 \mbox{4 \x\ 14 \x\ 14 \x\ 384} numbers along two short axes is \layerLow{} to \layerHigh{} times as fast. The cosine and sine
@@ -82,8 +81,8 @@ scalar code; lower bars: engine.}\label{fig:where}
 \src{\file{results/cycles.csv}}
 \end{figure}
 
-In these calls the scalar code spends its cycles on one number at a time (\figref{fig:where}). With the engine, vector and
-scalar memory accesses together take \memoryShareLow{} to \memoryShareHigh{} of the cycles, and arithmetic
+The scalar code moves and calculates one number at a time (\figref{fig:where}). With the engine, vector and scalar memory
+accesses together take \memoryShareLow{} to \memoryShareHigh{} of the cycles, and arithmetic
 \arithmeticShareLow{} to \arithmeticShareHigh{}. This is why the format in memory and the number of passes over the data count
 for more than the arithmetic of the butterflies.
 
@@ -101,8 +100,8 @@ code.}\label{fig:memory}
 \src{\file{results/gem5.csv}}
 \end{figure}
 
-The scalar code copies each column out of the array and back. The engine transforms a group of columns in place of that and
-uses every cache line that it loads. For a long line the matrix of \secref{sec:long} takes the place of passes over the whole
+The scalar code copies each column out of the array and back. The engine transforms a group of columns together and uses all
+of every cache line that it loads. For a long line the matrix of \secref{sec:long} takes the place of passes over the whole
 line. With half the memory bandwidth, the factors for the machine in order with prefetching are \halfBandwidthLow{} to
 \halfBandwidthHigh{} instead of \fullBandwidthLow{} to \fullBandwidthHigh{}.
 
@@ -116,8 +115,8 @@ width there; a board has to confirm it.
 GCC~\gccVersion{} and clang~\clangVersion{} make equally fast code of the engine: over the groups of \tabref{tab:compilers}, the means of
 their cycles differ by at most \compilerDifference{}. The table also answers the question whether a compiler could do this work
 alone. If clang compiles upstream's code for V, it uses vectors, and pocketfft transforms several lines at once. This code still
-takes \compilerLow{} to \compilerHigh{} times as many cycles as the engine in the mean. On the C920v2 it is faster than the engine in
-\compilerAhead{} of \callsTotal{} calls, by up to \compilerAheadBy{}.
+takes \compilerLow{} to \compilerHigh{} times as many cycles as the engine in the mean. On the C920v2 it needs fewer cycles than the
+engine in \compilerAhead{} of \callsTotal{} calls, up to \compilerAheadBy{} fewer.
 
 \begin{table}[!htbp]\centering\small
 \caption{The gain is the same with both compilers, and larger than what a compiler achieves with upstream's code. Times fewer
@@ -135,8 +134,8 @@ points, and small arrays of odd or very short lines. No other call was slower.}\
 \end{figure}
 
 A transform of a few points contains little arithmetic, and most of the work is around it. If its plan exists already, the
-scalar code is faster by up to \slowerCycles{} cycles in a call (\figref{fig:slower}). NumPy, which makes a plan in every call, gains
-from 8 points on. Arrays of exactly eight very short rows lose a little, because the call of the public function costs more than
+scalar code is faster by up to \slowerCycles{} cycles in a call (\figref{fig:slower}). A call of NumPy, which makes a plan, gains already
+at 8 points. Arrays of eight very short rows gain little or lose a little, because the call of the public function costs more than
 these transforms. Odd lengths gain least on cores with registers of 128 bits.
 
 \subsection{Size of the code}\label{sec:size}

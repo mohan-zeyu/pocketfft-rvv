@@ -39,7 +39,7 @@ the RISC-V Vector extension. It transforms single lines, columns, images, real d
 large prime factors with vector registers of any length. The interface stays the same, no build option is needed, and one
 program runs on processors with and without vectors.
 
-Estimated from the published costs of instructions on four real cores, a call of \code{numpy.fft} takes
+Estimated from the published costs of instructions on four cores, a call of \code{numpy.fft} takes
 \numpyLow{} to \numpyHigh{} times fewer cycles than with the scalar code, a call of \code{torch.fft} \torchLow{} to
 \torchHigh{} times fewer and a call of \code{scipy.fft} \scipyLow{} to \scipyHigh{} times fewer (geometric means over
 typical calls, lowest and highest core). For long lines and columns, a timing simulation with caches and DRAM gives
@@ -69,7 +69,7 @@ No RISC-V board was available, so all speeds are estimates. One command measures
   cores in order}\hfill
 \tile{One long line}{\longLineLow--\longLineHigh\x}{as fast, simulated: 65,536 points, cores in and out of order}\hfill
 \tile{Largest error}{\fftwDoubleTile}{against FFTW in double precision; the scalar code has \fftwScalarDouble}\hfill
-\tile{One program}{128--1,024 bits}{long registers, or no vectors at all: the code is chosen at run time}
+\tile{One program for}{128--1,024}{bits in a vector register, and for processors without vectors; it chooses its code at run time}
 
 \vspace{2pt}
 \begin{figure}[!htbp]\centering
@@ -100,12 +100,16 @@ precision. Compiler: clang~\clangVersion.}\label{fig:typical}
 \newpage
 
 % ---- contents and words ----
-{\small\setlength{\parskip}{0pt}\tableofcontents}
+\markboth{Contents}{}
+\begin{multicols}{2}[\section*{Contents}]
+\small\setlength{\parskip}{0pt}
+\makeatletter\@starttoc{toc}\makeatother
+\end{multicols}
 
 \begin{rules}{Words of this report}
 \small
 \begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.3cm}X@{}}
-line & the numbers of one one-dimensional transform, wherever they lie in memory\\
+line & the numbers of a one-dimensional transform, wherever they lie in memory\\
 plan & what depends only on the length of a transform: its tables of sines and cosines, and the way it is calculated\\
 pass, radix & one step of a transform, and the factor of the length that it deals with\\
 butterfly, leg & the arithmetic of a pass: a short transform of a few numbers, its legs\\

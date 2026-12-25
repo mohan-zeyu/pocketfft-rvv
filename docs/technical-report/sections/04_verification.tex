@@ -64,7 +64,7 @@ to \scipyWorseBy, and smaller for one, by \scipyBetterBy. These are differences 
 \caption{The engine's largest errors stay at a few units of epsilon, also for constant lines, where the scalar code reaches
 \constantScalar{} (a). On average, SciPy's transforms are about equally exact with both (b). In (a), each point is the worst
 case of one transform, input and type over all lengths; in (b), the mean over 1,099 lengths.}\label{fig:rounding}
-\src{\file{results/accuracy.csv}, \file{results/scipy\_distro\_float.csv}}
+\src{\file{results/check\_rounding.csv}, \file{results/scipy\_distro\_float.csv}}
 \end{figure}
 
 \subsection{The tests of NumPy, SciPy and PyTorch}\label{sec:projects}
@@ -96,4 +96,4 @@ A check that never fails proves little. So \mistakesAll{} versions of the engine
 sign or constant, two legs exchanged, scratch memory that is too short, a limit that is off by one. The checks found
 \mistakesFound{} of them. The other \mistakesHarmless{} change nothing that a caller could see. \mistakesArrays{} were found by
 random arrays, the others by long lines, unusual uses, rounding errors, inaccessible pages, failing allocations, and the
-processor with the draft version.
+processor with the draft version. Some mistakes got through at first; the checks were then extended until they found them.

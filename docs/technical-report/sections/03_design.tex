@@ -13,21 +13,27 @@ engine to do the work. The engine consists of layers (\figref{fig:structure}).
 files.}\label{fig:structure}
 \end{figure}
 
-A butterfly is arithmetic on vectors and nothing else. It asks its surroundings for leg $j$ and hands leg $j$ back. The
-surroundings know how the numbers lie in memory and where the twiddle factors come from. The compiler puts both together,
-so one source serves single lines, lines in lock step, and both formats of complex numbers. There is also only one
-direction: the backward transform is the forward one with real and imaginary parts exchanged on both sides, which costs
-nothing where they are in different registers.
+A butterfly is arithmetic on vectors and nothing else (\figref{fig:radix4}). It asks its surroundings for a leg and hands a
+leg back. The surroundings know how the numbers lie in memory and where the twiddle factors come from. The compiler puts
+both together, so one source serves single lines, lines in lock step, and both formats of complex numbers. There is also
+only a forward transform. The backward one exchanges real and imaginary parts at both ends, or stores its results in
+reverse order.
 
-Every number that chooses an algorithm or limits a size stands in one file,
-\file{pocketfft\_rvv/tuning.h}, with its unit and its reason.
+\begin{figure}[!htbp]
+\lstinputlisting[style=cpp]{tables/radix4.txt}
+\caption{The butterfly of radix 4 as it stands in the source: it reads four legs, adds and subtracts, and writes four legs.
+The object that it receives knows the memory and the twiddle factors.}\label{fig:radix4}
+\end{figure}
+
+The numbers that choose between algorithms stand in one file, \file{pocketfft\_rvv/tuning.h}, each with its unit and its
+reason.
 
 \subsection{One line}\label{sec:line}
 
 \begin{figure}[!htbp]\centering
 \diagram{line}
-\caption{Only the first pass reads interleaved numbers, and only the last one writes them. All passes between them use
-plain loads and stores on separate arrays of real and imaginary parts.}\label{fig:line}
+\caption{Only the first pass reads interleaved numbers, and only the last one writes them. Between them, real and imaginary
+parts lie in separate arrays, which plain loads and stores can handle.}\label{fig:line}
 \end{figure}
 
 \paragraph{Two formats} Callers store complex numbers interleaved. Segment instructions take them apart and put them
@@ -43,17 +49,16 @@ passes do the same where the other way would leave most lanes empty.
 \paragraph{Order of the factors} Factors 8 and 4 come first, then the odd ones from the largest to the smallest, and a
 single 2 last. So the second pass already fills as many lanes as possible.
 
-\paragraph{Register groups} The butterflies of radix 2, 3 and 4 use groups of two registers. The others need the registers
-for themselves. A loop whose elements fit one register uses one, because on most cores the price of a group does not
+\paragraph{Register groups} Between the two ends, the butterflies of radix 2, 3 and 4 use groups of two registers. The others
+need the registers for themselves. A loop whose elements fit one register uses one, because on most cores the price of a group does not
 depend on how full it is.
 
 \subsection{Long lines}\label{sec:long}
 
 A line of \longPoints{} points in double precision takes \longBytes{}, and with the scratch arrays of the passes four times
-that: a small L2 cache of \smallCache{} is full. In a line of this length or more, every pass moves all numbers through main
-memory.
+that: a small L2 cache of \smallCache{} is full. From this length on, every pass would move all numbers through main memory.
 
-So the engine treats such a line as a matrix with about $\sqrt n$ rows (\figref{fig:matrix}). It transforms the columns,
+So the engine treats such a line as a matrix with about $\sqrt n$ rows (\figref{fig:matrix}), if the factors of $n$ allow it. It transforms the columns,
 multiplies by twiddle factors, and transforms the rows. In both steps it works on strips that fit the cache, whose lines
 it transforms in lock step (\secref{sec:lockstep}). So the numbers go to main memory and back twice, no matter how many
 passes the transform has. This is the classical four-step algorithm~\cite{bailey}.
@@ -86,16 +91,30 @@ close together (b), and finishing one block after the other keeps the work in th
 
 Element $k$ of all lines of a group is called a \emph{row} (\figref{fig:lockstep}). The passes work in place: after the
 first pass, which goes through all rows, the blocks are finished one after the other. The last pass writes every result to
-its place in the caller's array. The width of a group is chosen so that a visit to a cache line or a page uses all of it.
+its place in the caller's array. A group of columns is so wide that each visit to a cache line uses all of it.
 
-Lines side by side, such as the columns of an array, are ready for lock step. If they fill more than half a register, the
-engine uses it. Lines one after the other have to be transposed on the way in and out. This pays for short lines only,
+Lines side by side, such as the columns of an array, are ready for lock step, and the engine uses it as a rule if they fill
+more than half a register. Lines one after the other have to be transposed on the way in and out. This pays for short lines only,
 because long ones fill the vectors by themselves. With double precision and registers of 256 bits, the engine transposes
 eight or more complex lines of fewer than \rowsComplex{} points, and real ones of up to \rowsReal{}. A length with a prime
 factor above \lockStepFactor{} is done line by line, as a pass in lock step costs $O(p)$ operations per number.
 
 NumPy asks a constant of the header from how many lines on it should hand over all of them in one call. Without vector code
 upstream's header says 1, which means never. The engine says \numpyLines{}.
+
+\begin{rules}{One call from beginning to end: \code{numpy.fft.fft(x, axis=0)} of 1,024 \x\ 64 numbers in double precision}
+\small
+\begin{enumerate}
+\item NumPy finds 64 lines, which is \numpyLines{} or more, and hands over all of them. A plan is made for the length
+  $1{,}024=8\cdot8\cdot4\cdot4$.
+\item The lines are columns, so lock step needs no transposition. There are more than \narrowRows{} rows. So a group fills
+  \wideBytes{} bytes of a row, which are \exampleColumns{} columns.
+\item The first pass, of radix 8, reads all rows of the group and leaves eight blocks of 128 rows in scratch memory,
+  \exampleBlock{} each.
+\item The other passes finish one block after the other. The last one stores each row where it belongs in the result.
+\item The next group follows, until all 64 columns are done.
+\end{enumerate}
+\end{rules}
 
 \subsection{Real numbers, cosines and sines}\label{sec:real}
 
@@ -117,7 +136,7 @@ the real transform writes its results in this form at once, so these transforms 
 
 \subsection{Large prime factors}\label{sec:primes}
 
-For a length with a prime factor above 11 the engine estimates which of three ways is the cheapest:
+For a length with a prime factor above 11 the engine has three ways and takes the one that costs least by its estimates:
 
 \begin{itemize}
 \item \textbf{Passes.} The general butterfly takes any odd radix $p$, with $O(p)$ operations per number.
@@ -141,7 +160,7 @@ these sums (\secref{sec:rounding}).
 \subsection{Plans}\label{sec:plans}
 
 A plan is made for almost every call, so its tables are calculated with vectors, too. Sines and cosines come from
-polynomials for one eighth of the circle, with an argument of twice the usual precision; symmetry gives the rest. The table
+polynomials for one eighth of the circle, with an argument in twice the usual precision; symmetry gives the rest. The table
 of a pass is the product of two much shorter tables, one complex multiplication for each entry.
 
 Tables consist of pieces of 1,024 bits, whatever the length of a register is. A plan that was made on one core therefore works

@@ -30,7 +30,7 @@ number has no small factors; \secref{sec:primes} shows what the engine does then
 \subsection{RISC-V Vector in brief}\label{sec:rvv}
 
 A processor with the vector extension (RVV 1.0, or V) has 32 vector registers of \vlen{} bits. \vlen{} is a property of
-the processor: 128 on the SG2044, 256 on the SpacemiT K1 and K3. A program asks \code{vsetvl} for a number of elements and
+the processor: 128 on the SG2044, 256 on the SpacemiT K1 and in the main cores of the K3. A program asks \code{vsetvl} for a number of elements and
 learns how many the next instructions will process. A loop of this kind runs with any register length
 (\figref{fig:rvv}). Registers can be used in groups of two, four or eight (\lmul{}), which saves instructions but leaves
 fewer registers.
@@ -52,8 +52,8 @@ that.
 
 \subsection{What instructions and memory cost}\label{sec:costs}
 
-An instruction is not a unit of time. rvv-bench~\cite{rvvbench} has measured on real processors how many cycles each
-vector instruction takes. This report uses its numbers for four cores (\tabref{tab:cores}). \figref{fig:costs} shows the
+An instruction is not a unit of time. rvv-bench~\cite{rvvbench} publishes how many cycles each vector instruction takes on
+various processors. This report uses its numbers for four cores (\tabref{tab:cores}). \figref{fig:costs} shows the
 instructions that matter for complex numbers. A segment load does the work of two plain loads, so whoever counts
 instructions prefers it. But on three of the four cores it takes \segmentLoadLow{} to \segmentLoadHigh{} times as long as
 these two loads, and a segment store takes up to \segmentStoreHigh{} times as long as two plain stores. Permutations are
@@ -74,9 +74,9 @@ P870, a design without a board.}\label{tab:cores}
 \tabin{cores}
 \end{table}
 
-Memory counts as much. In a timing simulation (\secref{sec:memory}) the scalar code takes \waitShort{} cycles per point for
-a line of 1,024 points and \waitLong{} for 262,144 points, although it executes only \waitInstructions{} more instructions
-per point. The rest is waiting for memory.
+Memory counts as much. In a timing simulation of a simple core without a prefetcher (\secref{sec:memory}), the scalar code
+takes \waitShort{} cycles per point for a line of 1,024 points and \waitLong{} for 262,144 points, although it executes only
+\waitInstructions{} more instructions per point. The rest is waiting for memory.
 
 Both observations shape the engine: it uses few segment and strided accesses and no permutations, and it goes to main
 memory as seldom as possible.

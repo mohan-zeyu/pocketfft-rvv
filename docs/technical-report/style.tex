@@ -13,7 +13,7 @@
 \setsansfont{Inter}[BoldFont={Inter SemiBold},Scale=0.92]
 \setmonofont{Inconsolata}[Scale=MatchLowercase]
 \usepackage{xcolor,graphicx,booktabs,tabularx,array}
-\usepackage{enumitem,microtype,caption,fancyhdr,titlesec}
+\usepackage{enumitem,microtype,caption,fancyhdr,titlesec,multicol}
 \usepackage[section]{placeins}
 \usepackage{needspace}
 \usepackage{tikz}
@@ -59,9 +59,11 @@
 \let\plainunderscore\_\renewcommand{\_}{\plainunderscore\allowbreak}
 \emergencystretch=2.5em
 \captionsetup{font=small,labelfont={bf,color=rvnavy},labelsep=colon,skip=5pt}
-\setlist{itemsep=1pt,topsep=3pt,parsep=0pt}
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt,leftmargin=1.5em}
 \setlength{\parskip}{0.4em}
 \setlength{\parindent}{0pt}
+\widowpenalty=10000
+\clubpenalty=10000
 \renewcommand{\arraystretch}{1.12}
 \setcounter{tocdepth}{2}
 
@@ -99,6 +101,7 @@
   backgroundcolor=\color{rvgreyfill!55},commentstyle=\color{rvgrey},morecomment=[l]{\#},
   xleftmargin=4pt,framexleftmargin=2pt,breaklines=true,columns=fullflexible,keepspaces=true,
   showstringspaces=false}
+\lstdefinestyle{cpp}{style=sh,language=C++,keywordstyle=\color{rvnavy}\bfseries}
 \lstset{style=sh}
 
 % ---- diagrams ----

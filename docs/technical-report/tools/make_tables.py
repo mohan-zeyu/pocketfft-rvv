@@ -101,10 +101,10 @@ def summary_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None
     say.check("The typical calls are faster on all four cores.", min(typical) > 1.05)
 
     n.span("extension", [r for call in results.torch_calls().values() for r in call.values()])
-    n["fftwDouble"] = scientific(results.check_fftw(engine=True).double)
-    n["fftwDoubleTile"] = scientific_sans(results.check_fftw(engine=True).double)
-    n["fftwFloat"] = scientific(results.check_fftw(engine=True).float)
-    n["fftwScalarDouble"] = scientific(results.check_fftw(engine=False).double)
+    n["fftwDouble"] = scientific(results.check_fftw("engine").double)
+    n["fftwDoubleTile"] = scientific_sans(results.check_fftw("engine").double)
+    n["fftwFloat"] = scientific(results.check_fftw("engine").float)
+    n["fftwScalarDouble"] = scientific(results.check_fftw("scalar").double)
 
 
 def code_numbers(n: Numbers, say: Statements) -> None:
@@ -134,6 +134,15 @@ def code_numbers(n: Numbers, say: Statements) -> None:
     n["primeComplex"] = count(tuning("max_prime_complex"))
     n["primeReal"] = count(tuning("max_prime_real"))
     n["partialSum"] = count(results.partial_sum())
+
+    # the example: columns of 1,024 numbers, whose first pass has radix 8
+    n["exampleColumns"] = count(macro("POCKETFFT_RVV_GROUP_BYTES") // 16)
+    n["exampleBlock"] = size(1024 // 8 * macro("POCKETFFT_RVV_GROUP_BYTES"))
+    say.check(
+        "1,024 rows are more than those of a narrow group, and a group has room for them.",
+        tuning("max_rows_of_narrow_group") < 1024
+        and 1024 * macro("POCKETFFT_RVV_GROUP_BYTES") <= tuning("max_group_bytes_columns"),
+    )
     n["numpyLines"] = word(results.numpy_lines())
 
 
@@ -240,6 +249,15 @@ def performance_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> 
     n["callsNumpy"] = count(len(cycles.group("numpy line", "numpy array")))
     means = {g: cycles.means(cycles.group(g)) for g in results.GROUPS}
     n.span("group", [m for group in means.values() for m in group])
+    long_registers = [results.core_model(core).vlen == 256 for core in CORES]
+    say.check(
+        "Every group gains more on the cores with registers of 256 bits.",
+        all(
+            min(m for m, long in zip(group, long_registers, strict=True) if long)
+            > max(m for m, long in zip(group, long_registers, strict=True) if not long)
+            for group in means.values()
+        ),
+    )
 
     # the assumptions of the estimate
     overlapped = [
@@ -294,9 +312,11 @@ def single_line_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> 
         return cycles.ratio(Call("plan-c2c", type_, str(points), "0"), core)
 
     say.check(
-        "The gain of a transform alone grows from 16 to 4,096 points.",
+        "The gain of a transform alone grows from 16 points on and is largest at 1,024 or 4,096.",
         all(
-            alone(t, 16, k) < alone(t, 256, k) < 1.02 * alone(t, 4096, k)
+            alone(t, 16, k) < alone(t, 64, k) < alone(t, 256, k)
+            and max(alone(t, n, k) for n in (1024, 4096))
+            > max(alone(t, n, k) for n in (256, 16384, 65536))
             for t in ("double", "float")
             for k in CORES
         ),
@@ -444,7 +464,7 @@ def integration_numbers(n: Numbers, say: Statements) -> None:
 
 
 def development_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:
-    old = [results.previous_version(cycles, core) for core in CORES]
+    old = [results.previous_version(core) for core in CORES]
     n.span("oldInstructions", [v.instructions for v in old])
     n.span("oldCycles", [1 / v.cycles for v in old], "{:.2f}".format)
     say.check(
@@ -536,7 +556,7 @@ def checks_table() -> str:
             "FFTW",
             "FFTW 3.3.10",
             "lines of up to 1,048,576 points, rows, strided data, in place",
-            results.check_fftw(engine=True),
+            results.check_fftw("engine"),
         ),
         (
             "life cycle",
@@ -567,29 +587,33 @@ def checks_table() -> str:
 
 def projects_table() -> str:
     """The FFT tests of NumPy, SciPy and PyTorch with the engine."""
-    texts = {
-        "numpy": ("NumPy 2.2.3", "FFT module", r"\code{numpy.fft}"),
-        "scipy": (
+    all_lengths = "128 to 1,024 bits"
+    entries = (
+        ("NumPy 2.2.3", r"\code{numpy.fft}", all_lengths, results.project_tests("numpy")),
+        (
             "SciPy 1.14.1",
-            "FFT module",
             r"\code{scipy.fft}, \code{scipy.fftpack}, spectra of \code{scipy.signal}",
+            all_lengths,
+            results.project_tests("scipy"),
         ),
-        "torch": (
+        (
             "PyTorch 2.6.0",
-            "FFT kernels, by the extension",
             r"\code{torch.fft}, \code{torch.stft}, \code{torch.istft}",
+            all_lengths,
+            results.project_tests("torch"),
         ),
-    }
-    body = []
-    for project, columns in texts.items():
-        tests = results.project_tests(project)
-        body.append([*columns, f"{count(tests.passed)} of {count(tests.run)}"])
-    tests = results.torch_operator_tests()
-    if tests.passed != tests.run:
-        raise results.MissingResult("not all of PyTorch's operator tests pass")
-    what = "the same functions: gradients, compiled code, given results, views"
-    body.append(["", "", what, f"{count(tests.passed)} of {count(tests.run)}"])
-    return tabular("lllr", ("package", "replaced", "tests of", "passed"), body)
+        (
+            "",
+            "the same functions: gradients, compiled code, views",
+            "256 bits",
+            results.torch_operator_tests(),
+        ),
+    )
+    body = [
+        [package, functions, registers, f"{count(tests.passed)} of {count(tests.run)}"]
+        for package, functions, registers, tests in entries
+    ]
+    return tabular("lllr", ("package", "tests of", "registers", "passed"), body)
 
 
 def compilers_table() -> str:
@@ -650,12 +674,13 @@ def generated() -> dict[str, str]:
     """The contents of all files in tables/, or an exit with the statements that are wrong."""
     say = Statements()
     texts = {
-        "numbers": numbers(say).text(),
-        "cores": cores_table(),
-        "checks": checks_table(),
-        "projects": projects_table(),
-        "compilers": compilers_table(),
-        "files": files_table(),
+        "numbers.tex": numbers(say).text(),
+        "cores.tex": cores_table(),
+        "checks.tex": checks_table(),
+        "projects.tex": projects_table(),
+        "compilers.tex": compilers_table(),
+        "files.tex": files_table(),
+        "radix4.txt": results.source_of("radix4"),
     }
     if say.wrong:
         raise SystemExit("The results do not support the text:\n  " + "\n  ".join(say.wrong))
@@ -671,25 +696,29 @@ def report_text() -> str:
 
 
 def missing_files(text: str) -> list[str]:
-    r"""Paths in \file{...} that do not exist in the repository; * stands for any text."""
-    names = re.findall(r"\\file\{((?:[^{}\\]|\\_|\\,)+)\}", text)
-    return [
-        name
-        for name in dict.fromkeys(n.replace(r"\_", "_") for n in names)
-        if "/" in name and not list(results.ROOT.glob(name.rstrip("/")))
-    ]
+    r"""Files that the text names in \file{...} and that are not in the repository.
+
+    A name may contain * for any text. Names of CSV files without a directory are in results/.
+    """
+    names = [n.replace(r"\_", "_") for n in re.findall(r"\\file\{((?:[^{}\\]|\\_)+)\}", text)]
+    missing = []
+    for name in dict.fromkeys(names):
+        path = name if "/" in name or not name.endswith(".csv") else f"results/{name}"
+        if not list(results.ROOT.glob(path.rstrip("/"))):
+            missing.append(name)
+    return missing
 
 
 def check(texts: dict[str, str]) -> list[str]:
     """What is wrong with the files as they are."""
     problems = []
     for name, text in texts.items():
-        path = TABLES / f"{name}.tex"
+        path = TABLES / name
         if not path.exists() or path.read_text() != text:
-            problems.append(f"tables/{name}.tex is out of date: run tools/make_tables.py")
+            problems.append(f"tables/{name} is out of date: run tools/make_tables.py")
     text = report_text()
     used = set(re.findall(r"\\([A-Za-z]+)", text))
-    macros = re.findall(r"\\newcommand\{\\([A-Za-z]+)\}", texts["numbers"])
+    macros = re.findall(r"\\newcommand\{\\([A-Za-z]+)\}", texts["numbers.tex"])
     problems += [f"no text uses \\{name}" for name in macros if name not in used]
     problems += [f"{name} does not exist" for name in missing_files(text)]
     return problems
@@ -711,8 +740,8 @@ def main() -> int:
         return 1 if problems else 0
     TABLES.mkdir(exist_ok=True)
     for name, text in texts.items():
-        Path(TABLES, f"{name}.tex").write_text(text)
-        print(f"tables/{name}.tex")
+        Path(TABLES, name).write_text(text)
+        print(f"tables/{name}")
     return 0
 
 

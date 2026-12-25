@@ -109,28 +109,20 @@ CALLS_BY_COST = (
 GROUPS = ("numpy line", "numpy array", "torch", "scipy")
 
 
-def code_name(name: str) -> str:
-    """One spelling for the versions of the code.
-
-    "scalar" is upstream's code without vectors, "compiler" the same code compiled with V, "engine"
-    this work, "previous" version 1.1 of the engine; "GCC, ..." the same compiled by GCC and
-    "..., 16 plans" with plans that are kept.
-    """
-    return re.sub(r"\bnow\b", "engine", name).replace("round 2", "previous")
-
-
 class Cycles:
-    """results/cycles.csv: estimated cycles of each call, for each version of the code and core."""
+    """results/cycles.csv: estimated cycles of each call, for each version of the code and core.
+
+    The versions: "scalar" is upstream's code without vectors, "compiler" the same code compiled
+    with V, "engine" this work; "GCC, scalar" and "GCC, engine" are compiled by GCC, the others by
+    clang; "engine, 16 plans" keeps plans.
+    """
 
     def __init__(self) -> None:
         self.row = {}
         for r in rows("cycles.csv"):
             call = Call(r["call"], r["type"], r["shape"], r["axes"])
-            self.row[call, code_name(r["code"]), r["core"]] = r
+            self.row[call, r["code"], r["core"]] = r
         self.calls = list(dict.fromkeys(call for call, _, _ in self.row))
-
-    def has(self, call: Call, code: str, core: str) -> bool:
-        return (call, code, core) in self.row
 
     def get(self, call: Call, code: str, core: str, column: str = "cycles") -> float:
         try:
@@ -197,24 +189,14 @@ class PreviousVersion(NamedTuple):
     instructions: float  # and executed instructions
 
 
-def previous_version(cycles: Cycles, core: str) -> PreviousVersion:
-    """From the rows of that version in cycles.csv or, without them, from previous_version.csv."""
-    calls = cycles.group("numpy line", "numpy array")
-    if cycles.has(calls[0], "previous", core):
-        return PreviousVersion(
-            cycles.mean(calls, core, fast="previous"),
-            cycles.mean(calls, core, fast="previous", column="instructions"),
-        )
-    # a geometric mean for each group of calls
-    groups = [
-        r
-        for r in rows("previous_version.csv")
-        if r["core"] == core and r["calls"].startswith("numpy")
-    ]
-    count = sum(int(r["number"]) for r in some(groups, "previous_version.csv"))
+def previous_version(core: str) -> PreviousVersion:
+    """From results/previous_version.csv, which has a geometric mean for each group of calls."""
+    name = "previous_version.csv"
+    groups = [r for r in rows(name) if r["core"] == core and r["calls"].startswith("numpy")]
+    calls = sum(int(r["number"]) for r in some(groups, name))
 
     def mean(column: str) -> float:
-        return math.exp(sum(int(r["number"]) * math.log(float(r[column])) for r in groups) / count)
+        return math.exp(sum(int(r["number"]) * math.log(float(r[column])) for r in groups) / calls)
 
     return PreviousVersion(mean("cycles_scalar_over_1.1"), mean("instructions_scalar_over_1.1"))
 
@@ -234,7 +216,7 @@ class Simulation:
     """results/gem5.csv: numpy.fft.fft of complex128 arrays on machines with caches and DRAM."""
 
     def __init__(self) -> None:
-        self.row = {(r["machine"], r["shape"], code_name(r["code"])): r for r in rows("gem5.csv")}
+        self.row = {(r["machine"], r["shape"], r["code"]): r for r in rows("gem5.csv")}
 
     def has(self, machine: str, shape: str) -> bool:
         return (machine, shape, "engine") in self.row
@@ -257,13 +239,8 @@ def strip_widths() -> dict[tuple[str, int], dict[int, float]]:
     """Cycles per point of long lines: {(machine, points): {bytes of a strip: cycles}}."""
     result = defaultdict(dict)
     for r in rows("gem5_matrix.csv"):
-        width = r.get("strip_bytes")
-        if width is None:  # the older form, which also has other variants of the matrix
-            m = re.match(r"in reading order, strips of (\d+) bytes", r["code"])
-            width = m and m[1]
-        if width:
-            points = int(r["shape"].split(",")[1])
-            result[r["machine"], points][int(width)] = float(r["cycles_per_point"])
+        points = int(r["shape"].split(",")[1])
+        result[r["machine"], points][int(r["strip_bytes"])] = float(r["cycles_per_point"])
     return dict(result)
 
 
@@ -343,54 +320,40 @@ ARRAY_PROGRAMS = {
 }
 
 
-def number(text: str | None) -> float:
-    return float(text) if text else 0.0
+def summary(files: Iterable[str], code: str | None = None, **where: str) -> Check:
+    """All rows of these files, or those with this code ("engine", "scalar") and these values."""
+    found = [
+        r
+        for name in files
+        for r in rows(name)
+        if code in (None, r["code"]) and all(r[k] == v for k, v in where.items())
+    ]
+    some(found, f"{files}, {code}, {where}")
+
+    def worst(column: str) -> float:
+        return max(float(r[column] or 0) for r in found)
+
+    return Check(
+        sum(int(r["cases"]) for r in found),
+        sum(1 if r["failed"] == "crashed" else int(r["failed"]) for r in found),
+        worst("worst_double"),
+        worst("worst_float"),
+    )
 
 
 def check_arrays(kind: str) -> Check:
     """One of ARRAY_PROGRAMS; the error is the relative rms error of an array or line."""
-    program = ARRAY_PROGRAMS[kind]
-    found = some([r for r in rows("check_arrays.csv") if r["program"] == program], program)
-    return Check(
-        sum(int(r["cases"]) for r in found),
-        sum(1 if r["failed"] == "crashed" else int(r["failed"]) for r in found),
-        max(number(r["worst_double"]) for r in found),
-        max(number(r["worst_float"]) for r in found),
-    )
-
-
-def with_engine(r: dict[str, str]) -> bool:
-    """Whether a row of a check is about the engine and not about the scalar code."""
-    without = ("no V", "no-V")
-    return "scalar" not in r["build"] and r["cpu"] not in without and "DISABLE" not in r["cpu"]
+    return summary(["check_arrays.csv"], program=ARRAY_PROGRAMS[kind])
 
 
 def check_numpy() -> Check:
-    """Single lines and rows against NumPy: largest error over the largest number of the result."""
-    lines = rows("check_numpy.csv")
-    arrays = [r for r in rows("batch_insns.csv") if r["result"]]
-
-    def worst(type_: str) -> float:
-        return max(number(r["rel_to_scale"]) for r in lines if r["type"] == type_)
-
-    return Check(
-        len(lines) + len(arrays),
-        sum(r["result"] != "PASS" for r in lines + arrays),
-        max(worst("double"), max(number(r["max_rel_err_vs_numpy"]) for r in arrays)),
-        worst("float"),
-    )
+    """Lines and rows against NumPy: largest error, relative to the largest number of the result."""
+    return summary(["check_numpy.csv", "check_rows.csv"])
 
 
-def check_fftw(engine: bool | None = None) -> Check:
-    """Lines and rows against FFTW, the same measure; engine: only rows with or without it."""
-    found = [r for r in rows("check_fftw.csv") if engine in (None, with_engine(r))]
-    some(found, "check_fftw.csv")
-    return Check(
-        sum(int(r["cases"]) for r in found),
-        sum(1 if r["failed"] == "crashed" else int(r["failed"]) for r in found),
-        max(number(r["worst_double"]) for r in found),
-        max(number(r["worst_float"]) for r in found),
-    )
+def check_fftw(code: str | None = None) -> Check:
+    """Lines and rows against FFTW, with the same measure of errors."""
+    return summary(["check_fftw.csv"], code)
 
 
 def rounding_errors() -> dict[tuple[str, str, str], dict[str, float]]:
@@ -399,10 +362,9 @@ def rounding_errors() -> dict[tuple[str, str, str], dict[str, float]]:
     {(input, transform, type): {"scalar": error, "engine": error}}
     """
     result = defaultdict(lambda: {"scalar": 0.0, "engine": 0.0})
-    for r in rows("accuracy.csv"):
-        code = "scalar" if "scalar" in r["build"] else "engine"
+    for r in rows("check_rounding.csv"):
         cell = result[r["input"], r["transform"], r["type"]]
-        cell[code] = max(cell[code], float(r["worst_eps"]))
+        cell[r["code"]] = max(cell[r["code"]], float(r["worst_eps"]))
     return dict(result)
 
 
@@ -525,11 +487,11 @@ def numpy_module_bytes(variant: str) -> int:
 def kernel_instructions(points: int, vlen: int) -> float:
     """One line, double, plan made before, clang: instructions of the scalar code / the engine's."""
     count = {
-        (r["build"], r["cpu"]): int(r["insns_per_transform"])
-        for r in rows("lengths_insns.csv")
+        (r["build"], r["cpu"]): int(r["instructions"])
+        for r in rows("instructions.csv")
         if r["kind"] == "x2c" and r["type"] == "double" and int(r["n"]) == points
     }
-    return count["clang-scalar", "no-V"] / count["clang-dispatch", f"vlen={vlen}"]
+    return count["clang-scalar", "no V"] / count["clang-dispatch", f"VLEN {vlen}"]
 
 
 class CodeSize(NamedTuple):
@@ -540,17 +502,17 @@ class CodeSize(NamedTuple):
 def code_size(compiler: str, level: str, code: str) -> CodeSize:
     """A module that needs everything that NumPy's does: machine code and time to compile."""
     for r in rows("code_size.csv"):
-        if (r["compiler"], r["level"], code_name(r["code"])) == (compiler, level, code):
+        if (r["compiler"], r["level"], r["code"]) == (compiler, level, code):
             return CodeSize(int(r["bytes"]), float(r["cpu_seconds"]))
     raise MissingResult(f"code_size.csv: no {code} by {compiler} {level}")
 
 
 def compiler_version(name: str) -> str:
     """Version of GCC ("gcc") or clang ("clang") as the result files give it."""
-    for r in rows("lengths_insns.csv"):
+    for r in rows("instructions.csv"):
         if r["build"].startswith(name):
             return re.findall(r"(?:version |\) )(\d+\.\d+\.\d+)", r["compiler"])[-1]
-    raise MissingResult(f"lengths_insns.csv: no compiler {name}")
+    raise MissingResult(f"instructions.csv: no compiler {name}")
 
 
 # ---- the code ----
@@ -631,6 +593,15 @@ def file_purpose(path: Path) -> str:
             more = itertools.takewhile(lambda s: s.startswith("// "), lines[i + 1 :])
             return " ".join([m[1], *(s[3:] for s in more)]).split(". ")[0].rstrip(".")
     raise MissingResult(f"{path.name}: no comment that says what the file is for")
+
+
+def source_of(name: str) -> str:
+    """The text of a struct of the engine that stands alone in its file at the left margin."""
+    for path in engine_files():
+        m = re.search(rf"^struct {name}\n  \{{\n.*?^  \}};\n", path.read_text(), re.M | re.S)
+        if m:
+            return m[0]
+    raise MissingResult(f"no file of the engine has the struct {name}")
 
 
 def engine_lines() -> int:

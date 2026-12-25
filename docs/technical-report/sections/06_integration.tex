@@ -9,7 +9,7 @@ header with \file{pocketfft\_rvv.h} and the directory \file{pocketfft\_rvv/} bes
 the inner namespace, are still there. Files and libraries with and without the engine, or with another version of it, can be parts
 of one program.
 
-Two options exist: \code{POCKETFFT\_NO\_RVV} leaves the engine out, and the environment variable \code{POCKETFFT\_DISABLE\_RVV}
+There are two switches: \code{POCKETFFT\_NO\_RVV} leaves the engine out when a program is compiled, and the environment variable \code{POCKETFFT\_DISABLE\_RVV}
 switches it off at the start of a program. One restriction comes from a compiler: GCC~14 cannot compile vector instructions
 together with link-time optimization, so the file needs \code{-fno-lto}.
 
@@ -28,8 +28,8 @@ the errors are the same.}\label{fig:extension}
 
 The extension also does two things that PyTorch does not. It keeps plans: for each thread the last 16 of lines of up to
 65,536 points. And it lets several of PyTorch's own threads share the lines of a tensor of 65,536 numbers or more, but not more
-threads than \code{torch.set\_num\_threads} allows. The result does not depend on their number. In a process made by
-\code{fork()} it uses one thread, because GCC's OpenMP would wait forever there.
+threads than \code{torch.set\_num\_threads} allows. In a process made by \code{fork()} it uses one thread, because GCC's
+OpenMP would wait forever there.
 
 \figref{fig:pytorch} shows whole calls from Python, through the interpreter and PyTorch's dispatcher. \code{torch.stft} gains
 least: most of what remains is not the transform, but cutting the signal into frames and multiplying them by a window, for which
@@ -38,7 +38,8 @@ this distribution has scalar code.
 \begin{figure}[!htbp]\centering
 \plot{torch_from_python}
 \caption{In Ubuntu's PyTorch 2.6.0, six calls from Python are \extensionLow{} to \extensionHigh{} times as fast with the extension
-as with PyTorch's own kernels. One thread; plans exist already.}\label{fig:pytorch}
+as with PyTorch's own kernels. One thread. Each call follows two of the same kind, so the extension has its plan
+already.}\label{fig:pytorch}
 \src{\file{results/torch\_distro\_cycles.csv}}
 \end{figure}
 
@@ -62,7 +63,7 @@ module of the package and executed the same number of instructions, within \cont
   pocketfft keeps 16 plans if it is compiled with \code{POCKETFFT\_CACHE\_SIZE=16}.
 \item \textbf{Hand over all lines in one call.} Many short lines are faster together than one by one.
 \item \textbf{Calculate in single precision where the data are.} \code{numpy.fft.fft} of a \code{complex64} array works in double
-  precision unless \code{norm} is given, and converts the result.
+  precision and converts the result, unless \code{norm} is \code{"ortho"} or \code{"forward"}.
 \item \textbf{Use real transforms for real data.} For one line of 1,024 points \code{rfft} takes about two thirds of the time of
   \code{fft}.
 \item \textbf{Avoid large prime factors.} \code{scipy.fft.next\_fast\_len} returns the next good length.

@@ -452,10 +452,10 @@ def slower_calls() -> Figure:
         [slower_label(c) for c in slower],
         [[round(cycles.ratio(c, core), 2) for core in CORES] for c in slower],
         height=3.05,
-        limits=(0.62, 3.0),
-        ticks=(0.7, 1, 1.4, 2),
+        limits=(0.62, 2.2),
+        ticks=(0.7, 1, 1.4),
         gaps=(first_alone,),
-        left=0.31,
+        left=0.37,
     )
 
 
@@ -486,7 +486,7 @@ def previous_version() -> Figure:
     fig.subplots_adjust(left=0.045, right=0.995, top=0.89, bottom=0.11, wspace=0.06)
     x = np.arange(len(CORES))
     for ax, (measure, title) in zip(axes, measures.items(), strict=True):
-        old = [getattr(results.previous_version(cycles, core), measure) for core in CORES]
+        old = [getattr(results.previous_version(core), measure) for core in CORES]
         new = [cycles.mean(calls, core, column=measure) for core in CORES]
         versions = ((-0.19, old, style.OLDER, style.INK), (0.19, new, style.ENGINE, "white"))
         for offset, values, colour, ink in versions:
@@ -503,10 +503,10 @@ def previous_version() -> Figure:
                     color=ink,
                 )
         ax.axhline(1, color=style.INK, linewidth=0.8, dashes=(5, 3))
-        ax.text(3.46, 1.04, "scalar code", ha="right", va="bottom", fontsize=7)
+        ax.text(3.46, 1, "scalar\ncode", va="center", fontsize=7, backgroundcolor="white")
         ax.set_title(title, pad=4)
         ax.set_xticks(x, CORES.values())
-        ax.set_xlim(-0.5, 3.48)
+        ax.set_xlim(-0.5, 3.95)
         ax.set_ylim(0, 3.1)
         ax.yaxis.set_major_locator(FixedLocator(range(4)))
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}×"))
