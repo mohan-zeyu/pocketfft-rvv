@@ -129,7 +129,7 @@ POCKETFFT_RVV_INLINE void rows_butterfly(const Butterfly &butterfly, const Sourc
 
 // A pass over `blocks` blocks of ido butterflies. Source and target may be the same rows.
 template<typename T0, typename Butterfly, typename Source, typename Target>
-POCKETFFT_RVV_TARGET void rows_pass(const Butterfly butterfly, size_t blocks, size_t ido,
+POCKETFFT_RVV_TARGET inline void rows_pass(const Butterfly butterfly, size_t blocks, size_t ido,
     const Source source, const Target target, size_t lanes, const twiddle_table<T0> twiddles)
   {
   using R = vector_ops<T0, 1>;

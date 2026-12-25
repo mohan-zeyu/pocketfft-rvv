@@ -122,7 +122,7 @@ POCKETFFT_RVV_TARGET void half_from_spectrum(
 // Rows k and m-k of the half transform, packed at zk and zmk <-> rows k and m-k of the spectrum.
 // (c, s) = cos, sin of 2 pi k/n
 template<bool conj, typename T0, typename Row>
-POCKETFFT_RVV_TARGET void spectrum_from_half_row(
+POCKETFFT_RVV_TARGET inline void spectrum_from_half_row(
     const T0 *zk, const T0 *zmk, const Row xk, const Row xmk, size_t lanes, T0 c, T0 s, T0 g)
   {
   using R = vector_ops<T0, 1>;
@@ -139,7 +139,7 @@ POCKETFFT_RVV_TARGET void spectrum_from_half_row(
     }
   }
 template<bool conj, typename T0, typename Row>
-POCKETFFT_RVV_TARGET void half_from_spectrum_row(
+POCKETFFT_RVV_TARGET inline void half_from_spectrum_row(
     const Row xk, const Row xmk, T0 *zk, T0 *zmk, size_t lanes, T0 c, T0 s, T0 fct)
   {
   using R = vector_ops<T0, 1>;

@@ -36,7 +36,7 @@ inline size_t rows_of_matrix(
 // for a sign of 1 or exp(i*(x + y[l])) for a sign of -1, goes to re and im, both l*stride bytes
 // further on. The angles are given by their cosines and sines.
 template<typename T0>
-POCKETFFT_RVV_TARGET void transpose_row(const T0 *packed, T0 *re, T0 *im, ptrdiff_t stride,
+POCKETFFT_RVV_TARGET inline void transpose_row(const T0 *packed, T0 *re, T0 *im, ptrdiff_t stride,
     const T0 *cos_y, const T0 *sin_y, T0 cos_x, T0 sin_x, T0 sign, size_t lanes)
   {
   using R = vector_ops<T0, 1>;

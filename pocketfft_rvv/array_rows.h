@@ -141,7 +141,8 @@ struct real_row_pair
 // A row of complex numbers of an array -> the packed row z, its real parts times fct_re and its
 // imaginary parts times fct_im. The way back is write_complex_row().
 template<typename T0, typename Row>
-POCKETFFT_RVV_TARGET void read_complex_row(const Row row, T0 *z, size_t lanes, T0 fct_re, T0 fct_im)
+POCKETFFT_RVV_TARGET inline void read_complex_row(
+    const Row row, T0 *z, size_t lanes, T0 fct_re, T0 fct_im)
   {
   using R = vector_ops<T0, 1>;
   for (size_t l = 0, vl; l < lanes; l += vl)
@@ -156,7 +157,7 @@ POCKETFFT_RVV_TARGET void read_complex_row(const Row row, T0 *z, size_t lanes, T
 // Writes a packed row, its real parts times fct_re and its imaginary parts times fct_im, to a row
 // of other memory: an object with put() like complex_row.
 template<typename T0, typename Row>
-POCKETFFT_RVV_TARGET void write_complex_row(
+POCKETFFT_RVV_TARGET inline void write_complex_row(
     const Row target, const T0 *packed, size_t lanes, T0 fct_re, T0 fct_im)
   {
   using R = vector_ops<T0, 1>;
@@ -171,7 +172,7 @@ POCKETFFT_RVV_TARGET void write_complex_row(
 
 // A row of real parts and a row of imaginary parts of an array <-> the packed row z
 template<typename T0>
-POCKETFFT_RVV_TARGET void gather_row(
+POCKETFFT_RVV_TARGET inline void gather_row(
     T0 *z, const T0 *re, const T0 *im, ptrdiff_t stride, size_t lanes)
   {
   using R = vector_ops<T0, 1>;
@@ -184,7 +185,8 @@ POCKETFFT_RVV_TARGET void gather_row(
     }
   }
 template<typename T0>
-POCKETFFT_RVV_TARGET void scatter_row(T0 *re, T0 *im, ptrdiff_t stride, const T0 *z, size_t lanes)
+POCKETFFT_RVV_TARGET inline void scatter_row(
+    T0 *re, T0 *im, ptrdiff_t stride, const T0 *z, size_t lanes)
   {
   using R = vector_ops<T0, 1>;
   for (size_t l = 0, vl; l < lanes; l += vl)

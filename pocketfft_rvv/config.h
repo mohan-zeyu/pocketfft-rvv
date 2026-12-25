@@ -13,6 +13,10 @@
 //   POCKETFFT_RVV_DISPATCH   1 if this file is compiled without V: the engine is chosen at run time
 //   POCKETFFT_RVV_TARGET     before every function that contains vector instructions
 //   POCKETFFT_RVV_INLINE     before every small function that vector code calls
+//
+// Functions for one row or one block of rows have the word `inline` as well. It is a hint for GCC,
+// which then folds larger functions into their callers at -O3. With few lines, a call takes a part
+// of the time that counts.
 
 #undef POCKETFFT_RVV
 #undef POCKETFFT_RVV_ABI
