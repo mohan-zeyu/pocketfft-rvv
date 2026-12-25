@@ -2,9 +2,9 @@
 
 [pocketfft](https://github.com/mreineck/pocketfft) is the FFT inside NumPy, SciPy (up to 1.17), ITK,
 and PyTorch on processors without MKL. This repository adds an engine for RISC-V to it, written with
-intrinsics of the vector extension RVV 1.0. The interface stays, one program serves all processors,
-with vector registers of 128 bits or more and without vectors, and nothing changes on other
-architectures.
+intrinsics of the vector extension RVV 1.0. The interface stays the same. One program runs on every
+RISC-V processor: with vector registers of 128 bits or more, and without vectors. Nothing changes on
+other architectures.
 
 ## Speed
 
