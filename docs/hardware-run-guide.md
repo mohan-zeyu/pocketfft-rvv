@@ -118,10 +118,12 @@ done
 
 ## 6. In NumPy and PyTorch
 
-**PyTorch**, as Debian and Ubuntu ship it, gets the engine through the extension in
-[pytorch/](../pytorch/README.md). This is one call without it and with it, on one thread:
+**PyTorch**, as Debian and Ubuntu ship it (packages `python3-torch` and `libtorch-dev`), gets the
+engine through the extension in [pytorch/](../pytorch/README.md). This builds it and measures one
+call without it and with it, on one thread:
 
 ```bash
+pytorch/build.sh
 python3 -m timeit -s "import torch; torch.set_num_threads(1); x = torch.randn(4, 14, 14, 384)" \
   "torch.fft.rfft2(x, dim=(1, 2))"
 python3 -m timeit -s "import torch; torch.set_num_threads(1); x = torch.randn(4, 14, 14, 384);

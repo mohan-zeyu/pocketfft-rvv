@@ -153,6 +153,15 @@ def wide_strips(prefetching: bool) -> list[float]:
     ]
 
 
+def wide_groups(machine: str, shape: str) -> float:
+    """gem5_width.csv: cycles of columns in groups of 256 bytes over those with 512."""
+    narrow, wide = (
+        row("gem5_width", call="fft", machine=machine, shape=shape, axis="0", group_bytes=size)
+        for size in ("256", "512")
+    )
+    return float(narrow["cycles_per_point"]) / float(wide["cycles_per_point"])
+
+
 class Check(NamedTuple):
     """How many cases a check has, and its largest errors in double and in float."""
 
@@ -759,6 +768,11 @@ def guide() -> Iterator[Claim]:
     limit = constant("max_rows_of_narrow_group")
     yield f"{wide} bytes for more than {limit} rows and {narrow} bytes for fewer"
     yield f"up to {max(wide_strips(prefetching=True)):.1f} times as fast as {narrow}"
+    images = wide_groups(PREFETCHING, "256,256"), wide_groups(OUT_OF_ORDER, "256,256")
+    yield "For fewer, the simulated cores disagree", images[0] > 1 > images[1]
+    tuning = (REPO / "pocketfft_rvv/tuning.h").read_text()
+    for name in ("long_line_bytes", "max_real_length", "max_dct_length"):
+        yield f"`{name}`", f" {name}()" in tuning
 
 
 CLAIMS: dict[str, Callable[[], Iterator[Claim]]] = {

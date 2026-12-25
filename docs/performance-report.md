@@ -64,8 +64,8 @@ instructions and no time for memory. Five observations help to judge the result:
 * **Real chips.** This engine keeps real and imaginary parts in separate arrays between the passes.
   Seibel et al. compared this with segment loads and stores in every pass ([arXiv
   2612.15532](https://arxiv.org/abs/2612.15532), numbers read off figure 2). It was 1.04 to 1.5
-  times as fast on the C920v2, but not faster on the X60 and the X100 (0.92 to 1.04). There the
-  costs of the single instructions promise a gain, too.
+  times as fast on the C920v2, but made hardly a difference on the X60 and the X100 (0.92 to 1.04).
+  There the costs of the single instructions promise a gain, too.
 * **The calls.** With Ubuntu's PyTorch 2.6.0, whole calls from Python take 4 % to 8 % more cycles
   than the same calls in `bench/calls.cpp`. That is the interpreter and PyTorch's dispatcher.
 
