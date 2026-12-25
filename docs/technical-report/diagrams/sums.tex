@@ -1,0 +1,43 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% The cosines that the sums of 11 points need, in natural order and in Rader's order (generator 2).
+% A number e stands for cos(2 pi e/11); e and 11-e have the same cosine.
+\begin{tikzpicture}[x=1cm,y=1cm,num/.style={cell,minimum width=0.6cm,minimum height=0.46cm}]
+\newcommand{\indexcolour}[1]{\ifcase#1\or rvgreyfill\or lega\or legb\or legc\or legd\fi}
+% (a) natural order: j*k mod 11, folded to 1..5
+\node[panel] at (0,2.95) {(a) Natural order};
+\foreach \j in {1,...,5}{
+  \node[lab,anchor=east] at (0.62,2.21-0.47*\j) {$j=\j$};
+  \foreach \k in {1,...,5}{
+    \pgfmathtruncatemacro\product{mod(\j*\k,11)}
+    \pgfmathtruncatemacro\index{\product>5 ? 11-\product : \product}
+    \edef\fillcolour{\indexcolour{\index}}
+    \node[num,fill=\fillcolour] at (0.1+0.61*\k,1.98-0.47*\j) {\index};}}
+\foreach \k in {1,...,5} \node[lab] at (0.4+0.61*\k,2.2) {$\k$};
+\node[lab,anchor=east] at (0.62,2.2) {$k=$};
+% (b) Rader's order: 2^(a+b) mod 11, folded
+\node[panel] at (5.6,2.95) {(b) Rader's order};
+\foreach \j/\namej in {1/1,2/2,3/4,4/8,5/5}{
+  \node[lab,anchor=east] at (6.22,2.21-0.47*\j) {$j=\namej$};
+  \foreach \k in {1,...,5}{
+    \pgfmathtruncatemacro\product{mod(2^(\j+\k-2),11)}
+    \pgfmathtruncatemacro\index{\product>5 ? 11-\product : \product}
+    \edef\fillcolour{\indexcolour{\index}}
+    \node[num,fill=\fillcolour] at (5.7+0.61*\k,1.98-0.47*\j) {\index};}}
+\foreach \k/\namek in {1/1,2/2,3/4,4/8,5/5} \node[lab] at (6.0+0.61*\k,2.2) {$\namek$};
+\node[lab,anchor=east] at (6.22,2.2) {$k=$};
+% the table
+\node[panel] at (10.6,2.95) {(c) The only table};
+\foreach \e in {0,...,8}{
+  \pgfmathtruncatemacro\product{mod(2^\e,11)}
+  \pgfmathtruncatemacro\index{\product>5 ? 11-\product : \product}
+  \edef\fillcolour{\indexcolour{\index}}
+  \node[num,fill=\fillcolour] at (10.6+0.61*\e,1.98) {\index};}
+\foreach \r/\text in {0/{$j=1$},1/{$j=2$},2/{$j=4$}}
+  \draw[|-|,rvnavy,line width=0.6pt] (10.63+0.61*\r,1.75-0.3*\r) -- +(3.0,0)
+    node[lab,right=1pt] {\text};
+\node[lab,anchor=north west,align=left,text width=5.6cm] at (10.5,0.85)
+  {In Rader's order every row of the matrix is a stretch of this table. The sums need only loads of consecutive
+  elements, with a lane for each result $X_k$.};
+\end{tikzpicture}

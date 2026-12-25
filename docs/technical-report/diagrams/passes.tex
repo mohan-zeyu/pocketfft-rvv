@@ -1,0 +1,42 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% The two passes of a transform of 12 = 4*3 points in Stockham's order. One butterfly of each pass
+% is drawn; a colour marks one leg of all butterflies of a pass, that is, one vector register.
+\begin{tikzpicture}[x=0.98cm,y=1cm,
+  num/.style={cell,minimum width=0.98cm},
+  bf/.style={box,draw=rvnavy,minimum height=0.55cm,font=\smallsans,fill=white},
+  wire/.style={draw=rvnavy,line width=0.7pt}]
+\newcommand{\legcolour}[1]{\ifcase#1 lega\or legb\or legc\or legd\fi}
+% input: leg j of pass 1 is x[3j], x[3j+1], x[3j+2]
+\foreach \e in {0,...,11}{
+  \pgfmathtruncatemacro\leg{\e/3}\edef\fillcolour{\legcolour{\leg}}
+  \node[num,fill=\fillcolour] (x\e) at (\e,0) {$x_{\e}$};}
+% between the passes: written as leg j of pass 1 (upper half), read as leg j of pass 2 (lower half)
+\foreach \e in {0,...,11}{
+  \pgfmathtruncatemacro\out{mod(\e,4)}\pgfmathtruncatemacro\in{\e/4}
+  \edef\upper{\legcolour{\out}}\edef\lower{\legcolour{\in}}
+  \node[num,draw=none,fill=\upper,minimum height=0.29cm] (yo\e) at (\e,-2.13) {};
+  \node[num,draw=none,fill=\lower,minimum height=0.29cm] (yi\e) at (\e,-2.42) {};
+  \draw[white,line width=0.8pt] (\e,-2.44) -- (\e,-1.82);
+  \node[font=\smallsans] at (\e+0.5,-2.13) {$y_{\e}$};}
+\foreach \e in {0,...,11}{
+  \pgfmathtruncatemacro\leg{\e/4}\edef\fillcolour{\legcolour{\leg}}
+  \node[num,fill=\fillcolour] (X\e) at (\e,-4.75) {$X_{\e}$};}
+% butterfly 1 of three, then butterfly 1 of four
+\node[bf] (b1) at (6,-1.02) {radix 4, butterfly 1 (of 0, 1, 2)};
+\foreach \e in {1,4,7,10} \draw[wire] (x\e.south) -- ($(b1.north west)!{(\e+0.5)/12}!(b1.north east)$);
+\foreach \e in {4,5,6,7} \draw[wire,->] ($(b1.south west)!{(\e-3.2)/4.6}!(b1.south east)$) -- (yo\e.north);
+\node[bf] (b2) at (6,-3.4) {radix 3, butterfly 1 (of 0, 1, 2, 3)};
+\foreach \e in {1,5,9} \draw[wire] (yi\e.south) -- ($(b2.north west)!{(\e+0.5)/12}!(b2.north east)$);
+\foreach \e in {1,5,9} \draw[wire,->] ($(b2.south west)!{(\e+0.5)/12}!(b2.south east)$) -- (X\e.north);
+% what a vector sees
+\foreach \y/\text in {0.24/{one register holds\\three neighbours},-1.99/{stored four\\elements apart},
+  -2.62/{one register holds\\four neighbours},-4.51/{stored as four\\neighbours}}
+  \node[lab,anchor=west,align=left] at (12.15,\y) {\text};
+\node[lab,anchor=east] at (-0.12,0.24) {input};
+\node[lab,anchor=east] at (-0.12,-2.13) {scratch\\memory};
+\node[lab,anchor=east] at (-0.12,-4.51) {result};
+\node[panel,anchor=east,align=right] at (-0.12,-1.02) {pass 1};
+\node[panel,anchor=east,align=right] at (-0.12,-3.4) {pass 2};
+\end{tikzpicture}

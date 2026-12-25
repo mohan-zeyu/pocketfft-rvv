@@ -1,0 +1,43 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% A long line as a matrix: strips of columns, the order in scratch memory, strips of rows.
+\begin{tikzpicture}[x=1cm,y=1cm,
+  frame/.style={draw=rvgrey,line width=0.5pt},
+  note/.style={lab,anchor=north,align=center}]
+\newcommand{\stripcolour}[1]{\ifcase#1 lega\or legb\or legc\or legd\fi}
+% input: a matrix whose rows follow each other in memory; four strips of columns
+\node[panel] at (0,3.1) {1\enspace columns};
+\foreach \s in {0,...,3}{\edef\fillcolour{\stripcolour{\s}}
+  \fill[\fillcolour] (0.7*\s,0) rectangle +(0.7,2.8);}
+\foreach \r in {1,...,7} \draw[white,line width=0.3pt] (0,0.35*\r) -- (2.8,0.35*\r);
+\foreach \s in {1,...,3} \draw[white,line width=0.8pt] (0.7*\s,0) -- +(0,2.8);
+\draw[frame] (0,0) rectangle (2.8,2.8);
+\node[note,text width=3.2cm] at (1.4,-0.08)
+  {the line, about $\sqrt n$ numbers\\in a row; a strip of columns\\after the other};
+\draw[newflow] (2.95,1.4) -- (4.1,1.4);
+% scratch memory: one block for each strip of rows
+\node[panel] at (4.35,3.1) {2\enspace twiddle factors, and the matrix in reading order};
+\foreach \b in {0,...,3}{
+  \foreach \s in {0,...,3}{\edef\fillcolour{\stripcolour{\s}}
+    \node[draw=white,line width=0.6pt,fill=\fillcolour,minimum width=1.25cm,minimum height=0.5cm,
+      inner sep=0pt,anchor=south west] at (5.65+1.25*\s,2.2-0.72*\b) {};}
+  \draw[frame] (5.65,2.2-0.72*\b) rectangle +(5.0,0.5);
+  \pgfmathtruncatemacro\number{\b+1}
+  \node[lab,anchor=east] at (5.2,2.45-0.72*\b) {strip \number};}
+\foreach \b in {0,...,2} \draw[flow,rounded corners=2pt,line width=0.5pt] (10.65,2.45-0.72*\b) -- ++(0.22,0)
+  -- ++(0,-0.36) -- (5.36,2.09-0.72*\b) -- ++(0,-0.36) -- (5.62,1.73-0.72*\b);
+\node[note,text width=6.2cm] at (8.15,-0.08)
+  {scratch memory from front to back: a block for each strip of rows, in it the pieces of all columns};
+\draw[newflow] (11.15,1.4) -- (13.1,1.4);
+% output: the results of the rows are its columns
+\node[panel] at (13.3,3.1) {3\enspace rows};
+\foreach \s in {0,...,3}{
+  \fill[rvgreyfill] (13.3+0.7*\s,0) rectangle +(0.7,2.8);
+  \pgfmathtruncatemacro\number{\s+1}
+  \node[font=\smallsans,rotate=90] at (13.65+0.7*\s,1.4) {from strip \number};}
+\foreach \s in {1,...,3} \draw[white,line width=0.8pt] (13.3+0.7*\s,0) -- +(0,2.8);
+\draw[frame] (13.3,0) rectangle +(2.8,2.8);
+\node[note,text width=3.1cm] at (14.7,-0.08)
+  {the caller's array: transformed rows are its columns};
+\end{tikzpicture}

@@ -1,0 +1,30 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% The registers of RVV: element width, groups, and a loop that works for any register length.
+\begin{tikzpicture}[x=1cm,y=1cm]
+% (a) one register
+\node[panel] at (0,2.4) {(a) One register of 256 bits};
+\foreach \e in {0,...,3} \node[cell,fill=lega,minimum width=1.0cm] at (\e,1.6) {\e};
+\node[lab,anchor=west] at (4.1,1.84) {4 numbers of 64 bits};
+\foreach \e in {0,...,7} \node[cell,fill=legb,minimum width=0.5cm] at (0.5*\e,0.95) {\e};
+\node[lab,anchor=west] at (4.1,1.19) {8 numbers of 32 bits};
+% (b) groups
+\node[panel] at (8.0,2.4) {(b) Groups of the 32 registers (\lmul{})};
+\foreach \r in {0,...,15} \node[cell,fill=rvgreyfill,minimum width=0.48cm] at (8.0+0.49*\r,1.6) {v\r};
+\node[lab,anchor=west] at (15.88,1.84) {\dots};
+\foreach \first/\last/\colour/\text in {2/4/rvblue/2,4/8/rvorange/4,8/16/rvgreen/{8: one operand is eight registers}}{
+  \draw[draw=\colour,line width=1pt,rounded corners=1pt] (8.0+0.49*\first,1.58) rectangle (8.0+0.49*\last-0.01,2.1);
+  \node[font=\smallsans,text=\colour!75!black,anchor=north] at (8.0+0.245*\first+0.245*\last,1.54) {\text};}
+% (c) a loop
+\node[panel] at (0,0.42) {(c) A loop over 11 elements with registers of 4 lanes};
+\foreach \e in {0,...,10}{
+  \pgfmathtruncatemacro\turn{\e/4}\edef\fillcolour{\ifcase\turn lega\or legb\or legc\fi}
+  \node[cell,fill=\fillcolour,minimum width=0.66cm] at (0.67*\e,-0.42) {\e};}
+\foreach \from/\to/\n in {0/4/4,4/8/4,8/11/3}
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror},rvgrey]
+    (0.67*\from+0.03,-0.47) -- (0.67*\to-0.05,-0.47) node[midway,below=3pt,lab] {\code{vsetvl} returns \n};
+\node[lab,anchor=north west,align=left,text width=8.4cm] at (8.0,0.1)
+  {Every turn asks how many elements it may process. The last one is shorter; no scalar loop has to finish the work.
+  With registers of twice the length the same program needs two turns instead of three.};
+\end{tikzpicture}

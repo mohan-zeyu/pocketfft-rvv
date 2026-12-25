@@ -1,0 +1,30 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% From a program to estimated cycles, and the second opinion of a timing simulation.
+\begin{tikzpicture}[x=1cm,y=1cm,
+  thing/.style={minimum height=1.05cm,inner sep=3pt}]
+\node[inbox,thing,text width=2.75cm] (calls) at (0,0)
+  {\textbf{calls}\\[-1pt]{\smallsans as NumPy, PyTorch and SciPy make them}};
+\node[newbox,thing,text width=3.0cm] (qemu) at (4.25,0)
+  {\textbf{emulator, plugin}\\[-1pt]{\smallsans sees every executed instruction and address}};
+\node[box,thing,text width=3.35cm] (table) at (8.85,0.72)
+  {\textbf{cost of each instruction}\\[-1pt]{\smallsans measured on four real cores by rvv-bench}};
+\node[box,thing,text width=3.35cm] (cache) at (8.85,-0.72)
+  {\textbf{caches of the core}\\[-1pt]{\smallsans L1, L2 and address translation, simulated}};
+\node[okbox,thing,text width=3.1cm] (cycles) at (13.4,0.72)
+  {\textbf{estimated cycles}\\[-1pt]{\smallsans the sum of all costs}};
+\node[okbox,thing,text width=3.1cm] (misses) at (13.4,-0.72)
+  {\textbf{misses, bytes from DRAM}\\[-1pt]{\smallsans counted, but not charged}};
+\node[newbox,thing,text width=3.0cm] (gem) at (4.25,-2.2)
+  {\textbf{timing simulator gem5}\\[-1pt]{\smallsans generic cores, caches, DRAM}};
+\node[okbox,thing,text width=3.1cm] (time) at (13.4,-2.2)
+  {\textbf{simulated cycles}\\[-1pt]{\smallsans with waiting for memory}};
+\draw[flow] (calls) -- (qemu);
+\draw[flow] (calls.south) |- (gem.west);
+\draw[flow] (qemu.east) -- ++(0.35,0) |- (table.west);
+\draw[flow] (qemu.east) -- ++(0.35,0) |- (cache.west);
+\draw[flow] (table) -- (cycles);
+\draw[flow] (cache) -- (misses);
+\draw[flow] (gem) -- node[lab,above,pos=0.42] {for long lines and columns} (time);
+\end{tikzpicture}

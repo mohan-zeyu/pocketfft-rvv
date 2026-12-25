@@ -1,0 +1,40 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% One line: the format of the numbers before, between and after the passes, and what each pass does.
+\begin{tikzpicture}[x=1cm,y=1cm,
+  half/.style={cell,minimum width=0.29cm,minimum height=0.42cm},
+  pass/.style={newbox,minimum width=2.0cm,minimum height=1.25cm}]
+% \interleaved{x}: a stretch of complex numbers, real and imaginary parts in turn
+\newcommand{\interleaved}[1]{%
+  \foreach \e in {0,...,3}{
+    \node[half,fill=lega] at (#1+0.58*\e,-0.21) {};
+    \node[half,fill=legb] at (#1+0.58*\e+0.29,-0.21) {};}}
+% \separate{x}: the same in two arrays
+\newcommand{\separate}[1]{%
+  \foreach \e in {0,...,3}{
+    \node[half,fill=lega] at (#1+0.29*\e,0.08) {};
+    \node[half,fill=legb] at (#1+0.29*\e,-0.5) {};}}
+\interleaved{0}
+\node[pass] (first) at (4.05,0) {\textbf{first pass}\\[-1pt]{\smallsans radix 8, 4, \dots}};
+\separate{5.85}
+\node[pass] (middle) at (8.75,0) {\textbf{more passes}};
+\separate{10.5}
+\node[pass] (last) at (13.05,0) {\textbf{last pass}};
+\foreach \e in {0,...,2}{
+  \node[half,fill=lega] at (14.6+0.58*\e,-0.21) {};
+  \node[half,fill=legb] at (14.6+0.58*\e+0.29,-0.21) {};}
+\foreach \from/\to in {2.4/3.05,5.05/5.75,7.1/7.75,9.75/10.4,11.7/12.05,14.05/14.55} \draw[newflow] (\from,0) -- (\to,0);
+\node[lab] at (1.16,0.62) {the caller's numbers:\\interleaved};
+\node[lab] at (6.43,0.86) {real parts};
+\node[lab] at (6.43,-0.76) {imaginary parts};
+\node[lab] at (11.08,0.86) {real parts};
+\node[lab] at (11.08,-0.76) {imaginary parts};
+\node[lab] at (15.35,0.62) {the caller's array:\\interleaved};
+\node[lab,anchor=north,text width=3.6cm] at (4.05,-0.95)
+  {\textbf{segment loads, strided stores}\\a lane for each twiddle factor};
+\node[lab,anchor=north,text width=3.9cm] at (8.75,-0.95)
+  {\textbf{plain loads and stores}\\all lanes share a twiddle factor, which stays in scalar registers};
+\node[lab,anchor=north,text width=3.6cm] at (13.05,-0.95)
+  {\textbf{plain loads, segment stores}\\times the caller's factor,\\in natural order};
+\end{tikzpicture}

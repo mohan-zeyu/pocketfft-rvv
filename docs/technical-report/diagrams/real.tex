@@ -1,0 +1,36 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% Real lines as complex ones: even length (n = 8) and odd length (n = 15 = 5*3).
+\begin{tikzpicture}[x=1cm,y=1cm,
+  num/.style={cell,minimum width=0.46cm,minimum height=0.44cm},
+  act/.style={newbox,minimum height=0.95cm,inner sep=2pt}]
+% (a) even
+\node[panel] at (0,1.05) {(a) Even length: half as many complex numbers};
+\foreach \e in {0,...,7}{
+  \pgfmathtruncatemacro\odd{mod(\e,2)}\edef\fillcolour{\ifnum\odd=1 legb\else lega\fi}
+  \node[num,fill=\fillcolour] at (0.47*\e,-0.22) {\e};}
+\node[lab] at (1.88,0.45) {$n$ real numbers};
+\node[act,text width=2.7cm] (half) at (6.4,0) {complex transform\\of $n/2$ points};
+\node[act,text width=2.9cm] (split) at (10.15,0) {separate the even and\\the odd elements};
+\foreach \e in {0,...,4} \node[num,fill=legc] at (12.6+0.47*\e,-0.22) {\e};
+\node[lab] at (13.77,0.45) {$n/2+1$ results};
+\draw[newflow] (3.85,0) -- node[lab,above,pos=0.45] {as pairs} (half);
+\draw[newflow] (half) -- (split);
+\draw[newflow] (split) -- (12.5,0);
+% (b) odd
+\node[panel] at (0,-1.35) {(b) Odd length: the largest prime factor $p$ first};
+\foreach \e in {0,...,14} \node[num,fill=lega,minimum width=0.24cm] at (0.25*\e,-2.72) {};
+\node[lab] at (1.88,-2.05) {$n$ real numbers};
+\node[act,text width=2.7cm] (pass) at (6.15,-2.5) {one pass of radix $p$\\over real numbers};
+\foreach \k/\colour in {0/lega,1/lega,2/lega,3/rvgreyfill,4/rvgreyfill}
+  \foreach \e in {0,1,2} \node[num,fill=\colour,minimum width=0.3cm,minimum height=0.26cm]
+    at (8.35+0.31*\e,-2.1-0.27*\k) {};
+\node[lab,anchor=west,align=left] at (9.32,-2.12) {$(p+1)/2$ transforms\\of $n/p$ points in lock step};
+\node[lab,anchor=west,align=left] at (9.32,-2.92) {the others are mirror images\\and are not calculated};
+\foreach \e in {0,...,7} \node[num,fill=legc,minimum width=0.29cm] at (13.75+0.3*\e,-2.72) {};
+\node[lab] at (14.95,-2.05) {$(n+1)/2$ results};
+\draw[newflow] (3.85,-2.5) -- (pass);
+\draw[newflow] (pass) -- (8.27,-2.5);
+\draw[newflow] (12.95,-2.5) -- (13.65,-2.5);
+\end{tikzpicture}

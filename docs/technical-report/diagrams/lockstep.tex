@@ -1,0 +1,44 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% Several lines in lock step: which numbers share a register, the format of a row, the order of work.
+\begin{tikzpicture}[x=1cm,y=1cm]
+% (a) lines side by side
+\node[panel] at (0,3.1) {(a) An array, four lines at once};
+\foreach \r in {0,...,7} \foreach \c in {0,...,7}{
+  \pgfmathtruncatemacro\inside{\c<4 ? 1 : 0}
+  \edef\fillcolour{\ifnum\inside=1 rvlightblue\else rvgreyfill\fi}
+  \fill[\fillcolour] (0.44*\c,0.32*\r) rectangle +(0.42,0.3);}
+\foreach \c in {0,...,3} \fill[lega] (0.44*\c,0.32*5) rectangle +(0.42,0.3);
+\draw[rvnavy,line width=0.9pt] (-0.02,1.58) rectangle (1.74,1.92);
+\draw[<->,rvgrey,line width=0.6pt] (3.72,0) -- node[lab,right,align=left] {a line\\is a\\column} (3.72,2.54);
+\node[lab,anchor=north west,align=left] at (-0.05,-0.08) {a row: element $k$ of four lines,\\one in each lane};
+% (b) the format of a row
+\node[panel] at (5.9,3.1) {(b) A row in scratch memory};
+\foreach \v in {0,1}{
+  \foreach \e in {0,...,3}{
+    \pgfmathtruncatemacro\number{4*\v+\e}
+    \node[cell,fill=lega,minimum width=0.42cm] at (5.9+3.5*\v+0.43*\e,2.0) {\number};
+    \node[cell,fill=legb,minimum width=0.42cm] at (5.9+3.5*\v+1.75+0.43*\e,2.0) {\number};}
+  \draw[decorate,decoration={brace,amplitude=2.5pt,mirror},rvgrey]
+    (5.9+3.5*\v,1.95) -- +(1.7,0) node[midway,below=2pt,lab] {real parts};
+  \draw[decorate,decoration={brace,amplitude=2.5pt,mirror},rvgrey]
+    (7.65+3.5*\v,1.95) -- +(1.7,0) node[midway,below=2pt,lab] {imaginary parts};}
+\node[lab,anchor=north west,align=left,text width=7cm] at (5.85,1.35)
+  {Registers alternate, so both parts of a number lie close together.
+   A group of columns fills \narrowBytes{} bytes of a row, and \wideBytes{} bytes if there are more than \narrowRows{} rows.};
+% (c) depth first
+\node[panel] at (13.55,3.1) {(c) Depth first};
+\node[newbox,minimum width=2.85cm,minimum height=0.42cm,anchor=north west] (p1) at (13.55,2.8) {\smallsans pass 1, all rows};
+\foreach \b in {0,...,3}{
+  \pgfmathtruncatemacro\second{3*\b+2}
+  \node[box,minimum width=0.66cm,minimum height=0.42cm,anchor=north west,inner sep=1pt] (q\b) at (13.55+0.73*\b,1.98) {};
+  \foreach \t in {0,1} \node[box,minimum width=0.3cm,minimum height=0.42cm,anchor=north west,inner sep=0pt]
+    (r\b\t) at (13.55+0.73*\b+0.36*\t,1.2) {};
+  \draw[rvgrey,line width=0.4pt] (q\b.north) -- (q\b.north |- p1.south);
+  \foreach \t in {0,1} \draw[rvgrey,line width=0.4pt] (r\b\t.north) -- (q\b.south);}
+\foreach \name/\number in {q0/2,r00/3,r01/4,q1/5,r10/6,r11/7,q2/8,r20/9,r21/10,q3/11,r30/12,r31/13}
+  \node[font=\smallsans] at (\name) {\number};
+\node[lab,anchor=north west,align=left,text width=2.95cm] at (13.45,0.62)
+  {The numbers are the order of the work. A block is finished before the next one begins, and stays in the L1 cache.};
+\end{tikzpicture}
