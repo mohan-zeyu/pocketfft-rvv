@@ -1,24 +1,12 @@
 #!/usr/bin/env python3
-"""Regenerate the tables of the reports from the files in results/.
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+"""Write the tables of the documents from the files in results/ (results/README.md describes them).
 
-python3 docs/gen_tables.py            rewrites the blocks <!-- gen:NAME --> ... <!-- /gen --> in docs/*.md and README.md
-python3 docs/gen_tables.py --check    exit status 1 if a document is out of date
-python3 docs/gen_tables.py --print    prints every table
-
-results/cycles.csv         bench/cycles.py               estimated cycles of the calls that NumPy, PyTorch and SciPy make
-results/gem5.csv           bench/gem5/run.py             timing simulation of the calls that depend on memory
-results/code_size.csv      bench/code_size.py            machine code and compile time of a module like NumPy's
-results/lengths_insns.csv  scripts/count_lengths.py      instructions per transform
-results/check_arrays.csv   scripts/check_arrays.py       random arrays against the scalar library
-results/accuracy.csv       scripts/check_accuracy.py     rounding errors of single lengths, next to those of the scalar library
-results/check_numpy.csv    scripts/check_numpy.py        single lines against NumPy
-results/batch_insns.csv    scripts/check_batch.py        rows against NumPy
-results/check_fftw.csv     scripts/check_fftw.py         single lines and rows against FFTW
-results/scipy_distro_*.csv scripts/scipy_distro.sh       SciPy's own tests, and rounding errors of its transforms of float32 numbers
-results/torch_distro_*.csv scripts/torch_distro.sh       PyTorch's own tests, and estimated cycles of its calls
-results/mistakes.csv       by hand                       versions with one wrong line each, and the check that finds them
+A table stands between <!-- gen:NAME --> and <!-- /gen --> in docs/*.md and README.md.
 """
 
+import argparse
 import csv
 import glob
 import math
@@ -32,8 +20,14 @@ CORE_NAMES = {"x60": "X60", "c920v2": "C920v2", "x100": "X100", "p870": "P870"}
 
 
 def rows(name):
-    with open(os.path.join(ROOT, "results", name), newline="") as f:
-        return list(csv.DictReader(f))
+    path = os.path.join(ROOT, "results", name)
+    if not os.path.exists(path):
+        sys.exit(f"gen_tables.py: results/{name} does not exist")
+    with open(path, newline="") as f:
+        found = list(csv.DictReader(f))
+    if not found:
+        sys.exit(f"gen_tables.py: results/{name} has no rows")
+    return found
 
 
 def table(head, body, left=1):
@@ -114,20 +108,17 @@ def x(v):
     return "-" if math.isnan(v) else f"{v:.2f}"
 
 
-def t_calls(prefix, old="round 2", new="now", scalar="scalar", cores=CORES):
+def t_calls(prefix):
     c = Cycles()
-    body = []
-    for call in c.calls:
-        if not call[0].startswith(prefix):
-            continue
-        body.append(
-            [NAMES[call[0]], call[1], describe(call)]
-            + [x(c.ratio(call, old, new, k)) for k in cores]
-            + [x(c.ratio(call, scalar, new, k)) for k in cores]
-        )
-    return table(
-        ["call", "type", "array"] + [f"{CORE_NAMES[k]}" for k in cores] * 2, body, 3
-    ) + source("cycles.csv")
+    body = [
+        [NAMES[call[0]], call[1], describe(call)]
+        + [x(c.ratio(call, "scalar", "engine", k)) for k in CORES]
+        for call in c.calls
+        if call[0].startswith(prefix)
+    ]
+    return table(["call", "type", "array", *CORE_NAMES.values()], body, 3) + source(
+        "cycles.csv", ", cycles of the scalar code / of the engine"
+    )
 
 
 def groups(calls):
@@ -180,22 +171,21 @@ def t_compilers():
         + [
             spread([c.ratio(k, a, b, core) for k in cs])
             for a, b in (
-                ("GCC, round 2", "GCC, now"),
-                ("GCC, scalar", "GCC, now"),
-                ("GCC, now", "now"),
-                ("compiler", "now"),
+                ("GCC, scalar", "GCC, engine"),
+                ("GCC, engine", "engine"),
+                ("compiler", "engine"),
             )
             for core in cores
         ]
         for name, cs in groups(c.calls)
     ]
-    return table(["calls", "number"] + [CORE_NAMES[k] for k in cores] * 4, body, 1) + source(
+    return table(["calls", "number"] + [CORE_NAMES[k] for k in cores] * 3, body, 1) + source(
         "cycles.csv", "; geometric mean (smallest-largest)"
     )
 
 
 def t_where():
-    """what the cycles are spent on: the second round and now"""
+    """what the cycles are spent on"""
     c = Cycles()
     body = []
     for call in [
@@ -209,7 +199,7 @@ def t_where():
     ]:
         if call not in c.calls:
             continue
-        for code in ("round 2", "now"):
+        for code in ("scalar", "engine"):
             n = points(call[2])
             g = [
                 c.get(call, code, "x60", k) / n
@@ -233,7 +223,7 @@ def t_where():
     return table(
         [
             "call",
-            "engine",
+            "code",
             "cycles",
             "vector loads",
             "vector stores",
@@ -268,41 +258,28 @@ HEADLINE = [
 def t_headline():
     c = Cycles()
     body = [
-        [text] + [x(c.ratio(call, a, "now", core)) for a in ("scalar", "round 2") for core in CORES]
-        for text, call in HEADLINE
+        [text] + [x(c.ratio(call, "scalar", "engine", k)) for k in CORES] for text, call in HEADLINE
     ]
-    return table(
-        [
-            "call",
-            *(f"scalar / now, {CORE_NAMES[k]}" for k in CORES),
-            *(f"round 2 / now, {CORE_NAMES[k]}" for k in CORES),
-        ],
-        body,
-    ) + source("cycles.csv")
+    return table(["call", *CORE_NAMES.values()], body) + source(
+        "cycles.csv", ", cycles of the scalar code / of the engine"
+    )
 
 
 def t_not_faster():
-    """every call that is slower than one of the older versions on one of the cores"""
+    """every call that is slower than the scalar code on one of the cores"""
     c = Cycles()
     body = []
     for call in c.calls:
-        v = [c.ratio(call, a, "now", core) for a in ("scalar", "round 2") for core in CORES]
+        v = [c.ratio(call, "scalar", "engine", core) for core in CORES]
         if min(v) < 0.995:
             body.append(
                 [NAMES[call[0]], call[1], describe(call)]
                 + [f"**{x(w)}**" if w < 0.995 else x(w) for w in v]
             )
-    return table(
-        [
-            "call",
-            "type",
-            "array",
-            *(f"scalar / now, {CORE_NAMES[k]}" for k in CORES),
-            *(f"round 2 / now, {CORE_NAMES[k]}" for k in CORES),
-        ],
-        body,
-        3,
-    ) + source("cycles.csv", f"; {len(body)} of {len(c.calls)} calls")
+    return table(["call", "type", "array", *CORE_NAMES.values()], body, 3) + source(
+        "cycles.csv",
+        f", cycles of the scalar code / of the engine; {len(body)} of {len(c.calls)} calls",
+    )
 
 
 def t_plan_cache():
@@ -310,14 +287,14 @@ def t_plan_cache():
     c = Cycles()
     body = []
     for call in c.calls:
-        if math.isnan(c.get(call, "now, 16 plans", "x60")):
+        if math.isnan(c.get(call, "engine, 16 plans", "x60")):
             continue
         line = [NAMES[call[0]], call[1], size(points(call[2]))]
         for core in ("x60", "c920v2"):
             line += [
-                size(c.get(call, "now", core)),
-                size(c.get(call, "now, 16 plans", core)),
-                x(c.ratio(call, "now", "now, 16 plans", core)),
+                size(c.get(call, "engine", core)),
+                size(c.get(call, "engine, 16 plans", core)),
+                x(c.ratio(call, "engine", "engine, 16 plans", core)),
             ]
         body.append(line)
     return table(
@@ -345,8 +322,8 @@ def t_code_size():
         [
             names[c],
             level,
-            *[f"{int(r[c, level, k]['bytes']) / 1000:.0f}" for k in ("scalar", "round 2", "now")],
-            *[f"{float(r[c, level, k]['cpu_seconds']):.0f}" for k in ("scalar", "round 2", "now")],
+            *[f"{int(r[c, level, k]['bytes']) / 1000:.0f}" for k in ("scalar", "engine")],
+            *[f"{float(r[c, level, k]['cpu_seconds']):.0f}" for k in ("scalar", "engine")],
         ]
         for c, level in dict.fromkeys(k[:2] for k in r)
     ]
@@ -355,11 +332,9 @@ def t_code_size():
             "build",
             "",
             "upstream's code, KB",
-            "round 2",
-            "now",
+            "engine",
             "upstream's code, seconds",
-            "round 2",
-            "now",
+            "engine",
         ],
         body,
         2,
@@ -370,15 +345,12 @@ def t_summary():
     c = Cycles()
     body = [
         [name, len(cs)]
-        + [
-            spread([c.ratio(k, a, "now", core) for k in cs])
-            for a in ("round 2", "scalar")
-            for core in CORES
-        ]
+        + [spread([c.ratio(k, "scalar", "engine", core) for k in cs]) for core in CORES]
         for name, cs in groups(c.calls)
     ]
-    return table(["calls", "number"] + [CORE_NAMES[k] for k in CORES] * 2, body, 1) + source(
-        "cycles.csv", "; geometric mean (smallest-largest)"
+    return table(["calls", "number", *CORE_NAMES.values()], body, 1) + source(
+        "cycles.csv",
+        ", cycles of the scalar code / of the engine; geometric mean (smallest-largest)",
     )
 
 
@@ -394,31 +366,13 @@ def t_bottom():
     ]
     body = []
     for name, cs in sets:
-        line = [name, len(cs)]
-        for old in ("round 2", "scalar"):
-            v = [
-                math.exp(sum(math.log(c.ratio(k, old, "now", core)) for k in cs) / len(cs))
-                for core in CORES
-            ]
-            line.append(f"{min(v):.1f} to {max(v):.1f}")
-        body.append(line)
-    numpy = [k for k in c.calls if k[0].startswith("numpy")]
-
-    def mean(col, a, b):
         v = [
-            math.exp(
-                sum(math.log(c.get(k, a, core, col) / c.get(k, b, core, col)) for k in numpy)
-                / len(numpy)
-            )
+            math.exp(sum(math.log(c.ratio(k, "scalar", "engine", core)) for k in cs) / len(cs))
             for core in CORES
         ]
-        return f"{min(v):.2f} to {max(v):.2f}"
-
-    return (
-        table(["", "calls", "times fewer cycles than the second round", "than scalar code"], body)
-        + source("cycles.csv", "; geometric means, lowest and highest of four cores")
-        + f"\n\nThe calls of `numpy.fft` are also why this round was necessary. The second round executed {mean('instructions', 'scalar', 'round 2')} times fewer instructions for them than the scalar code, "
-        + f"and needed {mean('cycles', 'round 2', 'scalar')} times as many cycles. It had been measured by instructions only."
+        body.append([name, len(cs), f"{min(v):.1f} to {max(v):.1f}"])
+    return table(["", "calls", "times fewer cycles than scalar code"], body) + source(
+        "cycles.csv", "; geometric means, lowest and highest of four cores"
     )
 
 
@@ -427,30 +381,18 @@ def t_gem5():
     get = {(y["machine"], y["shape"], y["axis"], y["code"]): y for y in r}
     body = []
     for m, s, a in dict.fromkeys((y["machine"], y["shape"], y["axis"]) for y in r):
-        q = {c: get[(m, s, a, c)] for c in ("scalar", "round 2", "now")}
+        both = [get[m, s, a, c] for c in ("scalar", "engine")]
+        cycles = [float(y["cycles_per_point"]) for y in both]
         body.append(
             [m, describe(("numpy-fft", "double", s, a))]
-            + [f"{float(q[c]['cycles_per_point']):.1f}" for c in q]
-            + [
-                f"{float(q['round 2']['cycles_per_point']) / float(q['now']['cycles_per_point']):.2f}"
-            ]
-            + [f"{float(q[c]['dram_bytes_per_point']):.0f}" for c in q]
+            + [f"{c:.1f}" for c in cycles]
+            + [f"{cycles[0] / cycles[1]:.2f}"]
+            + [f"{float(y['dram_bytes_per_point']):.0f}" for y in both]
         )
-    return table(
-        [
-            "machine",
-            "`numpy.fft.fft`, `complex128`",
-            "scalar",
-            "round 2",
-            "now",
-            "round 2 / now",
-            "scalar: DRAM bytes",
-            "round 2",
-            "now",
-        ],
-        body,
-        2,
-    ) + source("gem5.csv", ", cycles and bytes per point")
+    head = ["machine", "`numpy.fft.fft`, `complex128`", "scalar", "engine", "scalar / engine"]
+    return table([*head, "scalar: DRAM bytes", "engine"], body, 2) + source(
+        "gem5.csv", ", cycles and bytes per point"
+    )
 
 
 def t_memory():
@@ -462,7 +404,7 @@ def t_memory():
 
     def factor(shape, code, order="in order"):
         q = [
-            v / get[(m, s, "now")]
+            v / get[(m, s, "engine")]
             for (m, s, c), v in get.items()
             if s == shape and c == code and m.startswith(order)
         ]
@@ -471,46 +413,23 @@ def t_memory():
 
     return (
         "The estimates leave out the time that a core waits for memory. A timing simulation with caches and DRAM (gem5; `docs/performance-report.md`, section 8) includes it. There, on in-order cores, "
-        f"`numpy.fft.fft(x, axis=0)` of 1,024 rows of 256 numbers is {factor('1024,256', 'scalar')} times as fast as with the scalar code and {factor('1024,256', 'round 2')} times as fast as in the second "
-        f"round, one line of 65,536 points {factor('1,65536', 'scalar')} and {factor('1,65536', 'round 2')} times; on an out-of-order core that line is {factor('1,65536', 'scalar', 'out of order')} and {factor('1,65536', 'round 2', 'out of order')} times as fast."
+        f"`numpy.fft.fft(x, axis=0)` of 1,024 rows of 256 numbers is {factor('1024,256', 'scalar')} times as fast as with the scalar code, "
+        f"one line of 65,536 points {factor('1,65536', 'scalar')} times; on an out-of-order core that line is {factor('1,65536', 'scalar', 'out of order')} times as fast."
     )
 
 
 def t_matrix():
-    r = [y for y in rows("gem5_matrix.csv") if "128 bytes" not in y["code"]]
-    codes = list(dict.fromkeys(y["code"] for y in r))
-    get = {(y["machine"], y["shape"], y["code"]): float(y["cycles_per_point"]) for y in r}
+    get = {
+        (y["machine"], y["shape"], y["strip_bytes"]): float(y["cycles_per_point"])
+        for y in rows("gem5_matrix.csv")
+    }
     body = []
-    for m, s in dict.fromkeys((y["machine"], y["shape"]) for y in r):
-        c = [get.get((m, s, k)) for k in codes]
-        body.append(
-            [m, size(int(s.split(",")[1]))]
-            + [f"{x:.1f}" if x else "" for x in c]
-            + [f"{c[0] / c[-1]:.2f}" if c[0] else ""]
-        )
-    return table(["machine", "points", *codes, "round 2 / now"], body, 1) + source(
-        "gem5_matrix.csv", ", cycles per point"
-    )
-
-
-def t_split():
-    r = rows("gem5_split.csv")
-    codes = list(dict.fromkeys(y["code"] for y in r))
-    get = {(y["machine"], y["points"], y["code"]): y for y in r}
-    body = []
-    for m, n in dict.fromkeys((y["machine"], y["points"]) for y in r):
-        c = [get[(m, n, k)] for k in codes]
-        body.append(
-            [m, size(int(n))]
-            + [
-                f"{float(x['cycles_per_point']):.1f}" + (f" ({x['matrix']})" if x["matrix"] else "")
-                for x in c
-            ]
-            + [f"{float(c[0]['cycles_per_point']) / float(c[-1]['cycles_per_point']):.2f}"]
-        )
-    return table(["machine", "points", *codes, "round 2 / now"], body, 1) + source(
-        "gem5_split.csv", ", cycles per point (matrix)"
-    )
+    for m, s in dict.fromkeys(k[:2] for k in get):
+        narrow, wide = (get[m, s, w] for w in ("256", "512"))
+        body.append([m, size(int(s.split(",")[1])), f"{narrow:.1f}", f"{wide:.1f}"])
+    return table(
+        ["machine", "points", "strips of 256 bytes", "strips of 512 bytes"], body, 1
+    ) + source("gem5_matrix.csv", ", cycles per point")
 
 
 def t_width():
@@ -542,10 +461,9 @@ def t_width():
 
 
 def t_instructions():
-    r = rows("lengths_insns.csv")
+    r = rows("instructions.csv")
     get = {
-        (y["build"], y["cpu"], y["kind"], y["type"], int(y["n"])): int(y["insns_per_transform"])
-        for y in r
+        (y["build"], y["cpu"], y["kind"], y["type"], int(y["n"])): int(y["instructions"]) for y in r
     }
     ns = list(dict.fromkeys(int(y["n"]) for y in r))
     fact = {int(y["n"]): y["factors"] for y in r}
@@ -553,10 +471,10 @@ def t_instructions():
     for n in ns:
         line = [size(n), fact[n]]
         for kind in ("x2c", "c2c", "r2c"):
-            s = get[("clang-scalar", "no-V", kind, "double", n)]
+            s = get[("clang-scalar", "no V", kind, "double", n)]
             line.append(size(s))
             line += [
-                f"{s / get[('clang-dispatch', f'vlen={v}', kind, 'double', n)]:.1f}"
+                f"{s / get[('clang-dispatch', f'VLEN {v}', kind, 'double', n)]:.1f}"
                 for v in (128, 256, 512)
             ]
         body.append(line)
@@ -579,7 +497,7 @@ def t_instructions():
         ],
         body,
         2,
-    ) + source("lengths_insns.csv", ", clang, `double`")
+    ) + source("instructions.csv", ", clang, `double`")
 
 
 # ---- checks ----------------------------------------------------------------------------------------------------------------------
@@ -588,10 +506,16 @@ BUILD = {
     "gcc-whole": "GCC, V for the whole program",
     "clang-dispatch": "clang, run-time dispatch",
     "gcc-dispatch": "GCC, run-time dispatch",
-    "clang-guard": "clang, dispatch, guard pages",
-    "gcc-guard": "GCC, dispatch, guard pages",
     "gcc-scalar": "GCC, without the engine",
     "clang-scalar": "clang, without the engine",
+}
+SPECIAL = {
+    "": "",
+    "all-ones": ", all ones",
+    "half-vl": ", vl = AVL/2",
+    "guard-after": ", guard page after each block",
+    "guard-before": ", guard page before each block",
+    "switched-off": ", `POCKETFFT_DISABLE_RVV`",
 }
 
 
@@ -609,14 +533,9 @@ def t_arrays():
     ]
     body = [
         [
-            what[y["program"]]
-            + (
-                f", block at the {y['guard']} of its pages"
-                if y["guard"] and y["program"] == "nd_check"
-                else ""
-            ),
+            what[y["program"]],
             BUILD[y["build"]],
-            y["cpu"],
+            y["cpu"] + SPECIAL[y["special"]],
             size(y["cases"]),
             y["failed"],
             *w,
@@ -629,7 +548,7 @@ def t_arrays():
             "",
             "",
             size(sum(int(y["cases"]) for y in r)),
-            sum(1 if y["failed"] == "crashed" else int(y["failed"]) for y in r),
+            sum(int(y["failed"]) for y in r),
         ]
         + [f"{max(float(w[i]) for w in worst if w[i]):.1e}" for i in (0, 1)]
     )
@@ -640,7 +559,7 @@ def t_arrays():
 
 def t_accuracy():
     """the largest errors of this engine and of the scalar code"""
-    r = rows("accuracy.csv")
+    r = rows("check_rounding.csv")
     body = []
     for kind in dict.fromkeys(y["input"] for y in r):
         line = [kind]
@@ -667,65 +586,28 @@ def t_accuracy():
             "`float`, scalar code",
         ],
         body,
-    ) + source("accuracy.csv")
+    ) + source("check_rounding.csv")
 
 
-def t_numpy():
-    r = rows("check_numpy.csv")
-    body = []
-    for b, c in dict.fromkeys((y["build"], y["cpu"]) for y in r):
-        q = [y for y in r if (y["build"], y["cpu"]) == (b, c)]
-        e = {
-            t: max(float(y["rel_to_scale"]) for y in q if y["type"] == t and y["rel_to_scale"])
-            for t in ("double", "float")
-        }
-        body.append(
-            [
-                BUILD[b],
-                c.replace("vlen=", "VLEN ")
-                .replace("no-V", "no V")
-                .replace("+guard-end", ", block at the end of its pages")
-                .replace("+guard-start", ", block at the start")
-                .replace("+", ", "),
-                size(len(q)),
-                sum(y["result"] != "PASS" for y in q),
-                f"{e['double']:.1e}",
-                f"{e['float']:.1e}",
-            ]
+def against_numpy(name):
+    r = rows(name)
+    configurations = {}
+    for y in r:
+        configurations.setdefault((BUILD[y["build"]], y["cpu"] + SPECIAL[y["special"]]), []).append(
+            y
         )
-    body.append(
-        ["**all**", "", size(len(r)), sum(y["result"] != "PASS" for y in r)]
-        + [
-            f"{max(float(y['rel_to_scale']) for y in r if y['type'] == t and y['rel_to_scale']):.1e}"
-            for t in ("double", "float")
+
+    def line(q):
+        worst = [
+            max((float(y[c]) for y in q if y[c]), default=None)
+            for c in ("worst_double", "worst_float")
         ]
-    )
-    return table(
-        ["build", "CPU", "cases", "failed", "largest error, `double`", "`float`"], body, 2
-    ) + source("check_numpy.csv", f", {len({y['n'] for y in r})} lengths")
+        numbers = [size(sum(int(y["cases"]) for y in q)), sum(int(y["failed"]) for y in q)]
+        return numbers + ["" if w is None else f"{w:.1e}" for w in worst]
 
-
-def t_batch():
-    r = rows("batch_insns.csv")
-    body = []
-    for b in dict.fromkeys(y["build"] for y in r):
-        q = [y for y in r if y["build"] == b]
-        body.append(
-            [
-                BUILD[b],
-                ", ".join(
-                    dict.fromkeys(
-                        y["cpu"].replace("vlen=", "VLEN ").replace("no-V", "no V") for y in q
-                    )
-                ),
-                len(q),
-                sum(y["result"] != "PASS" for y in q),
-                f"{max(float(y['max_rel_err_vs_numpy']) for y in q):.1e}",
-            ]
-        )
-    return table(["build", "CPU", "cases", "failed", "largest error"], body, 2) + source(
-        "batch_insns.csv"
-    )
+    body = [[*k, *line(q)] for k, q in configurations.items()] + [["**all**", "", *line(r)]]
+    head = ["build", "CPU", "cases", "failed", "largest error, `double`", "`float`"]
+    return table(head, body, 2) + source(name)
 
 
 def t_fftw():
@@ -751,55 +633,22 @@ def t_fftw():
 
 def t_result():
     """all checks in one paragraph"""
-    a, n, b, f, e = (
-        rows(x + ".csv")
-        for x in ("check_arrays", "check_numpy", "batch_insns", "check_fftw", "accuracy")
-    )
-    b = [y for y in b if y["result"]]
-    count = [sum(int(y["cases"]) for y in a), len(n), len(b), sum(int(y["cases"]) for y in f)]
-    failed = [
-        sum(y["failed"] == "crashed" or int(y["failed"]) for y in a),
-        sum(y["result"] != "PASS" for y in n),
-        sum(y["result"] != "PASS" for y in b),
-        sum(y["failed"] == "crashed" or int(y["failed"]) for y in f),
-    ]
-    engine = [
-        [
-            y
-            for y in r
-            if y["cpu"] not in ("no V", "no-V")
-            and "DISABLE" not in y["cpu"]
-            and y["build"] != "gcc-scalar"
-        ]
-        for r in (a, n)
-    ]
+    files = ("check_arrays", "check_numpy", "check_rows", "check_fftw", "check_rounding")
+    a, n, b, f, e = (rows(x + ".csv") for x in files)
+    count = [sum(int(y["cases"]) for y in r) for r in (a, n, b, f)]
+    failed = [sum(int(y["failed"]) for y in r) for r in (a, n, b, f)]
     rms = [
         max(
-            [float(y["worst_" + t]) for y in engine[0] if y["worst_" + t]]
-            + [float(y["l2rel"]) for y in engine[1] if y["type"] == t]
-            + [
-                float(y["worst_eps"]) * unit
-                for y in e
-                if y["type"] == t and y["build"] != "gcc-scalar"
-            ]
+            [float(y["worst_" + t]) for y in a if y["worst_" + t] and y["code"] == "engine"]
+            + [float(y["worst_eps"]) * unit for y in e if y["type"] == t and y["code"] == "engine"]
         )
         for t, unit in (("double", 2.0**-52), ("float", 2.0**-23))
     ]
     single = [
-        [
-            max(
-                float(y["worst_" + t])
-                for y in f
-                if (y["cpu"] == "no V" or y["build"] == "gcc-scalar") == s
-            )
-            for t in ("double", "float")
-        ]
-        for s in (False, True)
+        [max(float(y["worst_" + t]) for y in f if y["code"] == code) for t in ("double", "float")]
+        for code in ("engine", "scalar")
     ]
-    eps = [
-        max(float(y["worst_eps"]) for y in e if (y["build"] == "gcc-scalar") == s)
-        for s in (False, True)
-    ]
+    eps = [max(float(y["worst_eps"]) for y in e if y["code"] == c) for c in ("engine", "scalar")]
     return (
         f"{size(sum(count))} checks, {sum(failed) or 'none'} failed: {size(count[0])} with random arrays, single lines, other uses and allocations that fail, {size(count[1] + count[2])} against NumPy, {size(count[3])} against FFTW. "
         f"The largest relative rms error of a transform with the engine is {rms[0]:.1e} for `double` and {rms[1]:.1e} for `float`; against FFTW, the largest single error divided by the largest number of the reference is {single[0][0]:.1e} and {single[0][1]:.1e} "
@@ -964,10 +813,10 @@ def t_imitation():
         for core in dict.fromkeys(x for _, x in gain):
             if (*key, core, "GCC, scalar") in imitated:
                 own.append(real[call, core, "distro"] / imitated[(*key, core, "GCC, scalar")] - 1)
-            ours.append(real[call, core, "engine"] / imitated[(*key, core, "now")] - 1)
+            ours.append(real[call, core, "engine"] / imitated[(*key, core, "engine")] - 1)
             gains.append(
                 gain[call, core]
-                / (imitated[(*key, core, "scalar")] / imitated[(*key, core, "now")])
+                / (imitated[(*key, core, "scalar")] / imitated[(*key, core, "engine")])
                 - 1
             )
     return (
@@ -1057,13 +906,12 @@ TABLES = {
     "memory": t_memory,
     "gem5": t_gem5,
     "matrix": t_matrix,
-    "split": t_split,
     "width": t_width,
     "instructions": t_instructions,
     "check-arrays": t_arrays,
     "accuracy": t_accuracy,
-    "check-numpy": t_numpy,
-    "check-batch": t_batch,
+    "check-numpy": lambda: against_numpy("check_numpy.csv"),
+    "check-batch": lambda: against_numpy("check_rows.csv"),
     "check-fftw": t_fftw,
     "consumers": t_consumers,
     "extension": t_extension,
@@ -1079,18 +927,19 @@ TABLES = {
 
 
 def main():
-    if "--print" in sys.argv:
-        for name, f in TABLES.items():
-            try:
-                print(f"### {name}\n\n{f()}\n")
-            except FileNotFoundError as e:
-                print(f"### {name}\n\nmissing: {e.filename}\n")
-        return 0
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="write nothing; status 1 if a table is out of date"
+    )
+    check = parser.parse_args().check
     stale = 0
     for path in sorted(
-        glob.glob(os.path.join(ROOT, "docs", "*.md")) + [os.path.join(ROOT, "README.md")]
+        [*glob.glob(os.path.join(ROOT, "docs", "*.md")), os.path.join(ROOT, "README.md")]
     ):
-        text = open(path).read()
+        with open(path) as f:
+            text = f.read()
         new = re.sub(
             r"(<!-- gen:([a-z0-9-]+) -->\n).*?(<!-- /gen -->)",
             lambda m: m[1] + TABLES[m[2]]() + "\n" + m[3],
@@ -1101,14 +950,15 @@ def main():
             continue
         stale += 1
         name = os.path.relpath(path, ROOT)
-        if "--check" in sys.argv:
+        if check:
             print(f"{name} is out of date: run docs/gen_tables.py")
         else:
-            open(path, "w").write(new)
+            with open(path, "w") as f:
+                f.write(new)
             print("updated", name)
     if not stale:
         print("all tables are up to date")
-    return stale if "--check" in sys.argv else 0
+    return 1 if stale and check else 0
 
 
 if __name__ == "__main__":

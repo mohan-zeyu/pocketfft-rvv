@@ -85,22 +85,22 @@ off) with ones; and one whose `vsetvl` returns half of the remaining length wher
 | other uses | GCC, V for the whole program | VLEN 128 | 3,374 | 0 |  |  |
 | other uses | GCC, V for the whole program | VLEN 256 | 3,374 | 0 |  |  |
 | other uses | GCC, V for the whole program | VLEN 1024 | 3,374 | 0 |  |  |
-| arrays, block at the end of its pages | clang, dispatch, guard pages | VLEN 256 | 1,168 | 0 | 6.9e-16 | 1.9e-07 |
-| arrays, block at the start of its pages | clang, dispatch, guard pages | VLEN 256 | 1,168 | 0 | 7.6e-16 | 2.4e-07 |
-| lines | clang, dispatch, guard pages | VLEN 256 | 176 | 0 | 4.7e-16 | 1.7e-07 |
-| lines | clang, dispatch, guard pages | VLEN 256 | 176 | 0 | 4.7e-16 | 1.7e-07 |
-| life cycle | clang, dispatch, guard pages | VLEN 128 | 692 | 0 |  |  |
-| life cycle | clang, dispatch, guard pages | VLEN 256 | 700 | 0 |  |  |
-| life cycle | clang, dispatch, guard pages | VLEN 1024 | 740 | 0 |  |  |
-| life cycle | clang, dispatch, guard pages | no V | 4,008 | 0 |  |  |
-| arrays, block at the end of its pages | GCC, dispatch, guard pages | VLEN 128 | 1,168 | 0 | 6.1e-16 | 2.0e-07 |
-| arrays, block at the start of its pages | GCC, dispatch, guard pages | VLEN 128 | 1,168 | 0 | 5.8e-16 | 2.0e-07 |
-| lines | GCC, dispatch, guard pages | VLEN 128 | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| lines | GCC, dispatch, guard pages | VLEN 128 | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| life cycle | GCC, dispatch, guard pages | VLEN 128 | 692 | 0 |  |  |
-| life cycle | GCC, dispatch, guard pages | VLEN 256 | 700 | 0 |  |  |
-| life cycle | GCC, dispatch, guard pages | VLEN 1024 | 738 | 0 |  |  |
-| life cycle | GCC, dispatch, guard pages | no V | 4,008 | 0 |  |  |
+| arrays | clang, run-time dispatch | VLEN 256, guard page after each block | 1,168 | 0 | 6.9e-16 | 1.9e-07 |
+| arrays | clang, run-time dispatch | VLEN 256, guard page before each block | 1,168 | 0 | 7.6e-16 | 2.4e-07 |
+| lines | clang, run-time dispatch | VLEN 256, guard page after each block | 176 | 0 | 4.7e-16 | 1.7e-07 |
+| lines | clang, run-time dispatch | VLEN 256, guard page before each block | 176 | 0 | 4.7e-16 | 1.7e-07 |
+| life cycle | clang, run-time dispatch | VLEN 128, guard page after each block | 692 | 0 |  |  |
+| life cycle | clang, run-time dispatch | VLEN 256, guard page after each block | 700 | 0 |  |  |
+| life cycle | clang, run-time dispatch | VLEN 1024, guard page after each block | 740 | 0 |  |  |
+| life cycle | clang, run-time dispatch | no V, guard page after each block | 4,008 | 0 |  |  |
+| arrays | GCC, run-time dispatch | VLEN 128, guard page after each block | 1,168 | 0 | 6.1e-16 | 2.0e-07 |
+| arrays | GCC, run-time dispatch | VLEN 128, guard page before each block | 1,168 | 0 | 5.8e-16 | 2.0e-07 |
+| lines | GCC, run-time dispatch | VLEN 128, guard page after each block | 156 | 0 | 4.7e-16 | 1.9e-07 |
+| lines | GCC, run-time dispatch | VLEN 128, guard page before each block | 156 | 0 | 4.7e-16 | 1.9e-07 |
+| life cycle | GCC, run-time dispatch | VLEN 128, guard page after each block | 692 | 0 |  |  |
+| life cycle | GCC, run-time dispatch | VLEN 256, guard page after each block | 700 | 0 |  |  |
+| life cycle | GCC, run-time dispatch | VLEN 1024, guard page after each block | 738 | 0 |  |  |
+| life cycle | GCC, run-time dispatch | no V, guard page after each block | 4,008 | 0 |  |  |
 | draft V 0.7.1 | GCC, run-time dispatch | no V | 1 | 0 |  |  |
 | draft V 0.7.1 | clang, run-time dispatch | no V | 1 | 0 |  |  |
 | **all** |  |  | 90,800 | 0 | 9.7e-16 | 2.5e-07 |
@@ -125,7 +125,7 @@ The largest rms error of a line, divided by the rms of the result, in units of e
 | random | 2.0 (`c2c backward`, 514) | 2.2 (`c2c forward`, 454) | 2.0 (`r2c`, 241) | 1.9 (`c2c backward`, 149) |
 | similar | 2.5 (`c2r`, 239) | 2.8 (`dct 3`, 167) | 2.0 (`c2c backward`, 257) | 3.1 (`c2r`, 227) |
 
-Source: `results/accuracy.csv`.
+Source: `results/check_rounding.csv`.
 <!-- /gen -->
 
 A constant is the hard case for lengths with a large prime factor: X[0] is a sum of n equal numbers, and everything else is zero but for rounding. The engine first adds up parts of the line, at most 16 pairs each, and then the parts; upstream adds one number after the other.
@@ -145,21 +145,21 @@ A constant is the hard case for lengths with a large prime factor: X[0] is a sum
 | clang, run-time dispatch | VLEN 512 | 688 | 0 | 4.7e-16 | 1.4e-07 |
 | clang, run-time dispatch | VLEN 1024 | 688 | 0 | 4.7e-16 | 1.4e-07 |
 | clang, run-time dispatch | no V | 688 | 0 | 2.9e-16 | 1.3e-07 |
-| clang, run-time dispatch | VLEN 256, POCKETFFT_DISABLE_RVV | 688 | 0 | 2.9e-16 | 1.3e-07 |
+| clang, run-time dispatch | VLEN 256, `POCKETFFT_DISABLE_RVV` | 688 | 0 | 2.9e-16 | 1.3e-07 |
 | GCC, V for the whole program | VLEN 256 | 688 | 0 | 4.7e-16 | 1.4e-07 |
 | clang, V for the whole program | VLEN 256 | 688 | 0 | 4.7e-16 | 1.4e-07 |
 | GCC, without the engine | no V | 688 | 0 | 2.8e-16 | 1.5e-07 |
-| clang, dispatch, guard pages | VLEN 128, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, dispatch, guard pages | VLEN 128, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, dispatch, guard pages | VLEN 512, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, dispatch, guard pages | VLEN 512, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 256, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 256, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 1024, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 1024, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| clang, run-time dispatch | VLEN 128, guard page after each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| clang, run-time dispatch | VLEN 128, guard page before each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| clang, run-time dispatch | VLEN 512, guard page after each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| clang, run-time dispatch | VLEN 512, guard page before each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| GCC, run-time dispatch | VLEN 256, guard page after each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| GCC, run-time dispatch | VLEN 256, guard page before each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| GCC, run-time dispatch | VLEN 1024, guard page after each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
+| GCC, run-time dispatch | VLEN 1024, guard page before each block | 688 | 0 | 4.7e-16 | 1.4e-07 |
 | **all** |  | 15,136 | 0 | 4.7e-16 | 1.5e-07 |
 
-Source: `results/check_numpy.csv`, 86 lengths.
+Source: `results/check_numpy.csv`.
 <!-- /gen -->
 
 Error, here and in sections 5 and 6: the largest absolute error divided by the largest number of the reference. Within one build the outputs are bit-identical for all four vector lengths in 684 of 688 cases: which elements share a vector does not change what is
@@ -168,16 +168,21 @@ calculated. The other four (`float`, 34 complex or 68 real points) differ at 102
 ## 5. Rows
 
 <!-- gen:check-batch -->
-| build | CPU | cases | failed | largest error |
-|:---|:---|---:|---:|---:|
-| GCC, without the engine | no V | 12 | 0 | 8.3e-17 |
-| GCC, run-time dispatch | VLEN 128, VLEN 256, VLEN 512 | 36 | 0 | 2.9e-16 |
-| GCC, V for the whole program | VLEN 256 | 12 | 0 | 2.9e-16 |
-| clang, without the engine | no V | 12 | 0 | 8.3e-17 |
-| clang, run-time dispatch | VLEN 128, VLEN 256, VLEN 512 | 36 | 0 | 2.9e-16 |
-| clang, V for the whole program | VLEN 256 | 12 | 0 | 2.9e-16 |
+| build | CPU | cases | failed | largest error, `double` | `float` |
+|:---|:---|---:|---:|---:|---:|
+| GCC, without the engine | no V | 12 | 0 | 8.3e-17 |  |
+| GCC, run-time dispatch | VLEN 128 | 12 | 0 | 2.9e-16 |  |
+| GCC, run-time dispatch | VLEN 256 | 12 | 0 | 2.9e-16 |  |
+| GCC, run-time dispatch | VLEN 512 | 12 | 0 | 2.9e-16 |  |
+| GCC, V for the whole program | VLEN 256 | 12 | 0 | 2.9e-16 |  |
+| clang, without the engine | no V | 12 | 0 | 8.3e-17 |  |
+| clang, run-time dispatch | VLEN 128 | 12 | 0 | 2.9e-16 |  |
+| clang, run-time dispatch | VLEN 256 | 12 | 0 | 2.9e-16 |  |
+| clang, run-time dispatch | VLEN 512 | 12 | 0 | 2.9e-16 |  |
+| clang, V for the whole program | VLEN 256 | 12 | 0 | 2.9e-16 |  |
+| **all** |  | 120 | 0 | 2.9e-16 |  |
 
-Source: `results/batch_insns.csv`.
+Source: `results/check_rows.csv`.
 <!-- /gen -->
 
 ## 6. FFTW
@@ -185,7 +190,7 @@ Source: `results/batch_insns.csv`.
 <!-- gen:check-fftw -->
 | build | CPU | cases | longest line | failed | largest error, `double` | `float` |
 |:---|:---|---:|---:|---:|---:|---:|
-| GCC, without the engine | VLEN 128 | 1,080 | 1,048,576 | 0 | 1.4e-15 | 3.2e-07 |
+| GCC, without the engine | no V | 1,080 | 1,048,576 | 0 | 1.4e-15 | 3.2e-07 |
 | clang, V for the whole program | VLEN 128 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
 | clang, V for the whole program | VLEN 256 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
 | clang, V for the whole program | VLEN 512 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |

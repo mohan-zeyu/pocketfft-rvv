@@ -12,23 +12,23 @@ with an engine written in RVV 1.0 intrinsics: one header more, the same interfac
 Estimated cycles on four cores, from published measurements of each vector instruction. Larger is better:
 
 <!-- gen:headline -->
-| call | scalar / now, X60 | scalar / now, C920v2 | scalar / now, X100 | scalar / now, P870 | round 2 / now, X60 | round 2 / now, C920v2 | round 2 / now, X100 | round 2 / now, P870 |
-|:---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `numpy.fft.fft(x)`, 1,024 points, `complex128` | 2.30 | 1.34 | 1.58 | 1.54 | 1.70 | 1.50 | 1.64 | 1.60 |
-| `numpy.fft.fft(x)`, 65,536 points | 2.35 | 1.29 | 1.63 | 1.40 | 1.55 | 1.39 | 1.61 | 1.34 |
-| `numpy.fft.fft(x)`, 64 rows of 1,024 | 2.72 | 1.40 | 1.77 | 1.59 | 1.81 | 1.54 | 1.76 | 1.64 |
-| `numpy.fft.fft(x, axis=0)`, 1,024 rows of 64 | 3.07 | 1.58 | 2.02 | 1.64 | 2.15 | 1.75 | 2.10 | 1.66 |
-| `numpy.fft.rfft(x)`, 1,024 points, `float64` | 2.21 | 1.37 | 1.63 | 1.41 | 1.67 | 1.43 | 1.57 | 1.34 |
-| `numpy.fft.fft(x)`, 251 points, a prime | 2.41 | 1.35 | 1.68 | 1.58 | 1.79 | 1.49 | 1.71 | 1.58 |
-| `torch.fft.rfft`, 128 frames of 400, `float32` | 3.77 | 2.17 | 2.49 | 2.28 | 1.85 | 1.78 | 1.81 | 3.59 |
-| `torch.fft.rfft2`, 4 x 14 x 14 x 384, axes 1 and 2 | 15.15 | 8.65 | 11.14 | 7.80 | 29.64 | 11.03 | 29.44 | 10.46 |
-| `scipy.fft.dctn(x)`, 256 x 256, `float64` | 2.59 | 1.47 | 1.90 | 1.57 | 2.02 | 1.56 | 1.90 | 1.50 |
+| call | X60 | C920v2 | X100 | P870 |
+|:---|---:|---:|---:|---:|
+| `numpy.fft.fft(x)`, 1,024 points, `complex128` | 2.30 | 1.34 | 1.58 | 1.54 |
+| `numpy.fft.fft(x)`, 65,536 points | 2.35 | 1.29 | 1.63 | 1.40 |
+| `numpy.fft.fft(x)`, 64 rows of 1,024 | 2.72 | 1.40 | 1.77 | 1.59 |
+| `numpy.fft.fft(x, axis=0)`, 1,024 rows of 64 | 3.07 | 1.58 | 2.02 | 1.64 |
+| `numpy.fft.rfft(x)`, 1,024 points, `float64` | 2.21 | 1.37 | 1.63 | 1.41 |
+| `numpy.fft.fft(x)`, 251 points, a prime | 2.41 | 1.35 | 1.68 | 1.58 |
+| `torch.fft.rfft`, 128 frames of 400, `float32` | 3.77 | 2.17 | 2.49 | 2.28 |
+| `torch.fft.rfft2`, 4 x 14 x 14 x 384, axes 1 and 2 | 15.15 | 8.65 | 11.14 | 7.80 |
+| `scipy.fft.dctn(x)`, 256 x 256, `float64` | 2.59 | 1.47 | 1.90 | 1.57 |
 
-Source: `results/cycles.csv`.
+Source: `results/cycles.csv`, cycles of the scalar code / of the engine.
 <!-- /gen -->
 
 <!-- gen:memory -->
-The estimates leave out the time that a core waits for memory. A timing simulation with caches and DRAM (gem5; `docs/performance-report.md`, section 8) includes it. There, on in-order cores, `numpy.fft.fft(x, axis=0)` of 1,024 rows of 256 numbers is 3.5 to 6.0 times as fast as with the scalar code and 2.2 to 3.8 times as fast as in the second round, one line of 65,536 points 2.5 to 3.0 and 1.3 to 1.7 times; on an out-of-order core that line is 1.7 and 1.6 times as fast.
+The estimates leave out the time that a core waits for memory. A timing simulation with caches and DRAM (gem5; `docs/performance-report.md`, section 8) includes it. There, on in-order cores, `numpy.fft.fft(x, axis=0)` of 1,024 rows of 256 numbers is 3.5 to 6.0 times as fast as with the scalar code, one line of 65,536 points 2.5 to 3.0 times; on an out-of-order core that line is 1.7 times as fast.
 <!-- /gen -->
 
 **No RISC-V board was available.** All of this is an estimate, and `docs/performance-report.md` says how far it can be trusted. On a board, this one command measures the same calls (in a clone with the full history, because it compiles the second round, too):
