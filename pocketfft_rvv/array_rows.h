@@ -2,110 +2,120 @@
 // Copyright (C) 2026 the pocketfft-rvv authors
 //
 // Part of pocketfft_rvv.h: rows of an array, and how they get into and out of scratch memory.
+//
+// In an array the numbers in neighbouring lanes of a row are `stride` bytes apart. In scratch
+// memory a row is packed: a vector of real parts, a vector of imaginary parts, the next vector of
+// real parts, and so on.
 
-// ---- lanes of a row ----
+// ---- vl lanes of a row, from `lane` on ----
 
-// The numbers in the lanes l ... l+vl-1 of a row that has its lane 0 at p and its lanes `distance`
-// bytes apart. Consecutive numbers get the faster instruction.
+// Real numbers of an array; lane 0 is at `row`. Consecutive ones get the faster instruction.
 template<typename R>
 POCKETFFT_RVV_INLINE typename R::vec load_lanes(
-    const typename R::T *p, size_t l, ptrdiff_t distance, size_t vl)
+    const typename R::T *row, size_t lane, ptrdiff_t stride, size_t vl)
   {
   using T = typename R::T;
-  if (distance == ptrdiff_t(sizeof(T))) return R::load(p + l, vl);
-  return R::load_strided(bytes_after_v<T>(p, ptrdiff_t(l) * distance), distance, vl);
+  if (stride == ptrdiff_t(sizeof(T))) return R::load(row + lane, vl);
+  return R::load_strided(bytes_after_v<T>(row, ptrdiff_t(lane) * stride), stride, vl);
   }
 template<typename R>
 POCKETFFT_RVV_INLINE void store_lanes(
-    typename R::T *p, size_t l, ptrdiff_t distance, typename R::vec v, size_t vl)
+    typename R::T *row, size_t lane, ptrdiff_t stride, typename R::vec v, size_t vl)
   {
   using T = typename R::T;
-  if (distance == ptrdiff_t(sizeof(T)))
-    R::store(p + l, v, vl);
+  if (stride == ptrdiff_t(sizeof(T)))
+    R::store(row + lane, v, vl);
   else
-    R::store_strided(bytes_after_v<T>(p, ptrdiff_t(l) * distance), distance, v, vl);
+    R::store_strided(bytes_after_v<T>(row, ptrdiff_t(lane) * stride), stride, v, vl);
   }
 
-// The complex numbers in the lanes l ... l+vl-1 of a packed row at z, where l is the first lane of
-// a vector
+// Complex numbers of a packed row. The vl lanes have to be those of one of its vectors, as they are
+// in a loop that begins with lane 0 and asks setvl() for the rest of the row.
 template<typename R>
 POCKETFFT_RVV_INLINE void load_packed(
-    const typename R::T *z, size_t l, typename R::vec &re, typename R::vec &im, size_t vl)
+    const typename R::T *row, size_t lane, typename R::vec &re, typename R::vec &im, size_t vl)
   {
-  re = R::load(z + 2 * l, vl);
-  im = R::load(z + 2 * l + vl, vl);
+  re = R::load(row + 2 * lane, vl);
+  im = R::load(row + 2 * lane + vl, vl);
   }
 template<typename R>
 POCKETFFT_RVV_INLINE void store_packed(
-    typename R::T *z, size_t l, typename R::vec re, typename R::vec im, size_t vl)
+    typename R::T *row, size_t lane, typename R::vec re, typename R::vec im, size_t vl)
   {
-  R::store(z + 2 * l, re, vl);
-  R::store(z + 2 * l + vl, im, vl);
+  R::store(row + 2 * lane, re, vl);
+  R::store(row + 2 * lane + vl, im, vl);
   }
 
-// ---- rows of an array ----
+// ---- rows of complex numbers in an array ----
 
-// Rows of complex numbers have a class for each way to store them in an array: complex_row and
-// real_row_pair. Its functions
-//   get<R>(l, re, im, vl)   and   put<R>(l, re, im, vl)
-// read and write the numbers in the lanes l ... l+vl-1.
+// There is a class for each way to store them, complex_row and real_row_pair. Both have the
+// functions
+//   get<R>(lane, re, im, vl)  and  put<R>(lane, re, im, vl).
 
-// A function object that finds row k of interleaved complex numbers. Distances are in bytes.
+// A function object that returns row k of an array of interleaved complex numbers. Strides are in
+// bytes: from one element of a line to the next, and from line to line.
 template<typename T0>
 struct complex_rows
   {
   T0 *first;
-  ptrdiff_t row_distance, lane_distance;
+  ptrdiff_t stride, line_stride;
+
   complex_row<T0> operator()(size_t k) const
     {
-    return {bytes_after<T0>(first, ptrdiff_t(k) * row_distance), lane_distance};
+    return {bytes_after<T0>(first, ptrdiff_t(k) * stride), line_stride};
     }
   };
 
-// Two rows a and b of real numbers in the place of one row of complex numbers, for the transforms
-// with real results: each of them is a mixture of the real and the imaginary parts.
-//   put:  a = ca*re + sa*im,   b = sb*re - cb*im
-//   get:  re = ca*a + sa*b,    im = sb*a - cb*b
-// a and b may be the same row, for an element of a spectrum that is real. Then it gets a.
+// Two rows of real numbers that stand for one of complex numbers, as transforms with real results
+// need it. Each of them is a sum of the real and the imaginary parts, with two factors:
+//   put:  a = ca*re + sa*im,   b = sb*re - cb*im;
+//   get:  re = ca*a + sa*b,    im = sb*a - cb*b.
+// a and b are the same row for an element of the spectrum that is a real number: that row gets a.
 template<typename T0>
 struct real_row_pair
   {
   T0 *a, *b;
-  ptrdiff_t lane_distance;  // bytes
+  ptrdiff_t stride;
   T0 ca, sa, cb, sb;
+
   template<typename R>
-  static POCKETFFT_RVV_INLINE typename R::vec ld(const T0 *p, ptrdiff_t l, ptrdiff_t ls, size_t vl)
+  POCKETFFT_RVV_INLINE void put(
+      size_t lane, typename R::vec re, typename R::vec im, size_t vl) const
     {
-    return load_lanes<R>(p, size_t(l), ls, vl);
+    store_lanes<R>(b, lane, stride, R::fms(R::mul(re, sb, vl), im, cb, vl), vl);
+    store_lanes<R>(a, lane, stride, R::fma(R::mul(re, ca, vl), im, sa, vl), vl);
+    }
+  template<typename R>
+  POCKETFFT_RVV_INLINE void get(
+      size_t lane, typename R::vec &re, typename R::vec &im, size_t vl) const
+    {
+    const typename R::vec va = load_lanes<R>(a, lane, stride, vl);
+    const typename R::vec vb = load_lanes<R>(b, lane, stride, vl);
+    re = R::fma(R::mul(va, ca, vl), vb, sa, vl);
+    im = R::fms(R::mul(va, sb, vl), vb, cb, vl);
+    }
+
+  // load_lanes() and store_lanes() as nd_real.h calls them
+  template<typename R>
+  static POCKETFFT_RVV_INLINE typename R::vec ld(
+      const T0 *row, ptrdiff_t lane, ptrdiff_t distance, size_t vl)
+    {
+    return load_lanes<R>(row, size_t(lane), distance, vl);
     }
   template<typename R>
   static POCKETFFT_RVV_INLINE void sto(
-      T0 *p, ptrdiff_t l, ptrdiff_t ls, typename R::vec v, size_t vl)
+      T0 *row, ptrdiff_t lane, ptrdiff_t distance, typename R::vec v, size_t vl)
     {
-    store_lanes<R>(p, size_t(l), ls, v, vl);
-    }
-  template<typename R>
-  POCKETFFT_RVV_INLINE void put(size_t l, typename R::vec re, typename R::vec im, size_t vl) const
-    {
-    store_lanes<R>(b, l, lane_distance, R::fms(R::mul(re, sb, vl), im, cb, vl), vl);
-    store_lanes<R>(a, l, lane_distance, R::fma(R::mul(re, ca, vl), im, sa, vl), vl);
-    }
-  template<typename R>
-  POCKETFFT_RVV_INLINE void get(size_t l, typename R::vec &re, typename R::vec &im, size_t vl) const
-    {
-    const typename R::vec va = load_lanes<R>(a, l, lane_distance, vl);
-    const typename R::vec vb = load_lanes<R>(b, l, lane_distance, vl);
-    re = R::fma(R::mul(va, ca, vl), vb, sa, vl);
-    im = R::fms(R::mul(va, sb, vl), vb, cb, vl);
+    store_lanes<R>(row, size_t(lane), distance, v, vl);
     }
   };
 
 // ---- between an array and scratch memory ----
 
-// A row of complex numbers of an array -> the packed row z, with factors for the two parts
+// A row of complex numbers of an array -> the packed row z, its real parts times fct_re and its
+// imaginary parts times fct_im. The way back is write_complex_row().
 template<typename T0, typename Row>
-POCKETFFT_RVV_TARGET void read_complex_row(
-    const Row row, T0 *z, size_t lanes, T0 factor_re, T0 factor_im)
+POCKETFFT_RVV_TARGET void read_complex_row(const Row row, T0 *z, size_t lanes, T0 fct_re, T0 fct_im)
   {
   using R = vector_ops<T0, 1>;
   for (size_t l = 0, vl; l < lanes; l += vl)
@@ -113,34 +123,35 @@ POCKETFFT_RVV_TARGET void read_complex_row(
     vl = R::setvl(lanes - l);
     typename R::vec re, im;
     row.template get<R>(l, re, im, vl);
-    store_packed<R>(z, l, R::mul(re, factor_re, vl), R::mul(im, factor_im, vl), vl);
+    store_packed<R>(z, l, R::mul(re, fct_re, vl), R::mul(im, fct_im, vl), vl);
     }
   }
 
-// A row of real parts and a row of imaginary parts, each with its lanes `distance` bytes apart
-// <-> the packed row z
+// A row of real parts and a row of imaginary parts of an array <-> the packed row z
 template<typename T0>
 POCKETFFT_RVV_TARGET void gather_row(
-    T0 *z, const T0 *re, const T0 *im, ptrdiff_t distance, size_t lanes)
+    T0 *z, const T0 *re, const T0 *im, ptrdiff_t stride, size_t lanes)
   {
   using R = vector_ops<T0, 1>;
   for (size_t l = 0, vl; l < lanes; l += vl)
     {
     vl = R::setvl(lanes - l);
-    const ptrdiff_t o = ptrdiff_t(l) * distance;
-    R::store(z + 2 * l, R::load_strided(bytes_after_v<T0>(re, o), distance, vl), vl);
-    R::store(z + 2 * l + vl, R::load_strided(bytes_after_v<T0>(im, o), distance, vl), vl);
+    const ptrdiff_t offset = ptrdiff_t(l) * stride;
+    store_packed<R>(z, l, R::load_strided(bytes_after_v<T0>(re, offset), stride, vl),
+        R::load_strided(bytes_after_v<T0>(im, offset), stride, vl), vl);
     }
   }
 template<typename T0>
-POCKETFFT_RVV_TARGET void scatter_row(T0 *re, T0 *im, ptrdiff_t distance, const T0 *z, size_t lanes)
+POCKETFFT_RVV_TARGET void scatter_row(T0 *re, T0 *im, ptrdiff_t stride, const T0 *z, size_t lanes)
   {
   using R = vector_ops<T0, 1>;
   for (size_t l = 0, vl; l < lanes; l += vl)
     {
     vl = R::setvl(lanes - l);
-    const ptrdiff_t o = ptrdiff_t(l) * distance;
-    R::store_strided(bytes_after_v<T0>(re, o), distance, R::load(z + 2 * l, vl), vl);
-    R::store_strided(bytes_after_v<T0>(im, o), distance, R::load(z + 2 * l + vl, vl), vl);
+    const ptrdiff_t offset = ptrdiff_t(l) * stride;
+    typename R::vec a, b;
+    load_packed<R>(z, l, a, b, vl);
+    R::store_strided(bytes_after_v<T0>(re, offset), stride, a, vl);
+    R::store_strided(bytes_after_v<T0>(im, offset), stride, b, vl);
     }
   }
