@@ -1,283 +1,166 @@
 # Correctness report
 
-**Result.**
+The results of the engine agree with NumPy, FFTW and upstream's scalar code to rounding: for
+`double` and `float`, with vector registers of 128 to 1,024 bits, and on processors without vectors.
+For lines of up to a million points, the largest error is 1.1e-15 of the largest number of the
+result in `double`, and 3.4e-7 in `float`. Upstream's scalar code reaches 1.4e-15 and 3.8e-7.
 
-<!-- gen:result -->
-126,576 checks, none failed: 90,800 with random arrays, single lines, other uses and allocations that fail, 15,256 against NumPy, 20,520 against FFTW. The largest relative rms error of a transform with the engine is 9.7e-16 for `double` and 3.4e-07 for `float`; against FFTW, the largest single error divided by the largest number of the reference is 1.1e-15 and 3.4e-07 (scalar code: 1.4e-15 and 3.8e-07). For the inputs that are hardest on sums, the largest rms error is 3.0 epsilon; with the scalar code it is 18.5.
+The FFT tests of NumPy and PyTorch pass with the engine. In SciPy's, two tests fail that allow less
+than the rounding errors of another algorithm (section 6).
+
+All this was run with the emulator QEMU. No RISC-V processor was available.
+
+## 1. What counts as correct
+
+An FFT has rounding errors, and two correct libraries differ in the last bits. So the checks compare
+with a reference and allow an error of the size that rounding makes:
+
+* 1e-14 (`double`) and 3e-6 (`float`) of the largest number, against NumPy and FFTW;
+* 4e-15 and 2e-6 as relative rms error of a random array, 6 epsilon for a single line;
+* 4 epsilon for inputs that are hard on sums (section 4).
+
+Other properties have to hold bit by bit:
+
+* A line gives the same result whatever its neighbours contain, even NaN.
+* The number of threads does not change the result, as long as there are at least as many vectors of
+  lines as threads.
+* X[0], the sum of a line, is the same number for a line alone and for the same line in rows or in
+  columns. NumPy's own tests rely on this. It holds for prime lengths and for lengths without a
+  prime factor above 11, as long as the line is not transformed as a matrix. It is tested up to 200
+  points.
+* The imaginary part of X[0] and X[n/2] of a real line is +0, not -0.
+* Nothing outside of the output array is written.
+
+Apart from X[0], a line alone and the same line among others may differ in the last bits, and both
+may differ from upstream's scalar code. Programs that compare hashes of spectra will notice.
+
+## 2. What is compared with what
+
+`tests/run.py --list` explains the checks, and `tests/run.py <check>` runs one of them. All of them
+pass.
+
+<!-- gen:checks -->
+| check | what it calculates | compared with | cases | error, `double` | error, `float` |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| `numpy` | one line, lengths for every butterfly | NumPy | 15,136 | 4.7e-16 | 1.4e-7 |
+| `rows` | many lines in one call | NumPy | 120 | 2.9e-16 |  |
+| `fftw` | lines up to 1,048,576 points, rows | FFTW 3.3.10 | 20,520 | 1.1e-15 | 3.4e-7 |
+| `arrays` | random shapes and layouts | scalar code | 28,868 | 7.6e-16 | 2.4e-7 |
+| `arrays` | single long lines | scalar code | 2,416 | 9.7e-16 | 2.5e-7 |
+| `arrays` | unusual uses of the header | section 5 | 47,236 |  |  |
+| `arrays` | allocations that fail | section 5 | 12,278 |  |  |
 <!-- /gen -->
 
-The requirement of the competition is an error of at most 1e-5 against mainstream libraries. The errors here are nearly ten orders of magnitude below that for `double`, and nearly 30 times below it for `float`, whose epsilon is 1.2e-7.
+The errors are the largest ones with the engine. For the first three rows they are the largest
+absolute error divided by the largest number of the reference, for the others the relative rms error
+of an array or a line.
 
-Everything ran under QEMU 11.1.3 user mode. All tables are generated from `results/*.csv` by `docs/gen_tables.py`.
+* **NumPy** transforms the same numbers on the host. The lengths reach every butterfly and all three
+  ways for prime factors.
+* **FFTW** (Ubuntu's package for riscv64) runs in the same process.
+* **Upstream's scalar code** is compiled separately and calculates in `double`. The arrays have one
+  to four axes in any order, gaps, negative strides, a stride of zero, and addresses and strides
+  that are no multiples of the element's size. They are transformed in place or not, by one to eight
+  threads, with every kind of transform: complex, real, cosine, sine, Hartley and FFTPACK's order.
+* **Unusual uses of the header:** after `<complex.h>`; twice in one file under two names; with
+  functors of the program's own; the plan classes alone, as NumPy uses them; in one program with
+  files that were compiled with other options (section 5).
 
-## 1. What is compared with what
+Two more checks give no numbers. `inlining` looks for small functions that vector code calls instead
+of containing them. `other-architectures` compares the preprocessed header with upstream's for
+x86-64, AArch64 and RISC-V without the engine: apart from white space it is the same text.
 
-| check | program | reference | what it covers |
-|:---|:---|:---|:---|
-| arrays | `scripts/check_arrays.py`, `tests/nd_check.cpp` | upstream's scalar code in double precision, compiled separately | all public transforms on random arrays: 1 to 4 axes in any order, contiguous, padded, negative, odd and zero strides, strides that are no multiple of the element (columns of packed records), misaligned, in place, 1 to 8 threads |
-| lines | the same, `tests/long_check.cpp` | the same; `long double` for the tables of cosines and sines | complex and real transforms and DCT types 2 and 3 of single lines, 23 long lengths from 8,192 to 524,288 elements (5 to 8 per vector length); real transforms of `long double`, which have no vector code and must reach the scalar one |
-| life cycle | the same, `tests/lifetime_check.cpp` | - | every single allocation fails once (with several threads, every one of 1 KiB and more, because upstream's thread pool does not survive a failure); plans are moved; transforms at the end of threads and of the program; files with and without the engine in one program |
-| choice of the code | the same, `tests/v071_check.cpp` | - | a simulated processor with the draft V 0.7.1 whose kernel reports V |
-| other uses | the same, `tests/uses_check.cpp` | - | the header after `<complex.h>`, whose macro `I` breaks careless code; twice in one file under two names; with a program's own functors for `detail::general_nd`; the plan classes alone, as NumPy uses them, for all lengths up to 70; one line alone and the same line in rows and in columns (section 7); in one program with files compiled with five sets of other options, one of them with threads and plans of the program's own. Compiled with the strictest warnings as errors |
-| rounding errors | `scripts/check_accuracy.py`, `tests/accuracy_check.cpp` | upstream's scalar code in `long double` (128 bits on RISC-V) | complex and real transforms and DCT types 2 and 3 of many lengths up to 1,000, with random numbers, a constant, similar numbers and an impulse; constant lines (without DCT type 3) of eight more lengths up to 6,010 |
-| NumPy | `scripts/check_numpy.py` | NumPy on the host | 86 lengths that reach every kernel, `c2c`, `r2c`, `c2r`, both types |
-| rows | `scripts/check_batch.py` | NumPy on the host | arrays of rows, the call of `numpy.fft.fft(x)` for two axes |
-| FFTW | `scripts/check_fftw.py`, `tests/fft_check.cpp` | FFTW 3.3.10 (Ubuntu's package for riscv64) | lines up to 2^20 points, rows, strides, in place |
-| NumPy's own tests | `scripts/numpy_distro/run_all.sh` | theirs | the 156 tests of `numpy.fft` on Ubuntu's NumPy with this header (`docs/numpy-distro.md`, section 4) |
-| SciPy's own tests | `scripts/scipy_distro.sh` | theirs, results of FFTW among them | the tests of `scipy.fft`, `scipy.fftpack` and the spectral part of `scipy.signal` on Ubuntu's SciPy with this header (section 7 there): two fail, and why |
-| PyTorch's own tests | `scripts/torch_distro.sh` | theirs, results of NumPy among them | the tests of `torch.fft`, `torch.stft` and `torch.istft` and those of all operators, for these functions, on Ubuntu's PyTorch with the extension in `pytorch/` (section 8 there) |
-| the extension by itself | `pytorch/check.py` | PyTorch's own kernels | one and more threads, several threads of a program at once, `fork()`, memory, errors |
-| other architectures | `scripts/check_other_isa.sh` | upstream's header; NumPy | x86-64, x86-64-v3, AArch64, and RISC-V without the engine: the preprocessed header is upstream's text apart from white space, for six sets of options |
+## 3. In which situations
 
-The CPU configurations are vector lengths of 128, 256, 512 and 1024 bits; a CPU without V, on which the same binary has to run the scalar code; a CPU that fills all elements it may overwrite (behind the vector length or masked
-off) with ones; and one whose `vsetvl` returns half of the remaining length where the specification lets it. "Guard pages": every heap block lies between two inaccessible pages, so that a single byte read or written outside is a crash.
+GCC 14 and clang 19 compile the programs, with V for the whole program or without V and with the
+choice at run time. Each program runs in several of these situations:
 
-## 2. Arrays, lines and life cycle
-
-<!-- gen:check-arrays -->
-| check | build | CPU | cases | failed | largest error, `double` | `float` |
-|:---|:---|:---|---:|---:|---:|---:|
-| arrays | clang, V for the whole program | VLEN 128 | 1,168 | 0 | 7.6e-16 | 2.1e-07 |
-| arrays | clang, V for the whole program | VLEN 256 | 1,168 | 0 | 6.8e-16 | 2.2e-07 |
-| arrays | clang, V for the whole program | VLEN 512 | 1,168 | 0 | 6.8e-16 | 2.3e-07 |
-| arrays | clang, V for the whole program | VLEN 1024 | 1,168 | 0 | 6.9e-16 | 2.3e-07 |
-| other uses | clang, V for the whole program | VLEN 128 | 3,374 | 0 |  |  |
-| other uses | clang, V for the whole program | VLEN 256 | 3,374 | 0 |  |  |
-| other uses | clang, V for the whole program | VLEN 1024 | 3,374 | 0 |  |  |
-| lines | clang, V for the whole program | VLEN 128 | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| lines | clang, V for the whole program | VLEN 256 | 176 | 0 | 4.7e-16 | 1.7e-07 |
-| lines | clang, V for the whole program | VLEN 512 | 116 | 0 | 4.7e-16 | 1.6e-07 |
-| lines | clang, V for the whole program | VLEN 1024 | 136 | 0 | 9.7e-16 | 2.5e-07 |
-| arrays | clang, V for the whole program | VLEN 256, all ones | 1,168 | 0 | 6.5e-16 | 2.1e-07 |
-| arrays | clang, V for the whole program | VLEN 256, vl = AVL/2 | 1,168 | 0 | 6.6e-16 | 2.4e-07 |
-| lines | clang, V for the whole program | VLEN 128, all ones | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| lines | clang, V for the whole program | VLEN 1024, vl = AVL/2 | 136 | 0 | 9.7e-16 | 2.5e-07 |
-| arrays | GCC, run-time dispatch | VLEN 128 | 1,168 | 0 | 6.6e-16 | 2.4e-07 |
-| arrays | GCC, run-time dispatch | VLEN 256 | 1,168 | 0 | 7.5e-16 | 2.2e-07 |
-| arrays | GCC, run-time dispatch | VLEN 512 | 1,168 | 0 | 6.9e-16 | 2.2e-07 |
-| arrays | GCC, run-time dispatch | VLEN 1024 | 1,168 | 0 | 6.8e-16 | 2.1e-07 |
-| arrays | GCC, run-time dispatch | no V | 418 | 0 | 0.0e+00 | 1.6e-07 |
-| other uses | GCC, run-time dispatch | VLEN 128 | 3,374 | 0 |  |  |
-| other uses | GCC, run-time dispatch | VLEN 256 | 3,374 | 0 |  |  |
-| other uses | GCC, run-time dispatch | VLEN 1024 | 3,374 | 0 |  |  |
-| other uses | GCC, run-time dispatch | no V | 3,374 | 0 |  |  |
-| lines | GCC, run-time dispatch | VLEN 128 | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| lines | GCC, run-time dispatch | VLEN 256 | 176 | 0 | 4.5e-16 | 1.7e-07 |
-| lines | GCC, run-time dispatch | VLEN 512 | 116 | 0 | 4.4e-16 | 1.6e-07 |
-| lines | GCC, run-time dispatch | VLEN 1024 | 136 | 0 | 9.6e-16 | 2.5e-07 |
-| arrays | GCC, run-time dispatch | VLEN 256, all ones | 1,168 | 0 | 7.0e-16 | 2.2e-07 |
-| arrays | GCC, run-time dispatch | VLEN 256, vl = AVL/2 | 1,168 | 0 | 6.8e-16 | 2.2e-07 |
-| lines | GCC, run-time dispatch | VLEN 128, all ones | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| lines | GCC, run-time dispatch | VLEN 1024, vl = AVL/2 | 136 | 0 | 9.6e-16 | 2.5e-07 |
-| arrays | clang, run-time dispatch | VLEN 128 | 1,168 | 0 | 7.2e-16 | 2.1e-07 |
-| arrays | clang, run-time dispatch | VLEN 256 | 1,168 | 0 | 6.9e-16 | 2.4e-07 |
-| arrays | clang, run-time dispatch | VLEN 512 | 1,168 | 0 | 6.4e-16 | 2.3e-07 |
-| arrays | clang, run-time dispatch | VLEN 1024 | 1,168 | 0 | 6.6e-16 | 2.1e-07 |
-| arrays | clang, run-time dispatch | no V | 418 | 0 | 0.0e+00 | 2.2e-07 |
-| other uses | clang, run-time dispatch | VLEN 128 | 3,374 | 0 |  |  |
-| other uses | clang, run-time dispatch | VLEN 256 | 3,374 | 0 |  |  |
-| other uses | clang, run-time dispatch | VLEN 1024 | 3,374 | 0 |  |  |
-| other uses | clang, run-time dispatch | no V | 3,374 | 0 |  |  |
-| arrays | GCC, V for the whole program | VLEN 128 | 1,168 | 0 | 7.0e-16 | 2.4e-07 |
-| arrays | GCC, V for the whole program | VLEN 256 | 1,168 | 0 | 6.7e-16 | 2.2e-07 |
-| arrays | GCC, V for the whole program | VLEN 512 | 1,168 | 0 | 6.3e-16 | 2.3e-07 |
-| arrays | GCC, V for the whole program | VLEN 1024 | 1,168 | 0 | 7.2e-16 | 2.2e-07 |
-| other uses | GCC, V for the whole program | VLEN 128 | 3,374 | 0 |  |  |
-| other uses | GCC, V for the whole program | VLEN 256 | 3,374 | 0 |  |  |
-| other uses | GCC, V for the whole program | VLEN 1024 | 3,374 | 0 |  |  |
-| arrays, block at the end of its pages | clang, dispatch, guard pages | VLEN 256 | 1,168 | 0 | 6.9e-16 | 1.9e-07 |
-| arrays, block at the start of its pages | clang, dispatch, guard pages | VLEN 256 | 1,168 | 0 | 7.6e-16 | 2.4e-07 |
-| lines | clang, dispatch, guard pages | VLEN 256 | 176 | 0 | 4.7e-16 | 1.7e-07 |
-| lines | clang, dispatch, guard pages | VLEN 256 | 176 | 0 | 4.7e-16 | 1.7e-07 |
-| life cycle | clang, dispatch, guard pages | VLEN 128 | 692 | 0 |  |  |
-| life cycle | clang, dispatch, guard pages | VLEN 256 | 700 | 0 |  |  |
-| life cycle | clang, dispatch, guard pages | VLEN 1024 | 740 | 0 |  |  |
-| life cycle | clang, dispatch, guard pages | no V | 4,008 | 0 |  |  |
-| arrays, block at the end of its pages | GCC, dispatch, guard pages | VLEN 128 | 1,168 | 0 | 6.1e-16 | 2.0e-07 |
-| arrays, block at the start of its pages | GCC, dispatch, guard pages | VLEN 128 | 1,168 | 0 | 5.8e-16 | 2.0e-07 |
-| lines | GCC, dispatch, guard pages | VLEN 128 | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| lines | GCC, dispatch, guard pages | VLEN 128 | 156 | 0 | 4.7e-16 | 1.9e-07 |
-| life cycle | GCC, dispatch, guard pages | VLEN 128 | 692 | 0 |  |  |
-| life cycle | GCC, dispatch, guard pages | VLEN 256 | 700 | 0 |  |  |
-| life cycle | GCC, dispatch, guard pages | VLEN 1024 | 738 | 0 |  |  |
-| life cycle | GCC, dispatch, guard pages | no V | 4,008 | 0 |  |  |
-| draft V 0.7.1 | GCC, run-time dispatch | no V | 1 | 0 |  |  |
-| draft V 0.7.1 | clang, run-time dispatch | no V | 1 | 0 |  |  |
-| **all** |  |  | 90,800 | 0 | 9.7e-16 | 2.5e-07 |
-
-Source: `results/check_arrays.csv`.
-<!-- /gen -->
-
-Errors are relative rms errors of a whole array or line. "Life cycle": a case is one failing allocation or one scenario.
-
-**Aligned accesses.** A CPU may refuse vector elements at addresses that are no multiple of their size; an emulator does not. `nd_check` places arrays at odd addresses, with odd strides and with strides that are no multiple of the element's size, too, and looks at the address and the stride of every vector load and store of
-the engine (`tests/aligned_access.h`). One misaligned access is a failure. So that the check cannot fail unnoticed, the program first makes one on purpose and tests that it is counted.
-
-## 3. Rounding errors
-
-The largest rms error of a line, divided by the rms of the result, in units of epsilon (2.2e-16 or 1.2e-7), and where it happens:
-
-<!-- gen:accuracy -->
-| input | `double`, engine | `double`, scalar code | `float`, engine | `float`, scalar code |
-|:---|---:|---:|---:|---:|
-| constant | 3.0 (`c2r`, 1203) | 18.0 (`c2r`, 3987) | 2.9 (`c2r`, 5401) | 18.5 (`r2c`, 3987) |
-| impulse | 2.2 (`dct 3`, 446) | 2.6 (`c2c forward`, 326) | 2.1 (`c2r`, 398) | 2.1 (`c2c backward`, 346) |
-| random | 2.0 (`c2c backward`, 514) | 2.2 (`c2c forward`, 454) | 2.0 (`r2c`, 241) | 1.9 (`c2c backward`, 149) |
-| similar | 2.5 (`c2r`, 239) | 2.8 (`dct 3`, 167) | 2.0 (`c2c backward`, 257) | 3.1 (`c2r`, 227) |
-
-Source: `results/accuracy.csv`.
-<!-- /gen -->
-
-A constant is the hard case for lengths with a large prime factor: X[0] is a sum of n equal numbers, and everything else is zero but for rounding. The engine first adds up parts of the line, at most 16 pairs each, and then the parts; upstream adds one number after the other.
-
-## 4. NumPy
-
-<!-- gen:check-numpy -->
-| build | CPU | cases | failed | largest error, `double` | `float` |
-|:---|:---|---:|---:|---:|---:|
-| GCC, run-time dispatch | VLEN 128 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, run-time dispatch | VLEN 256 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, run-time dispatch | VLEN 512 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, run-time dispatch | VLEN 1024 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, run-time dispatch | no V | 688 | 0 | 2.8e-16 | 1.5e-07 |
-| clang, run-time dispatch | VLEN 128 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, run-time dispatch | VLEN 256 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, run-time dispatch | VLEN 512 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, run-time dispatch | VLEN 1024 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, run-time dispatch | no V | 688 | 0 | 2.9e-16 | 1.3e-07 |
-| clang, run-time dispatch | VLEN 256, POCKETFFT_DISABLE_RVV | 688 | 0 | 2.9e-16 | 1.3e-07 |
-| GCC, V for the whole program | VLEN 256 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, V for the whole program | VLEN 256 | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, without the engine | no V | 688 | 0 | 2.8e-16 | 1.5e-07 |
-| clang, dispatch, guard pages | VLEN 128, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, dispatch, guard pages | VLEN 128, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, dispatch, guard pages | VLEN 512, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| clang, dispatch, guard pages | VLEN 512, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 256, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 256, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 1024, block at the end of its pages | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| GCC, dispatch, guard pages | VLEN 1024, block at the start | 688 | 0 | 4.7e-16 | 1.4e-07 |
-| **all** |  | 15,136 | 0 | 4.7e-16 | 1.5e-07 |
-
-Source: `results/check_numpy.csv`, 86 lengths.
-<!-- /gen -->
-
-Error, here and in sections 5 and 6: the largest absolute error divided by the largest number of the reference. Within one build the outputs are bit-identical for all four vector lengths in 684 of 688 cases: which elements share a vector does not change what is
-calculated. The other four (`float`, 34 complex or 68 real points) differ at 1024 bits only, because the choice between passes and Bluestein's algorithm depends on the vector length (`docs/design.md`, section 7).
-
-## 5. Rows
-
-<!-- gen:check-batch -->
-| build | CPU | cases | failed | largest error |
-|:---|:---|---:|---:|---:|
-| GCC, without the engine | no V | 12 | 0 | 8.3e-17 |
-| GCC, run-time dispatch | VLEN 128, VLEN 256, VLEN 512 | 36 | 0 | 2.9e-16 |
-| GCC, V for the whole program | VLEN 256 | 12 | 0 | 2.9e-16 |
-| clang, without the engine | no V | 12 | 0 | 8.3e-17 |
-| clang, run-time dispatch | VLEN 128, VLEN 256, VLEN 512 | 36 | 0 | 2.9e-16 |
-| clang, V for the whole program | VLEN 256 | 12 | 0 | 2.9e-16 |
-
-Source: `results/batch_insns.csv`.
-<!-- /gen -->
-
-## 6. FFTW
-
-<!-- gen:check-fftw -->
-| build | CPU | cases | longest line | failed | largest error, `double` | `float` |
-|:---|:---|---:|---:|---:|---:|---:|
-| GCC, without the engine | VLEN 128 | 1,080 | 1,048,576 | 0 | 1.4e-15 | 3.2e-07 |
-| clang, V for the whole program | VLEN 128 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, V for the whole program | VLEN 256 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, V for the whole program | VLEN 512 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, V for the whole program | VLEN 1024 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, V for the whole program | VLEN 128 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, V for the whole program | VLEN 256 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, V for the whole program | VLEN 512 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, V for the whole program | VLEN 1024 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, run-time dispatch | VLEN 128 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, run-time dispatch | VLEN 256 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, run-time dispatch | VLEN 512 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, run-time dispatch | VLEN 1024 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| clang, run-time dispatch | no V | 1,080 | 1,048,576 | 0 | 1.3e-15 | 3.8e-07 |
-| GCC, run-time dispatch | VLEN 128 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, run-time dispatch | VLEN 256 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, run-time dispatch | VLEN 512 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, run-time dispatch | VLEN 1024 | 1,080 | 1,048,576 | 0 | 1.1e-15 | 3.4e-07 |
-| GCC, run-time dispatch | no V | 1,080 | 1,048,576 | 0 | 1.4e-15 | 3.2e-07 |
-
-Source: `results/check_fftw.csv`.
-<!-- /gen -->
-
-## 7. Properties that results have beyond accuracy
-
-* **The number of threads does not change them**, to the last bit, as long as there are at least as many vectors of lines as threads (`docs/design.md`, section 5). `nd_check` tests it.
-* **A line does not influence another one.** `nd_check` puts NaN into one line and tests that the results of the others stay the same bit by bit.
-* **X[0], the sum of a line, does not depend on the layout**: it has the same bits whether the line is transformed alone, in rows or in columns. This holds for complex transforms, `r2c`, the Hartley transform, `r2r_fftpack` of real numbers and the cosine transforms of types 1 and 2, for all lengths without a prime factor above 11 and all prime lengths, below 8,192 points (`float`: 16,384). For type 1 of n numbers, the length that
-  counts is 2(n-1). A sum that is zero may have the other sign. `uses_check` tests complex transforms and `r2c` up to 200 points. NumPy's test suite relies on this property (section 9). Other lengths may use another algorithm for one line than for many.
-* **The other last bits differ** from those of upstream's scalar code, because the order of the operations differs, and in part between single lines and lines in lock step. Programs that compare hashes of spectra will notice.
-
-## 8. Do the checks see mistakes?
-
-109 changed versions of the header, each with one wrong line: a wrong sign or constant, two legs exchanged, a scratch array that is too short, a limit that is off by one, a missing case. The checks ran on each until one failed:
-
-<!-- gen:mistakes -->
-| found by | changed versions |
-|:---|---:|
-| arrays | 77 |
-| lines | 10 |
-| other uses | 9 |
-| arrays with guard pages | 3 |
-| rounding errors | 3 |
-| life cycle | 1 |
-| draft V 0.7.1 | 1 |
-| nothing: the change has no effect that a caller could see | 5 |
-| **all** | 109 |
-
-Source: `results/mistakes.csv` with the changed lines.
-<!-- /gen -->
-
-Five of them got through at first. In three the engine no longer noticed that the elements of a line are not aligned to their size although the first one is, as in a column of packed records: the array check had no such strides. In two, a long line became a matrix
-with a single radix on one side, which happens only if the length has a large prime factor: the line check had no such length. Both checks have them since and find all five; the header itself had treated these cases correctly.
-
-## 9. Errors found on the way
-
-| defect | state |
+| situation | which mistakes it shows |
 |:---|:---|
-| Round 2: `r2c` and `c2r` of `long double` returned garbage in builds with the engine | fixed; tested by `long_check` |
-| First version of this round: X[0] of a length with a large prime factor was one long sum, with up to 20 epsilon of error for thousands of similar numbers (upstream's scalar code has such sums, too) | fixed: sums of parts of 16 pairs; tested by `accuracy_check` |
-| First version of this round: the imaginary parts of X[0] and X[n/2] of real transforms in lock step could be -0, where upstream's code says +0 | fixed; tested by `nd_check` |
-| All versions before: a processor with the draft V 0.7.1 whose kernel reports V got code for V 1.0 | it gets the scalar code; tested by `v071_check` with a simulated processor |
-| First version of this round, speed only: in builds with run-time dispatch GCC called small helper functions in the vector loops, up to 1.9 times slower | they are part of the loops now; watched by `scripts/check_inlining.py` |
-| Upstream's code with the engine: `r2r_fftpack` works in place if the elements of a line are adjacent, even if they are not aligned. NumPy arrays can be like that, and vector loads need aligned elements | fixed: such lines are copied; tested by `nd_check` |
-| First version of this round: in a program with files compiled with and without `POCKETFFT_NO_MULTITHREADING`, transforms with several threads were wrong, because the linker kept one copy of a function for both (upstream's header has the same flaw where the compiler does not inline that function, as GCC with `-Os`); with and without `POCKETFFT_USE_POSIX_MEMALIGN`, the program crashed. `POCKETFFT_PTHREADS` and `POCKETFFT_NO_EXCEPTIONS` change shared functions, too | all four options are part of the namespace's name; tested by `uses_check` |
-| First version of this round: the functors of a program that calls `detail::general_nd` with its own were ignored | fixed; tested by `uses_check` |
-| First version of this round, speed only: GCC spilled up to 30 registers in the butterfly of radix 11 | fixed (`docs/design.md`, section 11) |
-| This round until its last version: X[0] of a prime length, and of real transforms of even length and of length 11, could differ in the last bit between a line alone and the same line among others. All errors were small, and none of the checks above noticed. But one of NumPy's own tests (`test_fft_with_order`) compares two orders of an array and allows less than one unit in the last place of the sums that cancel in it; it failed | fixed: both ways add the numbers up in the same order and multiply the sum by the factor once; tested by `uses_check` |
+| registers of 128, 256, 512 and 1,024 bits | code for one vector length |
+| instructions fill elements that they may overwrite with ones | results that rely on the rest of a register |
+| `vsetvl` returns half of the remaining length where the standard allows it | loops that expect full registers |
+| no vector extension, or `POCKETFFT_DISABLE_RVV` is set | vector instructions outside of the engine, the wrong choice |
+| a simulated processor with the draft V 0.7.1 whose kernel reports V | a wrong decision about the processor |
+| every heap block lies between two inaccessible pages | reading or writing behind the end or before the start |
 
-## 10. Reproduce
+`make check` runs a shorter form of all this on every push.
 
-```sh
-python3 scripts/check_arrays.py
-```
+## 4. Accuracy
 
-```sh
-python3 scripts/check_accuracy.py
-```
+Most inputs hide rounding errors, because errors of different signs cancel. Four kinds of input show
+more. The table has the largest relative rms error of a transform in units of epsilon (2.2e-16 for
+`double`, 1.2e-7 for `float`). The reference is upstream's scalar code in `long double`, which has
+128 bits on RISC-V.
 
-```sh
-python3 scripts/check_numpy.py
-```
+<!-- gen:rounding -->
+| input | `double`, engine | `double`, scalar code | `float`, engine | `float`, scalar code |
+| :--- | ---: | ---: | ---: | ---: |
+| random numbers | 2.0 | 2.2 | 2.0 | 1.9 |
+| similar numbers | 2.5 | 2.8 | 2.0 | 3.1 |
+| equal numbers | 3.0 | 18.0 | 2.9 | 18.5 |
+| one number, the others zero | 2.2 | 2.6 | 2.1 | 2.1 |
+<!-- /gen -->
 
-```sh
-python3 scripts/check_batch.py
-```
+Equal numbers are the hard case for lengths with a large prime factor, because X[0] is then one long
+sum. Upstream adds one number after the other. The engine adds partial sums ([design.md](design.md),
+section 8).
 
-```sh
-scripts/fetch_fftw.sh && python3 scripts/check_fftw.py
-```
+For cosine and sine transforms of `float32` numbers, the scalar code is often a little more exact.
+Over 1,099 lengths, the mean error of the engine is between 21 % smaller and 22 % larger, depending
+on the type of the transform.
 
-```sh
-scripts/check_other_isa.sh
-```
+## 5. Robustness
 
-The CI (`.github/workflows/ci.yml`) runs the quick forms of the first three, the fourth and the last one on every push, with packages of Ubuntu 24.04 only.
+* **Aligned accesses.** A processor may refuse vector elements at addresses that are no multiple of
+  their size; the emulator does not. So the check `arrays` looks at the address and the stride of
+  every vector load and store of the engine. A deliberate mistake at the end proves that it counts.
+* **No memory.** Every single allocation fails once. The transform then throws `std::bad_alloc`, and
+  the next one is right. With several threads only allocations of 1 KiB and more fail, because
+  upstream's thread pool does not survive a failure.
+* **Threads.** Transforms also run in destructors at the end of a thread and of the program. Threads
+  may share a plan.
+* **Different options in one program.** Files with and without the engine, and with other options
+  for threads, plans, memory and exceptions, are linked together. Each keeps its own classes and
+  functions.
+* **PyTorch's extension** has a check of its own, `pytorch/check.py`: several threads, processes
+  made by `fork()`, memory and errors ([pytorch/](../pytorch/README.md)).
+
+## 6. The tests of NumPy, SciPy and PyTorch
+
+These tests ran on Ubuntu 25.04's packages for riscv64, with registers of 128 to 1,024 bits. In
+NumPy and SciPy only the FFT module was compiled again, with the engine; PyTorch got the extension.
+
+* **NumPy 2.2.3:** 156 of 156 tests of `numpy.fft` pass.
+* **PyTorch 2.6.0:** 324 of 324 tests of `torch.fft`, `torch.stft` and `torch.istft` pass, and 1,463
+  of 1,463 tests of the operators that use them, for example gradients and compiled functions.
+* **SciPy 1.14.1:** 6,773 of 6,775 tests of `scipy.fft`, `scipy.fftpack` and the spectral part of
+  `scipy.signal` pass.
+
+On a processor without vectors, the same modules of NumPy and SciPy pass all of them. These two
+tests of SciPy fail with the engine:
+
+* `test_definition[13-3-float32]` transforms 0, 1, ..., 1023 with the sine transform of type 3 and
+  compares with FFTW in single precision. It allows 1.0e-7 of the largest result, 1.4 units in the
+  last place. The engine differs by 1.1e-7. FFTW's own error is 0.72e-7, the engine's is 0.75e-7 in
+  the other direction, and the scalar code errs like FFTW. Over all lengths, the engine is more
+  exact than the scalar code for this type.
+* `TestSTFT::test_roundtrip_scaling` expects exact zeros after a transform and its inverse. The
+  engine transforms a real line as a complex one of half the length and returns rounding errors
+  there. SciPy has corrected the test: the release candidate 2.0.0rc1 allows 1e-15.
+
+## 7. Do the checks see mistakes?
+
+109 versions of the engine were made, each with one wrong line: a wrong sign or constant, two legs
+exchanged, a scratch array that is too short, a limit that is off by one, a missing case. 5 of them
+behave like the right version. The checks find the other 104. The list is in `results/mistakes.csv`.
+
+## 8. What was not checked
+
+* **A RISC-V processor.** QEMU executes the instructions as the standard describes them. It does not
+  show mistakes of a processor, nor what its weaker order of memory accesses does to threads.
+* **Other compilers.** clang 17 and 18 should compile the engine if the whole program has V; only a
+  small example was tried with clang 18. GCC 15 and newer were not tried.
+* **ITK.** Its FFT filters were not run.
+* **Lines of more than 1,048,576 points**, and registers of more than 1,024 bits.
+* **Other systems** than Linux, and 32-bit RISC-V.
