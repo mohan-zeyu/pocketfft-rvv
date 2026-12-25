@@ -760,6 +760,20 @@ def guide() -> Iterator[Claim]:
         yield f"`{call}`", call in measured
     for shape in ("1024,256", "16,16", "1000,8", "1,8", "4,8"):
         yield f"`{shape}`", f"numpy-fft double {shape}" in measured
+    # Above 1, the time that the estimate leaves out makes the measured gain larger
+    long_lines = ("numpy-fft double 1,65536 1", "plan-c2c double 262144 0")
+    traffic = {
+        core: [gain(call, core, column="dram_bytes") / gain(call, core) for call in long_lines]
+        for core in CORES
+    }
+    on_x60 = traffic.pop("x60")
+    same = "On the X60 this ratio is about the same as that of the cycles"
+    yield same, min(on_x60) > 0.85 and max(on_x60) < 1.15
+    more = "On the other cores the bytes differ more than the cycles"
+    yield more, min(min(ratios) for ratios in traffic.values()) > 1.15
+    columns = min(simulated_gain(machine, COLUMNS) for machine in (IN_ORDER, PREFETCHING))
+    larger = "the ratio of `1024,256` is larger than the one estimated for the X60"
+    yield larger, columns > gain("numpy-fft double 1024,256 0", "x60")
     largest = max(
         (gain(call, core), call.rsplit(" ", 1)[0]) for call in all_calls() for core in CORES
     )

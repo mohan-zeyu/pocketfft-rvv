@@ -60,11 +60,13 @@ numpy-fft` measures only one kind of call, and `--help` explains the rest.
 1. **`numpy-fft double 1,1024`** is one line of 1,024 points, which stays in the L1 cache. If its
    ratio is far from the estimate, all others are doubtful, too.
 2. **`numpy-fft double 1,65536` and `plan-c2c double 262144`** are long lines. The estimate has no
-   time for cache misses. The engine moves less data through the main memory, so the measured ratio
-   should be larger than the estimated one. If it is smaller, the matrix algorithm begins too early
-   for this core.
-3. **`numpy-fft double 1024,64` and `1024,256`** are columns. Their ratio should be larger than
-   estimated, too.
+   time for cache misses. The engine moves fewer bytes through the main memory. On the X60 this
+   ratio is about the same as that of the cycles, so the measured ratio should be near the estimate.
+   On the other cores the bytes differ more than the cycles, so the measured ratio should be larger.
+   If it is clearly smaller than this, the matrix algorithm begins too early for the core.
+3. **`numpy-fft double 1024,64` and `1024,256`** are columns. The scalar code visits a cache line
+   once for every column in it. In the simulation, the ratio of `1024,256` is larger than the one
+   estimated for the X60.
 4. **`numpy-fft double 8,8`, `16,16` and `1000,8`** are short rows, which NumPy hands over in one
    call from 8 rows on. One after the other, N rows of 8 points would take t1 + (N-1)(t4-t1)/3,
    where t1 and t4 are the times of `1,8` and `4,8`. If the one call takes longer, 8 is too small
