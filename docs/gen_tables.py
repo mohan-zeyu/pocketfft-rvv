@@ -6,165 +6,206 @@
 A table stands between <!-- gen:NAME --> and <!-- /gen -->; TABLES says which function makes it.
 A number in running text is a claim: CLAIMS calculates the words around it from results/, and the
 document has to contain them. After new measurements the tables follow by themselves; the claims
-that are wrong are listed and have to be corrected by hand.
+that are wrong are listed and have to be corrected by hand. If a result file is missing or lacks
+something that a document needs, nothing is written.
 """
 
 import argparse
 import csv
+import functools
 import math
 import re
+import statistics
 import sys
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "plugins"))
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "plugins"))
 import rvvcost  # noqa: E402
 
 CORES = {"x60": "X60", "c920v2": "C920v2", "x100": "X100", "p870": "P870"}
 TWO_CORES = ("x60", "c920v2")  # for the programs that are measured on two cores only
+CHECKS = ("numpy", "rows", "fftw", "arrays")  # those that compare results
 NUMBERS = ("double", "float")
 
 # ---- results/: only this part knows the columns of the files ---------------------------------
 
-# The programs in the column "code" of cycles.csv and gem5.csv. "with V": upstream's header, but
-# clang may use vectors. "16 plans": plans are kept from call to call.
-SCALAR, ENGINE, WITH_V, KEPT_PLANS = "scalar", "now", "compiler", "now, 16 plans"
-GCC_SCALAR, GCC_ENGINE = "GCC, scalar", "GCC, now"
+# The programs in the column "code" of cycles.csv, gem5.csv and code_size.csv. WITH_V is upstream's
+# header compiled by clang with V, KEPT_PLANS the engine with the plans of the last 16 lengths.
+SCALAR, ENGINE, WITH_V, KEPT_PLANS = "scalar", "engine", "compiler", "engine, 16 plans"
+GCC_ENGINE = "GCC, engine"
 
 
+class Incomplete(Exception):
+    """A result file is missing, is empty or lacks a row."""
+
+
+@functools.cache
 def rows(name: str) -> list[dict[str, str]]:
     """The rows of a file in results/."""
-    with (ROOT / "results" / f"{name}.csv").open(newline="") as file:
-        return list(csv.DictReader(file))
+    path = REPO / "results" / f"{name}.csv"
+    if not path.exists():
+        raise Incomplete(f"results/{name}.csv does not exist")
+    with path.open(newline="") as file:
+        found = list(csv.DictReader(file))
+    if not found:
+        raise Incomplete(f"results/{name}.csv has no rows")
+    return found
 
 
-class Estimates:
-    """cycles.csv. A call is named by its arguments for bench/calls.cpp: kind, type, shape, axes."""
-
-    def __init__(self) -> None:
-        self.rows = {}
-        for r in rows("cycles"):
-            call = " ".join(r[key] for key in ("call", "type", "shape", "axes"))
-            self.rows[call, r["code"], r["core"]] = r
-        self.calls = list(dict.fromkeys(call for call, _, _ in self.rows))
-
-    def cycles(self, call: str, core: str, code: str = ENGINE, column: str = "cycles") -> float:
-        return float(self.rows[call, code, core][column])
-
-    def gain(
-        self,
-        call: str,
-        core: str,
-        old: str = SCALAR,
-        new: str = ENGINE,
-        column: str = "cycles",
-    ) -> float:
-        """How many times fewer cycles the new program needs."""
-        return self.cycles(call, core, old, column) / self.cycles(call, core, new, column)
-
-    def groups(self) -> dict[str, list[str]]:
-        """The calls of the three projects, without the transforms whose plan exists already."""
-        numpy = [call for call in self.calls if call.startswith("numpy")]
-        one_line = [call for call in numpy if shape_of(call)[0] == 1]
-        return {
-            "`numpy.fft`, one line": one_line,
-            "`numpy.fft`, arrays": [call for call in numpy if call not in one_line],
-            "`torch.fft`": [call for call in self.calls if call.startswith("torch")],
-            "`scipy.fft`, `scipy.fftpack`": [
-                call for call in self.calls if call.startswith(("d", "fftpack"))
-            ],
-        }
-
-    def means(
-        self,
-        old: str = SCALAR,
-        new: str = ENGINE,
-        column: str = "cycles",
-        cores: Iterable[str] = tuple(CORES),
-    ) -> list[float]:
-        """The geometric mean of the gains for every group and core."""
-        return [
-            geometric_mean(self.gain(call, core, old, new, column) for call in calls)
-            for calls in self.groups().values()
-            for core in cores
-        ]
+def row(name: str, **wanted: str) -> dict[str, str]:
+    """The only row of a file with these properties."""
+    found = [r for r in rows(name) if wanted.items() <= r.items()]
+    if len(found) != 1:
+        raise Incomplete(f"results/{name}.csv has {len(found)} rows with {wanted}")
+    return found[0]
 
 
-def simulations() -> dict[tuple[str, str, str], tuple[float, float]]:
-    """gem5.csv: (machine, "shape axis", program) -> cycles and DRAM bytes per point."""
+@functools.cache
+def estimates() -> dict[tuple[str, str, str], dict[str, str]]:
+    """The rows of cycles.csv by call, program and core.
+
+    A call is named by its arguments for bench/calls.cpp: kind, type, shape and axes.
+    """
     return {
-        (r["machine"], f"{r['shape']} {r['axis']}", r["code"]): (
-            float(r["cycles_per_point"]),
-            float(r["dram_bytes_per_point"]),
-        )
-        for r in rows("gem5")
+        (" ".join(r[c] for c in ("call", "type", "shape", "axes")), r["code"], r["core"]): r
+        for r in rows("cycles")
     }
 
 
+def cycles(call: str, core: str, code: str = ENGINE, column: str = "cycles") -> float:
+    """Estimated cycles of a call, or another column of cycles.csv."""
+    if (call, code, core) not in estimates():
+        raise Incomplete(f"results/cycles.csv lacks {call!r} for {code!r} on {core}")
+    return float(estimates()[call, code, core][column])
+
+
+def gain(
+    call: str, core: str, old: str = SCALAR, new: str = ENGINE, column: str = "cycles"
+) -> float:
+    """How many times fewer cycles the new program needs."""
+    return cycles(call, core, old, column) / cycles(call, core, new, column)
+
+
+def scalar_share(call: str, core: str) -> float:
+    """The part of the engine's cycles that rests on the assumed costs of scalar instructions."""
+    parts = ("scalar_memory", "scalar_other")
+    return sum(cycles(call, core, column=part) for part in parts) / cycles(call, core)
+
+
+def all_calls() -> list[str]:
+    return list(dict.fromkeys(call for call, _, _ in estimates()))
+
+
+def groups() -> dict[str, list[str]]:
+    """The calls of the three projects; those with a plan that exists belong to none of them."""
+    numpy = [call for call in all_calls() if call.startswith("numpy")]
+    one_line = [call for call in numpy if shape_of(call)[0] == 1]
+    return {
+        "`numpy.fft`, one line": one_line,
+        "`numpy.fft`, arrays": [call for call in numpy if call not in one_line],
+        "`torch.fft`": [call for call in all_calls() if call.startswith("torch")],
+        "`scipy.fft`, `scipy.fftpack`": [
+            call for call in all_calls() if call.startswith(("d", "fftpack"))
+        ],
+    }
+
+
+def means(
+    old: str = SCALAR,
+    new: str = ENGINE,
+    column: str = "cycles",
+    cores: Iterable[str] = tuple(CORES),
+) -> dict[tuple[str, str], float]:
+    """The geometric mean of the gains for every group and core."""
+    return {
+        (group, core): geometric_mean(gain(call, core, old, new, column) for call in calls)
+        for group, calls in groups().items()
+        for core in cores
+    }
+
+
+def simulated(machine: str, call: str, code: str = ENGINE) -> tuple[float, float]:
+    """gem5.csv: cycles and DRAM bytes per point. A call is a shape and an axis."""
+    shape, axis = call.split()
+    r = row("gem5", machine=machine, shape=shape, axis=axis, code=code)
+    return float(r["cycles_per_point"]), float(r["dram_bytes_per_point"])
+
+
+def simulated_gain(machine: str, call: str) -> float:
+    return simulated(machine, call, SCALAR)[0] / simulated(machine, call)[0]
+
+
 def wide_strips(prefetching: bool) -> list[float]:
-    """gem5_matrix.csv: cycles of a long line with strips of 256 bytes over those with 512."""
-    cycles = {}
-    for r in rows("gem5_matrix"):
-        width = re.search(r"in reading order, strips of (\d+) bytes", r["code"])
-        if width and ("prefetching" in r["machine"]) == prefetching:
-            cycles[r["machine"], r["shape"], width[1]] = float(r["cycles_per_point"])
-    return [cycles[m, s, "256"] / c for (m, s, width), c in cycles.items() if width == "512"]
+    """gem5_matrix.csv: cycles of long lines with strips of 256 bytes over those with 512."""
+
+    def simulated_cycles(machine: str, shape: str, strip: str) -> float:
+        r = row("gem5_matrix", machine=machine, shape=shape, strip_bytes=strip)
+        return float(r["cycles_per_point"])
+
+    lines = {(r["machine"], r["shape"]) for r in rows("gem5_matrix")}
+    return [
+        simulated_cycles(*line, "256") / simulated_cycles(*line, "512")
+        for line in lines
+        if ("prefetching" in line[0]) == prefetching
+    ]
 
 
-def has_vectors(row: dict[str, str]) -> bool:
-    """Whether a row of a check is about the engine; the others are about the scalar code."""
-    return row["build"] != "gcc-scalar" and not re.search("no.V|DISABLE", row["cpu"])
+class Check(NamedTuple):
+    """How many cases a check has, and its largest errors in double and in float."""
+
+    cases: int
+    double: float | None
+    single: float | None
 
 
-Errors = tuple[int, float | None, float | None]  # cases, largest error in double and in float
+def check(name: str, code: str = ENGINE, **wanted: str) -> Check:
+    """check_NAME.csv: all cases with these properties, and the errors of one program."""
+    found = [r for r in rows(f"check_{name}") if wanted.items() <= r.items()]
+    if not found:
+        raise Incomplete(f"results/check_{name}.csv has no rows with {wanted}")
+    double, single = (
+        max((float(r[column]) for r in found if r["code"] == code and r[column]), default=None)
+        for column in ("worst_double", "worst_float")
+    )
+    return Check(sum(int(r["cases"]) for r in found), double, single)
 
 
-def worst(cases: Iterable[int], judged: list[dict[str, str]], columns: Iterable[str]) -> Errors:
-    double, single = (max((float(r[c]) for r in judged if r[c]), default=None) for c in columns)
-    return sum(cases), double, single
+def everything_passes() -> bool:
+    return all(r["failed"] == "0" for name in CHECKS for r in rows(f"check_{name}"))
 
 
-def numpy_errors() -> Errors:
-    no_errors = dict.fromkeys(NUMBERS, "")
-    r = [no_errors | y | {y["type"]: y["rel_to_scale"]} for y in rows("check_numpy")]
-    return worst([len(r)], [y for y in r if has_vectors(y)], NUMBERS)
+def situations(column: str, *names: str) -> Iterator[set[str]]:
+    """The different values of a column in these checks: builds, processors, special situations."""
+    for name in names:
+        yield {r[column] for r in rows(f"check_{name}")}
 
 
-def rows_errors() -> Errors:
-    r = [y | {"float": ""} for y in rows("batch_insns")]
-    judged = [y for y in r if "scalar" not in y["build"]]
-    return worst([len(r)], judged, ("max_rel_err_vs_numpy", "float"))
-
-
-def fftw_errors(engine: bool = True) -> Errors:
-    r = rows("check_fftw")
-    judged = [y for y in r if has_vectors(y) == engine]
-    return worst([int(y["cases"]) for y in r], judged, ("worst_double", "worst_float"))
-
-
-def array_errors(program: str) -> Errors:
-    r = [y for y in rows("check_arrays") if y["program"] == program]
-    judged = [y for y in r if has_vectors(y)]
-    return worst([int(y["cases"]) for y in r], judged, ("worst_double", "worst_float"))
-
-
-def rounding_errors(engine: bool, number: str) -> dict[str, float]:
-    """accuracy.csv: input -> largest error in units of epsilon."""
+def rounding_errors(code: str, number: str) -> dict[str, float]:
+    """check_rounding.csv: input -> largest error in units of epsilon."""
     errors: dict[str, float] = {}
-    for r in rows("accuracy"):
-        if (r["build"] != "gcc-scalar") == engine and r["type"] == number:
+    for r in rows("check_rounding"):
+        if (r["code"], r["type"]) == (code, number):
             errors[r["input"]] = max(errors.get(r["input"], 0), float(r["worst_eps"]))
     return errors
 
 
-def float_cosines(module: str) -> dict[str, dict[str, str]]:
-    """scipy_distro_float.csv: transform and type -> its errors over many lengths."""
-    r = [r for r in rows("scipy_distro_float") if r["module"] == module and r["lengths"] != "1"]
-    return {f"{y['transform']} {y['type']}": y for y in r}
+def float_cosines(module: str) -> dict[str, float]:
+    """scipy_distro_float.csv: the mean error of each cosine and sine transform of float32."""
+    r = [r for r in rows("scipy_distro_float") if r["module"] == module and not r["note"]]
+    return {f"{y['transform']} {y['type']}": float(y["mean_error_1e-7"]) for y in r}
 
 
-def project_tests(name: str, column: str, modules: tuple[str, ...]) -> tuple[int, int]:
+def strict_sine_test(module: str) -> tuple[str, str, str]:
+    """The note about SciPy's strictest test: own error, FFTW's error, difference of the two."""
+    notes = [r["note"] for r in rows("scipy_distro_float") if r["module"] == module and r["note"]]
+    own, fftw, difference = re.findall(r"\d+\.\d+", notes[0])
+    return own, fftw, difference
+
+
+def project_tests(name: str, column: str, *modules: str) -> tuple[int, int]:
     """The tests of a project that pass, and all: the worst run on a processor with vectors."""
     runs: dict[str, list[int]] = {}
     for r in rows(name):
@@ -172,33 +213,35 @@ def project_tests(name: str, column: str, modules: tuple[str, ...]) -> tuple[int
             run = runs.setdefault(f"{r['cpu']} {r[column]}", [0, 0])
             run[0] += int(r["passed"])
             run[1] += int(r["passed"]) + int(r["failed"]) + int(r["errors"])
-    return min(map(tuple, runs.values()))
+    if not runs:
+        raise Incomplete(f"results/{name}.csv has no run with vectors for {modules}")
+    passed, tests = min(runs.values())
+    return passed, tests
 
 
-def torch_cycles() -> dict[tuple[str, str, str], float]:
-    """torch_distro_cycles.csv: (call, core, "distro" or "engine") -> cycles of a call in Python."""
-    return {
-        (r["call"], r["core"], r["kernels"]): float(r["cycles"])
-        for r in rows("torch_distro_cycles")
-    }
+def torch_cycles(call: str, core: str, kernels: str) -> float:
+    """torch_distro_cycles.csv: a call from Python with the "distro"'s kernels or the "engine"."""
+    return float(row("torch_distro_cycles", call=call, core=core, kernels=kernels)["cycles"])
 
 
 def published_cost(core: str, instruction: str) -> float:
-    """plugins/costs: cycles for one full register of double."""
-    lines = (ROOT / "plugins/costs" / f"{core}.tsv").read_text().splitlines()
+    """plugins/costs/: cycles for one full register of double."""
+    lines = (REPO / "plugins/costs" / f"{core}.tsv").read_text().splitlines()
     header, *body = [line.split("\t") for line in lines if not line.startswith("#")]
-    row = next(r for r in body if r[0] == instruction)
-    return float(row[header.index("e64m1")].split("/")[0])
+    costs = next(r for r in body if r[0] == instruction)
+    return float(costs[header.index("e64m1")].split("/")[0])
 
 
 def constant(name: str) -> int:
     """A number of the engine, from tuning.h or constants.h."""
-    text = "".join((ROOT / f"pocketfft_rvv/{f}.h").read_text() for f in ("tuning", "constants"))
+    text = "".join((REPO / f"pocketfft_rvv/{f}.h").read_text() for f in ("tuning", "constants"))
     found = re.search(rf"\b{name}(?:\(\) {{ return)? (size_t\(1\) << )?(\d+)", text)
+    if not found:
+        raise Incomplete(f"tuning.h and constants.h in pocketfft_rvv/ do not define {name}")
     return 1 << int(found[2]) if found[1] else int(found[2])
 
 
-# ---- words ------------------------------------------------------------------------------------
+# ---- words -----------------------------------------------------------------------------------
 
 
 def geometric_mean(values: Iterable[float]) -> float:
@@ -221,8 +264,7 @@ def power(value: float | None) -> str:
     return "" if value is None else f"{value:.1e}".replace("e-0", "e-")
 
 
-def table(header: Iterable[str], body: Iterable[Iterable[object]], text_columns: int = 1) -> str:
-    header = list(header)
+def table(header: Sequence[str], body: Iterable[Iterable[object]], text_columns: int = 1) -> str:
     align = [":---"] * text_columns + ["---:"] * (len(header) - text_columns)
     return "\n".join("| " + " | ".join(map(str, line)) + " |" for line in [header, align, *body])
 
@@ -250,7 +292,7 @@ def function_of(kind: str, axes: int) -> str:
 
 
 def describe(call: str) -> str:
-    """ "numpy-fft double 1024,64 0" -> "`numpy.fft.fft`, 1,024 x 64, axis 0"."""
+    """Words for a call: `numpy.fft.fft`, 1,024 x 64, axis 0, for numpy-fft double 1024,64 0."""
     kind, number, _, axes = call.split()
     shape, axes = shape_of(call), axes.split(",")
     words = [function_of(kind, len(axes))]
@@ -265,7 +307,7 @@ def describe(call: str) -> str:
     return ", ".join(words)
 
 
-# ---- tables: speed ----------------------------------------------------------------------------
+# ---- tables: speed ---------------------------------------------------------------------------
 
 TYPICAL_CALLS = [
     "numpy-fft double 1,1024 1",
@@ -301,32 +343,30 @@ TORCH_AND_SCIPY_CALLS = [
     "dct2 float 100,40 1",
     "dst1 double 127,127 0,1",
 ]
+IN_ORDER, PREFETCHING = "in order", "in order, prefetching"
+OUT_OF_ORDER, SLOW_MEMORY = "out of order, prefetching", "in order, prefetching, half the bandwidth"
+ONE_LINE, LONG_LINE, LONGER_LINE, COLUMNS = "1,1024 1", "1,65536 1", "1,262144 1", "1024,256 0"
 SIMULATED_CALLS = {
-    "1,024 points": "1,1024 1",
-    "65,536 points": "1,65536 1",
-    "262,144 points": "1,262144 1",
-    "1,024 x 256, axis 0": "1024,256 0",
+    IN_ORDER: (ONE_LINE, LONG_LINE, LONGER_LINE, COLUMNS),
+    PREFETCHING: (LONG_LINE, LONGER_LINE, COLUMNS),
+    OUT_OF_ORDER: (ONE_LINE, LONG_LINE, LONGER_LINE),
 }
 
 
-def gains(calls: list[str], form: str = ".1f") -> str:
-    e = Estimates()
-    body = [[describe(c), *(f"{e.gain(c, core):{form}}" for core in CORES)] for c in calls]
+def gain_table(calls: list[str], form: str = ".1f") -> str:
+    body = [[describe(c), *(f"{gain(c, core):{form}}" for core in CORES)] for c in calls]
     return table(["call", *CORES.values()], body)
 
 
 def mean_gains() -> str:
-    e = Estimates()
-    means = iter(e.means())
-    body = [[name, *(f"{next(means):.1f}" for _ in CORES)] for name in e.groups()]
+    mean = means()
+    body = [[group, *(f"{mean[group, core]:.1f}" for core in CORES)] for group in groups()]
     return table(["calls", *CORES.values()], body)
 
 
-def slower_calls() -> str:
-    """All calls that need more cycles than scalar code on a core."""
-    e = Estimates()
-    slower = [c for c in e.calls if min(e.gain(c, core) for core in CORES) < 0.995]
-    return gains(slower, ".2f")
+def slower_calls() -> list[str]:
+    """The calls that need more cycles than scalar code on a core."""
+    return [c for c in all_calls() if min(gain(c, core) for core in CORES) < 0.995]
 
 
 def cores() -> str:
@@ -342,14 +382,15 @@ def cores() -> str:
 
 
 def simulation() -> str:
-    s = simulations()
     body = []
-    for machine in dict.fromkeys(m for m, _, _ in s if "bandwidth" not in m):
-        for text, call in SIMULATED_CALLS.items():
-            if (machine, call, ENGINE) in s:
-                (old, old_bytes), (new, new_bytes) = (s[machine, call, p] for p in (SCALAR, ENGINE))
-                speed = [f"{old:.0f}", f"{new:.0f}", f"{old / new:.1f}"]
-                body.append([machine, text, *speed, f"{old_bytes:.0f}", f"{new_bytes:.0f}"])
+    for machine, calls in SIMULATED_CALLS.items():
+        for call in calls:
+            (old, old_bytes), (new, new_bytes) = (
+                simulated(machine, call, code) for code in (SCALAR, ENGINE)
+            )
+            what = describe(f"numpy-fft double {call}").removeprefix("`numpy.fft.fft`, ")
+            speed = [f"{old:.0f}", f"{new:.0f}", f"{old / new:.1f}"]
+            body.append([machine, what, *speed, f"{old_bytes:.0f}", f"{new_bytes:.0f}"])
     header = ["machine", "`numpy.fft.fft`", "scalar: cycles", "engine: cycles", "ratio"]
     return table([*header, "scalar: DRAM bytes", "engine: DRAM bytes"], body, 2)
 
@@ -357,28 +398,36 @@ def simulation() -> str:
 def releases() -> str:
     """CHANGELOG.md: version 1.1 against this one."""
     keys = ("numpy, one line", "numpy, arrays", "torch", "scipy")
-    names = dict(zip(keys, Estimates().groups(), strict=True))
-    body: dict[str, list[str]] = {}
-    for r in rows("previous_version"):
-        line = body.setdefault(r["calls"], [names[r["calls"]]])
-        line.append(f"{float(r['cycles_1.1_over_2.0']):.1f}")
-    return table(["calls", *CORES.values()], body.values())
+    body = []
+    for group, key in zip(groups(), keys, strict=True):
+        ratios = [row("previous_version", calls=key, core=core) for core in CORES]
+        body.append([group, *(f"{float(r['cycles_1.1_over_2.0']):.1f}" for r in ratios)])
+    return table(["calls", *CORES.values()], body)
 
 
-# ---- tables: correctness ----------------------------------------------------------------------
+# ---- tables: correctness ---------------------------------------------------------------------
+
+
+def longest_line() -> int:
+    return max(int(r["longest"]) for r in rows("check_fftw"))
 
 
 def checks() -> str:
     """One line for each check, or for each program of one."""
-    longest = max(int(r["longest"]) for r in rows("check_fftw"))
+    long_lines = f"lines up to {longest_line():,} points, rows"
     body = [
-        ("numpy", "one line, lengths for every butterfly", "NumPy", numpy_errors()),
-        ("rows", "many lines in one call", "NumPy", rows_errors()),
-        ("fftw", f"lines up to {longest:,} points, rows", "FFTW 3.3.10", fftw_errors()),
-        ("arrays", "random shapes and layouts", "scalar code", array_errors("nd_check")),
-        ("arrays", "single long lines", "scalar code", array_errors("long_check")),
-        ("arrays", "unusual uses of the header", "section 5", array_errors("uses_check")),
-        ("arrays", "allocations that fail", "section 5", array_errors("lifetime_check")),
+        ("numpy", "one line, lengths for every butterfly", "NumPy", check("numpy")),
+        ("rows", "many lines in one call", "NumPy", check("rows")),
+        ("fftw", long_lines, "FFTW 3.3.10", check("fftw")),
+        ("arrays", "random shapes and layouts", "scalar code", check("arrays", program="nd_check")),
+        ("arrays", "single long lines", "scalar code", check("arrays", program="long_check")),
+        (
+            "arrays",
+            "unusual uses of the header",
+            "section 5",
+            check("arrays", program="uses_check"),
+        ),
+        ("arrays", "allocations that fail", "section 5", check("arrays", program="lifetime_check")),
     ]
     header = ["check", "what it calculates", "compared with", "cases"]
     return table(
@@ -398,48 +447,63 @@ def rounding() -> str:
         "constant": "equal numbers",
         "impulse": "one number, the others zero",
     }
-    columns = [rounding_errors(engine, t) for t in NUMBERS for engine in (True, False)]
+    columns = [rounding_errors(code, t) for t in NUMBERS for code in (ENGINE, SCALAR)]
     body = [[text, *(f"{c[key]:.1f}" for c in columns)] for key, text in inputs.items()]
     header = [f"`{t}`, {code}" for t in NUMBERS for code in ("engine", "scalar code")]
     return table(["input", *header], body)
 
 
-TABLES: dict[str, Callable[[], str]] = {
-    "speed": lambda: gains(TYPICAL_CALLS),
-    "mean-gains": mean_gains,
-    "cores": cores,
-    "numpy-calls": lambda: gains(NUMPY_CALLS),
-    "torch-and-scipy-calls": lambda: gains(TORCH_AND_SCIPY_CALLS),
-    "slower-calls": slower_calls,
-    "simulation": simulation,
-    "releases": releases,
-    "checks": checks,
-    "rounding": rounding,
-}
+# ---- claims ----------------------------------------------------------------------------------
 
-# ---- claims -----------------------------------------------------------------------------------
+Claim = str | tuple[str, bool]  # words that a document contains; with a condition for their truth
 
-# Calls that were measured in Python with Ubuntu's PyTorch, and the same calls in bench/calls.cpp
+# Calls that were measured in Python with Ubuntu's PyTorch, and the same ones in bench/calls.cpp
+STFT = "`torch.stft(x, 400, 160)`, 80,000 samples"
 CALLS_IN_PYTHON = {
     "`torch.fft.rfft(x)`, 128 x 400, `float32`": "torch-r2c float 128,400 1",
     "`torch.fft.fft2(x)`, 256 x 256, `complex64`": "torch-c2c float 256,256 0,1",
     "`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384": "torch-r2c float 4,14,14,384 1,2",
     "`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64": "torch-c2r float 4,32,64,64 2,3",
+    "`torch.fft.fft(x)`, 1,024 points, `complex64`": None,
+    STFT: None,
 }
 
-Claim = str | tuple[str, bool]  # words that a document contains; with a condition for their truth
+
+def readme() -> Iterator[Claim]:
+    bits = {key: core[1] for key, core in rvvcost.CORES.items()}
+    wide = "SpacemiT X60 and X100 have vector registers of 256 bits"
+    yield wide, bits["x60"] == bits["x100"] == 256
+    yield "XuanTie C920v2 and SiFive P870 of 128 bits", bits["c920v2"] == bits["p870"] == 128
+    yield from growth()
 
 
-def share_of_plan(e: Estimates) -> str:
+def growth() -> Iterator[Claim]:
+    """How much larger a module becomes with the engine, and how much longer it compiles."""
+    old, new = (
+        int(row("numpy_distro_builds", variant=module)["module_bytes"])
+        for module in ("distro", "rvv")
+    )
+    yield f"from {old / 1000:.0f} KB to {new / 1000:.0f} KB, {new / old:.1f} times"
+    old, new = (
+        float(row("code_size", compiler="GCC", level="-O2", code=code)["cpu_seconds"])
+        for code in (SCALAR, ENGINE)
+    )
+    yield f"takes {new:.0f} s instead of {old:.0f} s"
+
+
+def share_of_plan() -> str:
     """How much of a call of NumPy for a short line is its plan."""
-    lines = [c for c in e.groups()["`numpy.fft`, one line"] if 1 < shape_of(c)[1] <= 64]
-    shares = [1 - 1 / e.gain(c, core, ENGINE, KEPT_PLANS) for c in lines for core in TWO_CORES]
+    lines = [c for c in groups()["`numpy.fft`, one line"] if 1 < shape_of(c)[1] <= 64]
+    shares = [1 - 1 / gain(c, core, ENGINE, KEPT_PLANS) for c in lines for core in TWO_CORES]
     return f"{percent(min(shares))} to {percent(max(shares))} of a call"
 
 
-def design_claims() -> Iterator[Claim]:
-    for header in sorted((ROOT / "pocketfft_rvv").glob("*.h")):
-        yield f"`{header.name}`"
+def design() -> Iterator[Claim]:
+    files = {path.name for path in (REPO / "pocketfft_rvv").glob("*.h")}
+    yield from sorted(f"`{name}`" for name in files)
+    named = set(re.findall(r"`(\w+\.h)`", (REPO / "docs/design.md").read_text()))
+    for name in sorted(named - files - {"pocketfft_hdronly.h", "pocketfft_rvv.h"}):
+        yield f"`{name}`", False  # there is no such file any more
     loads = [published_cost(c, "vlseg2e64.v") / published_cost(c, "vle64.v") / 2 for c in CORES]
     yield f"costs up to {max(loads):.1f} times as much as two plain loads"
     yield "One core executes a segment load as fast as two plain loads", 0.9 < min(loads) < 1.1
@@ -449,6 +513,9 @@ def design_claims() -> Iterator[Claim]:
     narrow, wide = constant("narrow_bytes"), constant("POCKETFFT_RVV_GROUP_BYTES")
     limit = constant("max_rows_of_narrow_group")
     yield f"fills {narrow} bytes of a row, and {wide} bytes if there are more than {limit} rows"
+    memory = constant("max_group_bytes_columns")
+    yield f"Above {memory // wide:,} rows a group is narrower"
+    yield f"its scratch memory is limited to {memory >> 20} MiB"
     yield f"a prime factor above {constant('max_lock_step_factor')} are done line by line"
     limits = constant("max_prime_complex"), constant("max_prime_real")
     yield "A prime length up to {} (real numbers: {})".format(*limits)
@@ -456,136 +523,133 @@ def design_claims() -> Iterator[Claim]:
     yield f"partial sums of {constant('pairs_per_partial_sum')} pairs"
 
 
-def performance_claims() -> Iterator[Claim]:
-    e = Estimates()
-    yield "on all four cores of this estimate", min(e.means()) > 1
-    yield from estimate_claims(e)
-    yield from numpy_claims(e)
-    yield from torch_claims(e)
-    yield from price_claims(e)
-    yield from simulation_claims()
-    compilers = e.means(GCC_ENGINE, ENGINE, cores=TWO_CORES)
-    yield f"needs {span(compilers, '.2f')} times the cycles of clang's"
+def performance() -> Iterator[Claim]:
+    yield from performance_summary()
+    yield from performance_model()
+    yield from performance_numpy()
+    yield from performance_torch()
+    yield from performance_price()
+    yield from performance_memory()
 
 
-def estimate_claims(e: Estimates) -> Iterator[Claim]:
-    """Section 1: how far to trust the estimate."""
-    overlapped = e.means(column="cycles_overlapped")
-    yield f"the means above would be {span(overlapped)} instead of {span(e.means())}"
-    s, line = simulations(), "1,1024 1"
-    machines = ("in order", "out of order, prefetching")
-    simulated = [s[m, line, SCALAR][0] / s[m, line, ENGINE][0] for m in machines]
-    yield "a gain of {:.1f} on an in-order core and of {:.1f} on an out-of-order".format(*simulated)
-    yield "are {:.1f} and {:.1f}.".format(
-        *(e.gain(f"numpy-fft double {line}", c) for c in TWO_CORES)
+def performance_summary() -> Iterator[Claim]:
+    mean = means()
+    yield "on all four cores of this estimate", min(mean.values()) > 1
+    yield f"over the {sum(map(len, groups().values()))} calls of the benchmark"
+    longer = all(
+        mean[group, wide] > mean[group, narrow]
+        for group in groups()
+        for wide, narrow in (("x60", "c920v2"), ("x100", "p870"))
     )
-    python = torch_cycles()
+    rows_of_1024 = ("numpy-fft float 64,1024 1", "numpy-fft double 64,1024 1")
+    more = all(gain(rows_of_1024[0], core) > gain(rows_of_1024[1], core) for core in CORES)
+    yield "The gain grows with the number of elements in a vector register", longer and more
+
+
+def performance_model() -> Iterator[Claim]:
+    """Section 1: how far to trust the estimate."""
+    benchmark = [call for calls in groups().values() for call in calls]
+    shares = [statistics.median(scalar_share(c, core) for c in benchmark) for core in CORES]
+    yield f"only {percent(min(shares))} to {percent(max(shares))} of the engine's"
+    # The scalar code has no other instructions: its cycles shrink to 0.8 times.
+    smaller = [
+        1 - geometric_mean(0.8 / (1 - 0.2 * scalar_share(c, core)) for c in calls)
+        for calls in groups().values()
+        for core in CORES
+    ]
+    yield "If they take 20 % fewer cycles than assumed"
+    yield f"the means above shrink by {percent(min(smaller))} to {percent(max(smaller))}"
+    serial, overlapped = means(), means(column="cycles_overlapped")
+    yield f"the means above would be {span(overlapped.values())} instead of {span(serial.values())}"
+    changes = [overlapped[key] / serial[key] for key in serial]
+    yield f"a single one changes by up to {max(*changes, *(1 / c for c in changes)):.1f} times"
+    machines = [simulated_gain(machine, ONE_LINE) for machine in (IN_ORDER, OUT_OF_ORDER)]
+    yield "a gain of {:.1f} on an in-order core and of {:.1f} on an out-of-order".format(*machines)
+    estimated = [gain(f"numpy-fft double {ONE_LINE}", core) for core in TWO_CORES]
+    yield "are {:.1f} and {:.1f}.".format(*estimated)
     overhead = [
-        python[call, core, "engine"] / e.cycles(same, core) - 1
+        torch_cycles(call, core, "engine") / cycles(same, core) - 1
         for call, same in CALLS_IN_PYTHON.items()
+        if same
         for core in CORES
     ]
     yield f"take {percent(min(overhead))} to {percent(max(overhead))} more cycles than the same"
 
 
-def numpy_claims(e: Estimates) -> Iterator[Claim]:
-    yield share_of_plan(e)
+def performance_numpy() -> Iterator[Claim]:
+    """Section 2."""
+    yield share_of_plan()
 
     def as_good(call: str, other: str) -> bool:
-        return all(e.gain(call, core) >= e.gain(other, core) for core in CORES)
+        return all(gain(call, core) >= gain(other, core) for core in CORES)
 
     columns = as_good("numpy-fft double 1024,64 0", "numpy-fft double 64,1024 1")
     yield "gain more than rows of the same length", columns
     prime = as_good("numpy-fft double 1,251 1", "numpy-fft double 1,256 1")
     yield "such as 251 gain as much as powers of two", prime
-    single = [e.gain("numpy-fft float 64,1024 1", core) for core in CORES]
+    single = [gain("numpy-fft float 64,1024 1", core) for core in CORES]
     yield f"gains more: {span(single)} for 64 x 1,024"
 
 
-def torch_claims(e: Estimates) -> Iterator[Claim]:
-    cycles = torch_cycles()
-    gain = {
-        (call, core): cycles[call, core, "distro"] / engine
-        for (call, core, kernels), engine in cycles.items()
-        if kernels == "engine"
+def performance_torch() -> Iterator[Claim]:
+    """Section 3."""
+    gains = {
+        (call, core): torch_cycles(call, core, "distro") / torch_cycles(call, core, "engine")
+        for call in CALLS_IN_PYTHON
+        for core in CORES
     }
-    number = {6: "Six", 7: "Seven", 8: "Eight"}[len({call for call, _ in gain})]
-    yield f"{number} typical calls from Python"
-    yield f"need {span(gain.values())} times fewer cycles with the extension"
-    stft = next(call for call, _ in gain if "stft" in call)
-    least = all(
-        gain[stft, core] == min(g for (_, c), g in gain.items() if c == core) for core in CORES
-    )
+    yield "Six typical calls from Python", len(CALLS_IN_PYTHON) == 6
+    yield f"need {span(gains.values())} times fewer cycles with the extension"
+    least = all(gains[STFT, core] <= gains[call, core] for call, core in gains)
     yield "`torch.stft` gains least", least
-    frames = 80000 // 160 + 1  # of 400 samples: the call is torch.stft(x, 400, 160)
-    transform = [frames / 128 * e.cycles("torch-r2c float 128,400 1", core) for core in CORES]
-    around = all(2 * t < cycles[stft, c, "engine"] for t, c in zip(transform, CORES, strict=True))
+    frames = 80000 // 160 + 1  # of 400 samples
+    transform = {core: frames / 128 * cycles("torch-r2c float 128,400 1", core) for core in CORES}
+    around = all(2 * transform[core] < torch_cycles(STFT, core, "engine") for core in CORES)
     yield "most of the remaining time is PyTorch's own work", around
 
 
-def price_claims(e: Estimates) -> Iterator[Claim]:
+def performance_price() -> Iterator[Claim]:
     """Section 4: what is not faster, and the size of the code."""
-    lines = [c for c in e.calls if c.startswith("plan")]
-    more = max(e.cycles(c, core) - e.cycles(c, core, SCALAR) for c in lines for core in CORES)
+    yield f"Of all {len(all_calls())} measured calls, {len(slower_calls())} need more cycles"
+    short = [c for c in all_calls() if c.startswith("plan") and shape_of(c)[0] <= 15]
+    more = max(cycles(c, core) - cycles(c, core, SCALAR) for c in short for core in CORES)
     yield f"at most {more:.0f} cycles more than the scalar code"
-    faster = all(e.gain("numpy-fft double 1,8 1", core) > 1 for core in CORES)
+    faster = all(gain("numpy-fft double 1,8 1", core) > 1 for core in CORES)
     yield "lines of 8 points are faster on all four cores", faster
-    with_vectors = e.means(WITH_V, ENGINE, cores=TWO_CORES)
+    with_vectors = means(WITH_V, ENGINE, cores=TWO_CORES).values()
     yield f"The engine needs {span(with_vectors)} times fewer cycles in the mean of each group"
-    ahead = 1 / e.gain("torch-r2c float 128,400 1", "c920v2", WITH_V, ENGINE) - 1
+    ahead = 1 / gain("torch-r2c float 128,400 1", "c920v2", WITH_V, ENGINE) - 1
     yield f"`float` numbers on the C920v2, by {percent(ahead)}"
-    size = {(r["compiler"], r["level"], r["code"]): r for r in rows("code_size")}
-    for compiler in ("GCC", "clang"):
-        old, new = (size[compiler, "-O2", code] for code in (SCALAR, ENGINE))
-        yield "from {:.0f} KB to {:.0f} KB".format(*(int(r["bytes"]) / 1000 for r in (old, new)))
-        yield f"takes {float(new['cpu_seconds']) / float(old['cpu_seconds']):.1f} times as long"
+    yield from growth()
+    old, new = (
+        int(row("code_size", compiler="clang", level="-O2", code=code)["bytes"])
+        for code in (SCALAR, ENGINE)
+    )
+    yield f"from {old / 1000:.0f} KB to {new / 1000:.0f} KB"
 
 
-def simulation_claims() -> Iterator[Claim]:
-    """Section 5: long lines and columns."""
-    s = simulations()
-    slow_memory = [
-        s[machine, call, SCALAR][0] / cycles
-        for (machine, call, code), (cycles, _) in s.items()
-        if "bandwidth" in machine and code == ENGINE
-    ]
+def performance_memory() -> Iterator[Claim]:
+    """Section 5: long lines and columns, compilers."""
+    slow_memory = [simulated_gain(SLOW_MEMORY, c) for c in (LONG_LINE, LONGER_LINE, COLUMNS)]
     yield f"With half the memory bandwidth the gains are {span(slow_memory)}"
     yield f"up to {max(wide_strips(prefetching=True)):.1f} times as fast as with 256 bytes"
     yield f"they take up to {percent(1 / min(wide_strips(prefetching=False)) - 1)} longer"
+    compilers = means(GCC_ENGINE, ENGINE, cores=TWO_CORES).values()
+    yield f"needs {span(compilers, '.2f')} times the cycles of clang's"
 
 
-def correctness_claims() -> Iterator[Claim]:
-    _, double, single = fftw_errors()
-    yield f"the largest error is {power(double)} of the largest number of the result in `double`"
-    yield f"and {power(single)} in `float`"
-    _, double, single = fftw_errors(engine=False)
-    yield f"Upstream's scalar code reaches {power(double)} and {power(single)}"
-
-    old, new = float_cosines("scalar code"), float_cosines("engine")
-    error = "mean_error_1e-7"
-    ratios = [float(new[t][error]) / float(old[t][error]) for t in new]
-    lengths = int(new["dst 3"]["lengths"])
-    yield f"Over {lengths:,} lengths, the mean error of the engine is between"
-    yield f"{percent(1 - min(ratios))} smaller and {percent(max(ratios) - 1)} larger"
-    exact = float(new["dst 3"][error]) < float(old["dst 3"][error])
-    yield "Over all lengths, the engine is more exact than the scalar code for this type", exact
-
-    for name, column, modules, text in (
-        ("numpy_distro_tests", "variant", ("rvv",), "{:,} of {:,} tests of `numpy.fft`"),
-        ("scipy_distro_tests", "module", ("rvv",), "{:,} of {:,} tests of `scipy.fft`"),
-        (
-            "torch_distro_tests",
-            "kernels",
-            ("engine", "threads"),
-            "{:,} of {:,} tests of `torch.fft`",
-        ),
-        ("torch_distro_ops", "kernels", ("threads",), "{:,} of {:,} tests of the operators"),
-    ):
-        yield text.format(*project_tests(name, column, modules))
-    failed = {name for r in rows("scipy_distro_tests") for name in r["failed_tests"].split()}
-    for name in failed:
-        yield name.split("::")[-1]
-
+def correctness() -> Iterator[Claim]:
+    yield "All of them pass.", everything_passes()
+    yield from correctness_situations()
+    largest = check("fftw")
+    yield f"the largest error is {power(largest.double)} of the largest number of the result"
+    yield f"in `double`, and {power(largest.single)} in `float`"
+    scalar = check("fftw", SCALAR)
+    yield f"Upstream's scalar code reaches {power(scalar.double)} and {power(scalar.single)}"
+    yield "lines of up to a million points", 10**6 < longest_line() < 1.1e6
+    yield f"Lines of more than {longest_line():,} points"
+    yield from correctness_cosines()
+    yield from correctness_projects()
     mistakes = rows("mistakes")
     harmless = sum(r["found by"].startswith("nothing") for r in mistakes)
     yield f"{len(mistakes)} versions of the engine were made"
@@ -593,50 +657,125 @@ def correctness_claims() -> Iterator[Claim]:
     yield f"The checks find the other {len(mistakes) - harmless}"
 
 
-def integration_claims() -> Iterator[Claim]:
-    e = Estimates()
-    yield share_of_plan(e)
-    pairs = ("1,1024 1", "1,4096 1", "1000,16 1", "1024,64 0")
-    ratios = [
-        e.cycles(f"numpy-rfft double {shape}", core) / e.cycles(f"numpy-fft double {shape}", core)
-        for shape in pairs
+def correctness_situations() -> Iterator[Claim]:
+    """Section 3: compilers, processors and special situations."""
+    large = ("numpy", "fftw", "arrays")
+    both = {"gcc-dispatch", "gcc-whole", "clang-dispatch", "clang-whole"}
+    every_build = all(both <= builds for builds in situations("build", *large))
+    yield "GCC 14 and clang 19 compile the programs", every_build
+    wanted = {"VLEN 128", "VLEN 256", "VLEN 512", "VLEN 1024", "no V"}
+    every_cpu = all(wanted <= cpus for cpus in situations("cpu", *large))
+    yield "with vector registers of 128 to 1,024 bits, and on processors without vectors", every_cpu
+    yield "registers of 128, 256, 512 and 1,024 bits", every_cpu
+    special = set().union(*situations("special", *large))
+    yield "elements that they may overwrite with ones", "all-ones" in special
+    yield "returns half of the remaining length", "half-vl" in special
+    yield "`POCKETFFT_DISABLE_RVV` is set", "switched-off" in special
+    yield "between two inaccessible pages", {"guard-before", "guard-after"} <= special
+    draft = check("arrays", program="v071_check").cases > 0
+    yield "a simulated processor with the draft V 0.7.1", draft
+
+
+def correctness_cosines() -> Iterator[Claim]:
+    """Sections 4 and 6: SciPy's transforms of float32, and its strictest test."""
+    old, new = float_cosines("scalar code"), float_cosines("engine")
+    ratios = [new[transform] / old[transform] for transform in new]
+    lengths = int(row("scipy_distro_float", module="engine", transform="dct", type="1")["lengths"])
+    yield f"Over {lengths:,} lengths, the mean error of the engine is between"
+    yield f"{percent(1 - min(ratios))} smaller and {percent(max(ratios) - 1)} larger"
+    exact = new["dst 3"] < old["dst 3"]
+    yield "Over all lengths, the engine is more exact than the scalar code for this type", exact
+    own, fftw, difference = strict_sine_test("engine")
+    yield f"The engine differs by {float(difference):.1f}e-7"
+    yield f"FFTW's own error is {fftw}e-7, the engine's is {own}e-7"
+    yield "the scalar code errs like FFTW", float(strict_sine_test("scalar code")[2]) < 0.5
+
+
+def correctness_projects() -> Iterator[Claim]:
+    """Section 6: the tests of NumPy, SciPy and PyTorch."""
+    text = "{:,} of {:,} tests of "
+    yield text.format(*project_tests("numpy_distro_tests", "variant", "rvv")) + "`numpy.fft`"
+    yield text.format(*project_tests("scipy_distro_tests", "module", "rvv")) + "`scipy.fft`"
+    torch = project_tests("torch_distro_tests", "kernels", "engine", "threads")
+    yield text.format(*torch) + "`torch.fft`"
+    operators = project_tests("torch_distro_ops", "kernels", "threads")
+    yield text.format(*operators) + "the operators"
+    failed = {name for r in rows("scipy_distro_tests") for name in r["failed_tests"].split()}
+    for name in sorted(failed):
+        yield name.split("::")[-1]
+
+
+def integration() -> Iterator[Claim]:
+    yield share_of_plan()
+
+    def real_over_complex(shape_and_axis: str, core: str) -> float:
+        real, complex_ = (f"numpy-{f} double {shape_and_axis}" for f in ("rfft", "fft"))
+        return cycles(real, core) / cycles(complex_, core)
+
+    long = [
+        real_over_complex(shape, core)
+        for shape in ("1,1024 1", "1,4096 1", "1000,16 1", "1024,64 0")
         for core in CORES
     ]
-    yield f"`rfft` takes {span(ratios)} times the cycles of `fft`"
-    short = min(
-        e.cycles(f"numpy-rfft double 1,{n} 1", core) / e.cycles(f"numpy-fft double 1,{n} 1", core)
-        for n in (16, 64)
-        for core in CORES
-    )
+    yield f"`rfft` takes an estimated {span(long)} times the cycles of `fft`"
+    short = min(real_over_complex(f"1,{n} 1", core) for n in (16, 64) for core in CORES)
     yield "For one line of 16 or 64 points it is not faster", short > 0.98
 
 
+def guide() -> Iterator[Claim]:
+    measured = {call.rsplit(" ", 1)[0] for call in all_calls()}
+    first = ("numpy-fft double 1,1024", "numpy-fft double 1,65536", "plan-c2c double 262144")
+    for call in (*first, "numpy-fft double 1024,64", "numpy-fft double 8,8"):
+        yield f"`{call}`", call in measured
+    largest = max(
+        (gain(call, core), call.rsplit(" ", 1)[0]) for call in all_calls() for core in CORES
+    )
+    yield f"**`{largest[1]}`** has the largest gain in the estimates"
+    narrow, wide = constant("narrow_bytes"), constant("POCKETFFT_RVV_GROUP_BYTES")
+    limit = constant("max_rows_of_narrow_group")
+    yield f"{wide} bytes for more than {limit} rows and {narrow} bytes for fewer"
+    yield f"up to {max(wide_strips(prefetching=True)):.1f} times as fast as {narrow}"
+
+
 CLAIMS: dict[str, Callable[[], Iterator[Claim]]] = {
-    "docs/design.md": design_claims,
-    "docs/performance-report.md": performance_claims,
-    "docs/correctness-report.md": correctness_claims,
-    "docs/integration.md": integration_claims,
+    "README.md": readme,
+    "docs/correctness-report.md": correctness,
+    "docs/design.md": design,
+    "docs/hardware-run-guide.md": guide,
+    "docs/integration.md": integration,
+    "docs/performance-report.md": performance,
 }
 
+TABLES: dict[str, Callable[[], str]] = {
+    "checks": checks,
+    "cores": cores,
+    "mean-gains": mean_gains,
+    "numpy-calls": lambda: gain_table(NUMPY_CALLS),
+    "releases": releases,
+    "rounding": rounding,
+    "simulation": simulation,
+    "slower-calls": lambda: gain_table(slower_calls(), ".2f"),
+    "speed": lambda: gain_table(TYPICAL_CALLS),
+    "torch-and-scipy-calls": lambda: gain_table(TORCH_AND_SCIPY_CALLS),
+}
 
-def wrong_claims(document: str, text: str) -> Iterator[str]:
-    """What is wrong in the running text of a document."""
-    words = " ".join(text.split())
-    for claim in CLAIMS[document]() if document in CLAIMS else ():
-        expected, true = claim if isinstance(claim, tuple) else (claim, True)
-        if expected not in words:
-            yield f'the results say "{expected}", the text does not'
-        elif not true:
-            yield f'the results do not say "{expected}" any more'
+# ---- documents -------------------------------------------------------------------------------
+
+BLOCK = re.compile(r"(<!-- gen:([\w-]+) -->\n).*?(<!-- /gen -->)", re.DOTALL)
 
 
-# ---- the documents ----------------------------------------------------------------------------
+def documents() -> list[Path]:
+    return [*sorted(REPO.glob("*.md")), *sorted((REPO / "docs").glob("*.md"))]
 
-GENERATED = re.compile(r"(<!-- gen:([a-z0-9-]+) -->\n).*?(<!-- /gen -->)", re.DOTALL)
 
-
-def with_tables(text: str) -> str:
-    return GENERATED.sub(lambda m: f"{m[1]}{TABLES[m[2]]()}\n{m[3]}", text)
+def wrong_claims(document: str, claims: list[Claim]) -> Iterator[str]:
+    words = " ".join((REPO / document).read_text().split())
+    for claim in claims:
+        sentence, holds = claim if isinstance(claim, tuple) else (claim, True)
+        if sentence not in words:
+            yield f"{document} should say: {sentence}"
+        elif not holds:
+            yield f"{document} says what results/ does not support: {sentence}"
 
 
 def main() -> int:
@@ -644,25 +783,31 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--check",
-        action="store_true",
-        help="write nothing; exit status 1 if a table or a claim is wrong",
+        "--check", action="store_true", help="write nothing; status 1 if a document is out of date"
     )
     check = parser.parse_args().check
+    try:
+        tables = {name: make() for name, make in TABLES.items()}
+        claims = {document: list(make()) for document, make in CLAIMS.items()}
+    except Incomplete as e:
+        sys.exit(f"gen_tables.py: {e}")
 
-    problems, unused = [], set(TABLES)
-    for path in sorted([*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]):
-        document, old = str(path.relative_to(ROOT)), path.read_text()
-        new = with_tables(old)
-        unused -= {name for _, name, _ in GENERATED.findall(old)}
+    problems, used = [], set()
+    for path in documents():
+        document, old = str(path.relative_to(REPO)), path.read_text()
+        names = {block[2] for block in BLOCK.finditer(old)}
+        used |= names
+        unknown = sorted(names - tables.keys())
+        problems += [f"{document}: no function makes the table {name}" for name in unknown]
+        new = BLOCK.sub(lambda b: f"{b[1]}{tables[b[2]]}\n{b[3]}" if b[2] in tables else b[0], old)
         if new != old and check:
             problems.append(f"{document}: tables are out of date, run docs/gen_tables.py")
         elif new != old:
             path.write_text(new)
-            print(f"{document}: new tables")
-        problems += [f"{document}: {problem}" for problem in wrong_claims(document, new)]
-    problems += [f"no document has the table {name}" for name in sorted(unused)]
-    print("\n".join(problems) or "all tables and claims agree with the results")
+            print(f"wrote {document}")
+        problems += wrong_claims(document, claims.get(document, []))
+    problems += [f"no document has the table {name}" for name in sorted(tables.keys() - used)]
+    print("\n".join(problems) or "all tables and numbers agree with results/")
     return 1 if problems else 0
 
 

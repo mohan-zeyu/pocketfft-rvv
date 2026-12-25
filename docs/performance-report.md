@@ -1,8 +1,8 @@
 # Performance report
 
 With the engine, calls of NumPy, PyTorch and SciPy need fewer cycles than with upstream's scalar
-code, on all four cores of this estimate. The table shows how many times fewer, as the geometric
-mean over all calls of the benchmark:
+code, on all four cores of this estimate. The table shows how many times fewer, as geometric means
+over the 89 calls of the benchmark:
 
 <!-- gen:mean-gains -->
 | calls | X60 | C920v2 | X100 | P870 |
@@ -23,10 +23,10 @@ board.
 
 ## 1. How the estimate works, and how far to trust it
 
-[bench/calls.cpp](../bench/calls.cpp) makes the calls as the projects make them: the loops of NumPy
-with a new plan for every call, PyTorch's single call for a whole tensor, SciPy's calls with 16
-plans that are kept. The program runs under the emulator QEMU. A plugin ([plugins/](../plugins))
-adds up what its instructions cost on four real cores:
+[bench/calls.cpp](../bench/calls.cpp) makes the calls as the projects make them. NumPy makes a new
+plan for every call, PyTorch hands over a whole tensor, and SciPy keeps 16 plans. The program runs
+under the emulator QEMU. A plugin ([plugins/](../plugins)) adds up what its instructions cost on
+four real cores:
 
 * **A vector instruction** costs the reciprocal throughput that
   [rvv-bench](https://camel-cdr.github.io/rvv-bench-results/) measured on the core for this
@@ -43,29 +43,34 @@ adds up what its instructions cost on four real cores:
 | SiFive P870 | out of order | 128 bits | 64 KiB, 8 ways | 2048 KiB, 16 ways | 0.17, 0.33, 0.5, 0.5 |
 <!-- /gen -->
 
-The last column has the assumed cycles of a scalar instruction. The P870 is a core without a board,
-so its caches are assumed, too. All numbers of this report are ratios: the cycles of upstream's
-header, compiled without V, divided by those of the engine. clang 19 compiled both.
+The last column has the assumed cycles of a scalar instruction. The caches of the P870 are assumed,
+too, because there is no board with this core. The ratios in sections 2 to 4 are the cycles of
+upstream's header, compiled without V, divided by those of the engine, compiled with V. clang 19
+compiled both.
 
 **How far to trust it.** The estimate is a sum of costs. It has no latencies, no overlap between
-instructions and no time for memory. The largest uncertainty is the cost of scalar instructions,
-because it is not measured. Four observations help to judge the result:
+instructions and no time for memory. Five observations help to judge the result:
 
+* **Scalar instructions.** Their costs are assumed. All cycles of the scalar code rest on them, but
+  only 32 % to 42 % of the engine's (the median on each core). If they take 20 % fewer cycles than
+  assumed, the means above shrink by 10 % to 16 %.
 * **Overlap.** Memory, vector and scalar units of a core can work at the same time. If they
-  overlapped perfectly, the means above would be 1.9 to 4.8 instead of 1.5 to 4.8.
+  overlapped perfectly, the means above would be 1.9 to 4.8 instead of 1.5 to 4.8; a single one
+  changes by up to 1.4 times.
 * **Another simulator.** A line of 1,024 points stays in the L1 cache. For this line the timing
   simulation of section 5 finds a gain of 3.0 on an in-order core and of 2.2 on an out-of-order
   core. The estimates for the X60 and the C920v2, whose vector length and cache sizes these cores
   have, are 2.3 and 1.3.
-* **Real chips.** Seibel et al. measured the format that this engine uses between the passes,
-  separate arrays for real and imaginary parts, against segment loads and stores in every pass
-  ([arXiv 2612.15532](https://arxiv.org/abs/2612.15532), figure 2). It was 1.04 to 1.5 times as fast
-  on the C920v2, but not faster on the X60 and the X100 (0.92 to 1.04). There the measured costs of
-  the single instructions promise a gain, too.
+* **Real chips.** This engine keeps real and imaginary parts in separate arrays between the passes.
+  Seibel et al. compared this with segment loads and stores in every pass ([arXiv
+  2612.15532](https://arxiv.org/abs/2612.15532), numbers read off figure 2). It was 1.04 to 1.5
+  times as fast on the C920v2, but not faster on the X60 and the X100 (0.92 to 1.04). There the
+  costs of the single instructions promise a gain, too.
 * **The calls.** With Ubuntu's PyTorch 2.6.0, whole calls from Python take 4 % to 8 % more cycles
   than the same calls in `bench/calls.cpp`. That is the interpreter and PyTorch's dispatcher.
 
-So a difference of less than about 20 % says little about a real chip.
+**So how far?** The factors can be off by a good part of their size, in both directions, and a ratio
+near 1 says nothing. Only a board can settle that.
 
 ## 2. Calls of NumPy
 
@@ -119,7 +124,8 @@ PyTorch's numbers are `float32` here, SciPy's `float64` if nothing else is said.
 
 * **Images.** The tensor of 4 x 14 x 14 x 384 is a layer of a vision model: 384 channels for 14 x 14
   patches. Its lines are short and lie side by side. The scalar code copies every line out of the
-  tensor and back. The engine transforms many of them together where they lie.
+  tensor and back. The engine transforms many of them together, and reads and writes them where they
+  lie.
 * **An installed PyTorch** need not be built again: [pytorch/](../pytorch/README.md) has an
   extension for it. Six typical calls from Python with Ubuntu's PyTorch 2.6.0 need 1.4 to 13.1 times
   fewer cycles with the extension. `torch.stft` gains least. There, most of the remaining time is
@@ -129,8 +135,8 @@ PyTorch's numbers are `float32` here, SciPy's `float64` if nothing else is said.
 
 ## 4. What is not faster, and the size of the code
 
-These are all calls of the benchmark that need more cycles than scalar code on at least one core
-(values below 1):
+Of all 141 measured calls, 13 need more cycles than scalar code on at least one core (values below
+1):
 
 <!-- gen:slower-calls -->
 | call | X60 | C920v2 | X100 | P870 |
@@ -157,24 +163,27 @@ These are all calls of the benchmark that need more cycles than scalar code on a
 * **Exactly 8 rows of a few points.** NumPy hands them to a function for arrays, which costs more
   than NumPy's loop over the lines.
 * **Odd lengths and narrow arrays with registers of 128 bits.** Such a register holds two `double`,
-  so there is little to gain. Two or three columns do not always fill it.
+  so there is little to gain. Three columns do not fill two registers, and two columns of odd length
+  are transformed one by one.
 
 **Upstream's code compiled with V.** If the whole program is compiled with V, clang makes vector
 code from upstream's header, too, for several lines at once. The engine needs 1.3 to 3.1 times fewer
 cycles in the mean of each group (X60 and C920v2). Some calls are faster with upstream's code, for
 example 128 rows of 400 `float` numbers on the C920v2, by 9 %.
 
-**Size.** The engine has its passes several times, for each number type and each kind of memory they
-read and write. A module that needs what NumPy's module needs grows from 288 KB to 776 KB of machine
-code, and compiling it takes 2.7 times as long (GCC 14, `-O2`, choice at run time). With clang 19
-and V for the whole file it grows from 543 KB to 826 KB and takes 1.6 times as long.
+**Size.** The engine is large. It has its passes several times: for both types of numbers, for one
+line and for rows, and for each way to read and write them. NumPy's FFT module in Ubuntu 25.04 grows
+from 286 KB to 962 KB, 3.4 times, if it is compiled with the engine. A module with the same
+transforms takes 34 s instead of 12 s to compile (GCC 14, `-O2`, choice at run time). There is no
+switch for a smaller engine; `POCKETFFT_NO_RVV` leaves all of it out. With clang 19 and V for the
+whole file, the machine code grows from 543 KB to 826 KB.
 
 ## 5. Long lines and columns, and compilers
 
 The estimate does not say how long a core waits for memory. The simulator
 [gem5](https://www.gem5.org) does. [bench/gem5/](../bench/gem5) has an in-order core with the vector
-length and the caches of the X60, with and without prefetching, and an out-of-order core with those
-of the C920v2. These are gem5's generic cores, not models of the two. Cycles and bytes are per
+length and the cache sizes of the X60, with and without prefetching, and an out-of-order core with
+those of the C920v2. These are gem5's generic cores, not models of the two. Cycles and bytes are per
 point:
 
 <!-- gen:simulation -->
@@ -209,15 +218,13 @@ in the mean of each group (X60 and C920v2).
 
 ## 6. How to measure again
 
-`make bench` repeats the measurements of sections 1 to 4, in about an hour, and `make tables` writes
-them into the documents. It also names every sentence whose numbers are no longer right. The plugin
-needs a QEMU that was built with support for plugins ([plugins/](../plugins)).
+`make bench` repeats the measurements of sections 1 to 4, in about an hour with three processes.
+With `UPDATE=1` it copies the new numbers to `results/`. `make tables` then writes them into the
+documents and names every sentence that has to be corrected. The plugin needs a QEMU that was built
+with support for plugins ([plugins/](../plugins)).
 
 ```bash
-make bench
-```
-
-```bash
+make bench UPDATE=1
 make tables
 ```
 

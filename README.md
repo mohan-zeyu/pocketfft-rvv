@@ -24,11 +24,11 @@ How many times fewer cycles than with upstream's scalar code, estimated for four
 SpacemiT X60 and X100 have vector registers of 256 bits, XuanTie C920v2 and SiFive P870 of 128 bits;
 the X60 works in order. **These numbers are estimates**: no RISC-V board was available. They add up
 the published cost of each vector instruction. The [performance report](docs/performance-report.md)
-says how far to trust them and what is not faster, and the [hardware
-guide](docs/hardware-run-guide.md) how to measure on a board.
+says how far to trust them and what is not faster. The [hardware guide](docs/hardware-run-guide.md)
+says how to measure on a board.
 
-The results agree with NumPy, FFTW and upstream's scalar code to rounding ([correctness
-report](docs/correctness-report.md)).
+The results agree with NumPy, FFTW and upstream's scalar code to rounding, as the [correctness
+report](docs/correctness-report.md) shows.
 
 ## Quick start
 
@@ -114,9 +114,14 @@ report](docs/correctness-report.md) says what is checked and what is not.
 | [`dist/`](dist) | both in one file, and the hooks as a patch |
 | [`pytorch/`](pytorch) | the extension for an installed PyTorch |
 | [`tests/`](tests), [`bench/`](bench), [`plugins/`](plugins) | checks; estimates and measurements; the cost model |
-| [`scripts/`](scripts) | tools; the own tests of NumPy, SciPy and PyTorch with Ubuntu's packages |
+| [`scripts/`](scripts) | tools; NumPy's, SciPy's and PyTorch's own tests with Ubuntu's packages |
 | [`results/`](results) | every measured number; the tables in the documents are made from them |
+| [`upstream/`](upstream) | upstream's header, unchanged |
 | [`docs/design.md`](docs/design.md) | how the engine works and why |
+| [`docs/performance-report.md`](docs/performance-report.md) | how fast it is, and how far to trust the estimates |
+| [`docs/correctness-report.md`](docs/correctness-report.md) | how exact it is, and how it was checked |
+| [`docs/integration.md`](docs/integration.md) | how to use it in other projects; all switches |
+| [`docs/hardware-run-guide.md`](docs/hardware-run-guide.md) | how to measure on a board |
 | [`docs/related-work.md`](docs/related-work.md) | other FFTs for RISC-V vectors |
 | [`docs/technical-report/main.pdf`](docs/technical-report/main.pdf) | the whole work in one report, with figures |
 
@@ -127,6 +132,9 @@ changes.
 
 * The code is complete and checked in emulators, and with the FFT tests of NumPy, SciPy and PyTorch.
   It has not run on a RISC-V processor, and it has not been offered to upstream.
+* The engine is large. NumPy's FFT module grows from 286 KB to 962 KB, 3.4 times. A module with the
+  same transforms takes 34 s instead of 12 s to compile (GCC 14, `-O2`). There is no switch for a
+  smaller engine.
 * Very short lines gain little or nothing.
 * `long double` uses upstream's scalar code.
 * With registers of 512 bits and more the results are right, but nobody knows whether the engine is

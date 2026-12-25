@@ -51,9 +51,9 @@ pass.
 | `arrays` | allocations that fail | section 5 | 12,278 |  |  |
 <!-- /gen -->
 
-The errors are the largest ones with the engine. For the first three rows they are the largest
-absolute error divided by the largest number of the reference, for the others the relative rms error
-of an array or a line.
+The errors are the largest ones with the engine. In the first three rows, an error is the largest
+absolute one of a transform, divided by the largest number of the reference. In the others it is the
+relative rms error of an array or a line.
 
 * **NumPy** transforms the same numbers on the host. The lengths reach every butterfly and all three
   ways for prime factors.
@@ -84,14 +84,14 @@ choice at run time. Each program runs in several of these situations:
 | a simulated processor with the draft V 0.7.1 whose kernel reports V | a wrong decision about the processor |
 | every heap block lies between two inaccessible pages | reading or writing behind the end or before the start |
 
-`make check` runs a shorter form of all this on every push.
+A shorter form of all this, `make check`, runs on every push.
 
 ## 4. Accuracy
 
-Most inputs hide rounding errors, because errors of different signs cancel. Four kinds of input show
-more. The table has the largest relative rms error of a transform in units of epsilon (2.2e-16 for
-`double`, 1.2e-7 for `float`). The reference is upstream's scalar code in `long double`, which has
-128 bits on RISC-V.
+Most inputs hide rounding errors, because errors of different signs cancel. The check `rounding` has
+four kinds of input that show more. The table has the largest relative rms error of a transform in
+units of epsilon (2.2e-16 for `double`, 1.2e-7 for `float`). The reference is upstream's scalar code
+in `long double`, which has 128 bits on RISC-V.
 
 <!-- gen:rounding -->
 | input | `double`, engine | `double`, scalar code | `float`, engine | `float`, scalar code |
@@ -151,9 +151,9 @@ tests of SciPy fail with the engine:
 
 ## 7. Do the checks see mistakes?
 
-109 versions of the engine were made, each with one wrong line: a wrong sign or constant, two legs
-exchanged, a scratch array that is too short, a limit that is off by one, a missing case. 5 of them
-behave like the right version. The checks find the other 104. The list is in `results/mistakes.csv`.
+109 versions of the engine were made, each with one wrong line. Examples are a wrong sign, two legs
+exchanged, a scratch array that is too short, and a limit that is off by one. 5 of them behave like
+the right version. The checks find the other 104. The list is in `results/mistakes.csv`.
 
 ## 8. What was not checked
 

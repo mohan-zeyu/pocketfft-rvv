@@ -1,6 +1,7 @@
 # Changelog
 
-The header defines its version as `POCKETFFT_RVV_VERSION_MAJOR`, `_MINOR` and `_PATCH`.
+This is what programs with a copy of pocketfft notice. The interface of upstream is the same in all
+versions.
 
 ## 2.0 (not released yet)
 
@@ -21,6 +22,7 @@ A new engine. The interface of pocketfft stays as it is.
 * **Vectors for more transforms:** several lines at once, columns and images, cosine, sine and
   Hartley transforms, and short prime lengths.
 * **NumPy** hands over 8 or more lines in one call.
+* **Results** differ from those of version 1.1 in the last bits.
 * **Threads and plans of the program:** the macros `POCKETFFT_THREAD_MAP` and `POCKETFFT_GET_PLAN`
   ([docs/integration.md](docs/integration.md), section 7).
 * **An installed PyTorch** can use the engine through an extension ([pytorch/](pytorch/README.md)).
@@ -29,6 +31,7 @@ A new engine. The interface of pocketfft stays as it is.
   name.
 * **Size.** The machine code is larger ([docs/performance-report.md](docs/performance-report.md),
   section 4).
+* **Version.** The header defines `POCKETFFT_RVV_VERSION_MAJOR`, `_MINOR` and `_PATCH`.
 
 Fixed:
 
@@ -36,8 +39,8 @@ Fixed:
 * A processor with the draft V 0.7.1 whose kernel reports V got code for V 1.0. It gets scalar code.
 * X[0] of a length with a large prime factor collected rounding errors, as it does in upstream's
   code ([docs/correctness-report.md](docs/correctness-report.md), section 4).
-* Vector loads at addresses that are no multiple of the element's size, for real transforms in place
-  of arrays such as a column of packed records.
+* Vector loads and stores at addresses that are no multiple of the element's size. Arrays inside of
+  packed records can have such addresses, and some processors stop there.
 
 ## 1.1 (2026-11-28)
 

@@ -13,9 +13,10 @@ This file contains the engine. A project that prefers separate files takes `pock
 differs from upstream's header `4d865cb` (branch `cpp`).
 
 All functions of upstream keep their meaning. So do the names of the namespace `detail` that NumPy
-uses: `VLEN`, `get_plan`, `pocketfft_c`, `pocketfft_r`, `arr` and `cmplx`. Results differ from
-upstream's in the last bits ([correctness-report.md](correctness-report.md), section 1). Transforms
-of `long double` use upstream's code.
+uses: `VLEN`, `get_plan`, `pocketfft_c`, `pocketfft_r`, `arr` and `cmplx`. A program that hands
+vector types of its own to these plan classes compiles only with `POCKETFFT_NO_RVV`. Results differ
+from upstream's in the last bits ([correctness-report.md](correctness-report.md), section 1).
+Transforms of `long double` use upstream's code.
 
 No option is needed to get the engine. What the compiler makes of the header depends on how the file
 is compiled:
@@ -62,7 +63,7 @@ repository that the submodule names, or the submodule has to name another one. I
 * **Subsets of V** for embedded processors, such as Zve32x, are not enough.
 * **The draft V 0.7.1** (Allwinner D1, TH1520, SG2042) is another instruction set. These processors
   get scalar code, even if their kernel reports V.
-* **Size and time.** The engine makes a module larger, and compiling it takes longer
+* **Size.** A module with the engine is several times as large and takes longer to compile
   ([performance-report.md](performance-report.md), section 4).
 
 ## 4. An installed NumPy, SciPy or PyTorch
@@ -92,14 +93,14 @@ with one line.
 ## 5. Several versions in one process
 
 Libraries with and without the engine, or with different versions of pocketfft, can live in one
-process. All classes of the engine are in a namespace whose name contains the engine's version and
+process. All classes of the engine are in one namespace. Its name contains the engine's version and
 the options for threads, plans, memory and exceptions, so the linker does not mix them up. There is
 one rule: files of one program that set `POCKETFFT_THREAD_MAP` or `POCKETFFT_GET_PLAN` must all name
 the same function.
 
 ## 6. What callers can do themselves
 
-* **Keep plans.** Up to 64 points, 30 % to 61 % of a call of NumPy is the plan.
+* **Keep plans.** Up to 64 points, an estimated 30 % to 61 % of a call of NumPy is the plan.
   `-DPOCKETFFT_CACHE_SIZE=16` in the build of NumPy or PyTorch keeps 16 of them. Upstream's cache
   has weaknesses, though. All threads share it, so a process made by `fork()` waits forever if
   another thread held its lock at that moment. A program that ends while a thread transforms can
@@ -117,8 +118,8 @@ the same function.
 * **Avoid large prime factors.** `scipy.fft.next_fast_len`, or `good_size_cmplx` and
   `good_size_real` in `pocketfft::detail::util`, return the next length without them.
 * **Use real transforms for real numbers.** For arrays and for lines of 1,024 points and more,
-  `rfft` takes 0.5 to 0.7 times the cycles of `fft`. For one line of 16 or 64 points it is not
-  faster, partly because its plan costs more.
+  `rfft` takes an estimated 0.5 to 0.7 times the cycles of `fft`. For one line of 16 or 64 points it
+  is not faster, partly because its plan costs more.
 
 ## 7. Switches
 

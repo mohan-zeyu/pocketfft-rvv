@@ -112,16 +112,18 @@ lane. If there are enough lines, every vector is full from the first pass to the
   other and stay in the L1 cache meanwhile. The last pass writes every output directly to its place,
   so there is no separate reordering.
 * **Width.** A group of columns fills 256 bytes of a row, and 512 bytes if there are more than 256
-  rows. So a cache line or a page is visited once and used completely.
+  rows. So a cache line or a page is visited once and used completely. Above 4,096 rows a group is
+  narrower, because its scratch memory is limited to 2 MiB, but it always fills a cache line.
 
 Lines that lie side by side, as columns do, are done this way if they fill more than half a vector.
-Lines that lie one after the other have to be transposed on the way in and out. This pays for short
-ones; long ones fill the vectors by themselves. The limits are in `tuning.h`. A pass with a prime
-factor p costs O(p) per element. So lengths with a prime factor above 128 are done line by line,
-unless passes are the best way for a single complex line, too.
+Transforms that gain less from it, such as those of real lines of odd length, need at least four
+lines. Lines that lie one after the other have to be transposed on the way in and out. This pays for
+short ones; long ones fill the vectors by themselves. The limits are in `tuning.h`. A pass with a
+prime factor p costs O(p) per element. So lengths with a prime factor above 128 are done line by
+line, unless passes are the best way for a single complex line, too.
 
-NumPy hands over all lines at once only if the constant `VLEN<T>::val` allows it. Upstream's header
-says 1 where it has no vector code; the engine says 8.
+NumPy hands over several lines at once only if there are at least `VLEN<T>::val` of them and this
+constant is not 1. Upstream's header says 1 where it has no vector code; the engine says 8.
 
 ## 7. Real numbers
 
@@ -130,7 +132,7 @@ says 1 where it has no vector code; the engine says 8.
 * **Odd length.** One pass over the real numbers with the largest prime factor p yields p transforms
   of length n/p. The spectrum of a real line repeats itself, so only (p+1)/2 of them are calculated,
   in lock step.
-* **Up to five points.** Formulas, without vectors.
+* **Up to five points.** A single line is calculated with formulas, without vectors.
 * **Cosine, sine and Hartley transforms.** Each is a real or complex transform between two
   rearrangements. Element k of the spectrum becomes two real numbers, each a sum of its real and
   imaginary part with two factors. In lock step, the last step of the real transform writes through
@@ -207,8 +209,9 @@ loads, another one takes three times as long, and neither count shows a cache mi
 |:---|:---|
 | permutations and transposes in registers | slow on some cores, and not needed in this order of loops |
 | Rader's algorithm with a fast convolution | where a convolution pays, Bluestein's algorithm works for all lengths |
-| radix 16, larger register groups | not enough registers, or no gain on any two cores |
+| radix 16, larger register groups | not enough registers, or no gain in the estimates |
 | prefetching, non-temporal hints, assembly | tied to one core |
 | fixed vector lengths (`-mrvv-vector-bits`) | one program has to serve all processors |
 | wider groups for arrays of up to 256 rows | the best width depends on the core; a question for a board |
-| `long double`, half precision | no vector instructions; not supported by upstream |
+| `long double` | there are no vector instructions for it |
+| half precision | upstream does not support it |

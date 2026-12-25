@@ -59,28 +59,32 @@ numpy-fft` measures only one kind of call, and `--help` explains the rest.
 
 1. **`numpy-fft double 1,1024`** is one line of 1,024 points, which stays in the L1 cache. If its
    ratio is far from the estimate, all others are doubtful, too.
-2. **`1,65536` and `1,262144`** are long lines. The estimate has no time for cache misses. The
-   engine moves less data through the main memory, so the measured ratio should be larger than the
-   estimated one. If it is smaller, the matrix algorithm begins too early for this core:
-   `long_line_bytes()`.
-3. **`1024,64` and `1024,256` with axis 0** are columns. Their ratio should be larger than
+2. **`numpy-fft double 1,65536` and `plan-c2c double 262144`** are long lines. The estimate has no
+   time for cache misses. The engine moves less data through the main memory, so the measured ratio
+   should be larger than the estimated one. If it is smaller, the matrix algorithm begins too early
+   for this core.
+3. **`numpy-fft double 1024,64` and `1024,256`** are columns. Their ratio should be larger than
    estimated, too.
-4. **`1000,8`, `16,16` and `8,8`** are short rows. NumPy makes one call for 8 or more of them. If
-   this is slower than one line after the other, 8 is too small for `VLEN<T>::val`.
-5. **`torch-r2c float 4,14,14,384`** is the call with the largest gain in the estimates.
+4. **`numpy-fft double 8,8`, `16,16` and `1000,8`** are short rows, which NumPy hands over in one
+   call from 8 rows on. One after the other, N rows of 8 points would take t1 + (N-1)(t4-t1)/3,
+   where t1 and t4 are the times of `1,8` and `4,8`. If the one call takes longer, 8 is too small
+   for `VLEN<T>::val`.
+5. **`torch-r2c float 4,14,14,384`** has the largest gain in the estimates.
 
 Some numbers of the engine wait for a board. They are in `pocketfft_rvv/tuning.h`:
 
-* How wide should a strip of a long line be? 512 bytes are up to 1.4 times as fast as 256 in the
+* From which length on should a line be transformed as a matrix (`long_line_bytes`)?
+* How wide should a strip of such a matrix be? 512 bytes are up to 1.4 times as fast as 256 in the
   simulation of a core that prefetches, and slower on one that does not.
 * How wide should a group of columns be? The engine takes 512 bytes for more than 256 rows and 256
   bytes for fewer. For fewer, the simulated cores disagree.
-* Up to which length are rows transformed in lock step?
+* Up to which length should rows be transformed in lock step (`max_real_length`, `max_dct_length`)?
 
 Two macros set the widths of 512 bytes for a build. This compares them with 256 bytes, for long
 lines and for columns:
 
 ```bash
+mkdir -p build
 for bytes in 256 512; do
   g++-14 -O3 -I. -DPOCKETFFT_RVV_STRIP_BYTES=$bytes -DPOCKETFFT_RVV_GROUP_BYTES=$bytes \
     bench/calls.cpp -o build/calls_$bytes
