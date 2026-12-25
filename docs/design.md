@@ -4,7 +4,7 @@
 |:---|:---|
 | Status | third round, 2026-12-24 |
 | Code | `pocketfft_rvv.h` (the engine), hooks in `pocketfft_hdronly.h` (upstream `4d865cb`; the difference is `dist/pocketfft_hdronly.rvv.patch`) |
-| Replaces | the engine of rounds 1 and 2; its design document, reports and measurements are kept in `docs/rounds-1-2/` and `results/rounds-1-2/` |
+| Replaces | the engine of version 1.1, commit 6b12aae, which has its documents and measurements |
 | Companions | `docs/performance-report.md` (numbers), `docs/correctness-report.md` (checks), `docs/integration.md` (how NumPy, PyTorch, SciPy and ITK reach this code), `docs/hardware-run-guide.md` (measuring on a board), `docs/related-work.md` |
 
 No board was available. Speed is estimated with a cost model built from published measurements of four cores, and checked with a

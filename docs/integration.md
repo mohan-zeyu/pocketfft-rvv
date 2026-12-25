@@ -1,7 +1,7 @@
 # Using the header in NumPy, PyTorch, SciPy and ITK
 
 What each project calls, what it has to change, and what else would make its transforms faster. The survey behind this, with the quoted source code of all four projects
-(November 2026), is in `docs/rounds-1-2/integration-survey.md`.
+(November 2026), is `docs/integration.md` in commit 6b12aae.
 
 ## 1. Replacing the header
 

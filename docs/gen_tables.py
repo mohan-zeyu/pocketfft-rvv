@@ -17,8 +17,6 @@
     results/scipy_distro_*.csv scripts/scipy_distro.sh       SciPy's own tests, and rounding errors of its transforms of float32 numbers
     results/torch_distro_*.csv scripts/torch_distro.sh       PyTorch's own tests, and estimated cycles of its calls
     results/mistakes.csv       by hand                       versions with one wrong line each, and the check that finds them
-
-The tables of the reports of rounds 1 and 2: docs/rounds-1-2/gen_tables.py.
 """
 import csv
 import glob

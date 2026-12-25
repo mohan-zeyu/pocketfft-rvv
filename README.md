@@ -77,9 +77,8 @@ With Ubuntu's PyTorch 2.6.0 the extension makes six typical calls from Python 1.
 | `plugins/` | the cost model: a QEMU plugin and the measured costs of four cores |
 | `tests/`, `scripts/check_*` | the checks |
 | `results/` | all measurements; the tables in the documents are generated from them (`docs/gen_tables.py`) |
-| `scripts/toolchain.py`, `make_single_header.py`, `fetch_fftw.sh`, `count_lengths.py`, `package_deliverables.sh` | compilers and emulator, the files in `dist/`, FFTW for the checks, instruction counts, a hand-over package |
+| `scripts/toolchain.py`, `make_single_header.py`, `fetch_fftw.sh`, `count_lengths.py` | compilers and emulator, the files in `dist/`, FFTW for the checks, instruction counts |
 | `scripts/numpy_distro/`, `scipy_distro.sh`, `torch_distro.sh` | Ubuntu's NumPy, SciPy and PyTorch with the engine: their own tests |
-| `docs/rounds-1-2/`, `results/rounds-1-2/`, `harness/`, the older scripts (`build.sh`, `common.sh`, `run_*`, `measure_*`, `insncount.sh`, `numpy_sweep.sh`, `make_report_tables.py`, `summarize_correctness.py`) | the record of the first two rounds, whose engine was replaced, and its tools |
 
 ## Checking it
 

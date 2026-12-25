@@ -17,7 +17,7 @@ Everything is scripted: sections 1 to 6 in `scripts/numpy_distro/`, section 7 in
 | emulator | QEMU 11.1.3 user mode (`qemu-riscv64 -L <sysroot>`), instruction counts from its `libinsn` TCG plugin |
 | emulated CPUs | `novec`: `rv64,v=false,zba=true,zbb=true,zbs=true`; `vlenN`: `rv64,v=true,vlen=N,elen=64,zba=true,zbb=true,zbs=true` |
 | compiler | `riscv64-linux-gnu-g++-14` (Ubuntu 14.2.0-4ubuntu2~24.04.2) on an x86-64 Ubuntu 24.04 host |
-| header under test | `pocketfft_hdronly.h` and `pocketfft_rvv.h` of the third round; SHA256 of each file in `results/numpy_distro_logs/build_info_rvv.txt`. The results of the second round are in `results/rounds-1-2/` |
+| header under test | `pocketfft_hdronly.h` and `pocketfft_rvv.h` of the third round; SHA256 of each file in `results/numpy_distro_logs/build_info_rvv.txt`. |
 
 Nothing is installed on the host. `fetch_sysroot.sh` downloads the packages below, compares each SHA256 with the
 value pinned in the script and unpacks them with `dpkg-deb -x`. With `--check-index` it also verifies the chain

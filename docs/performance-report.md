@@ -19,7 +19,7 @@ What does not gain is mostly lines of less than 16 points, and odd lengths on co
 
 These are estimates. No RISC-V board was available. `docs/hardware-run-guide.md` has the procedure for one; section 1 says what the numbers contain and what not.
 
-All tables are generated from `results/*.csv` by `docs/gen_tables.py`. The reports of the first two rounds are in `docs/rounds-1-2/`.
+All tables are generated from `results/*.csv` by `docs/gen_tables.py`.
 
 ## 1. How it was measured
 

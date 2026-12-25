@@ -46,7 +46,7 @@ Survey of 2026-11-08 (round 1), with additions of 2026-12-23 in sections 4 and 7
   all** for `vector_size` types **[V]**.
 * Consumers pin older commits: NumPy `numpy/fft/pocketfft @ 33ae5dc` (2024-03-22), PyTorch `third_party/pocketfft @ 0fa0ef5`
   (2024-11-30) - both pre-RVV; ITK vendors `c90e55b` (2026-06-30, post-RVV). Checked against the `main` branches on
-  2026-11-07/08 (`rounds-1-2/integration-survey.md` §1) **[V]**.
+  2026-11-07/08 (`docs/integration.md` in commit 6b12aae, §1) **[V]**.
 
 ## 3. PFFFT RVV backend (merged 2026-10-25)
 
@@ -91,7 +91,7 @@ pass, and separate arrays between the first and the last pass. The last one is w
   ISA proposal; FFT dynamic instruction count -10x - shows how much strip-mining/LMUL limits cost today **[L]**.
 * **KissFFT**: no RISC-V code (`USE_SIMD` = SSE/LSX only) **[V]**; **Google Highway**: no FFT **[V]**; **SciPy** from 1.18 on uses
   ducc0, whose `infra/simd.h` has no RVV path and whose `std::experimental::simd` fallback is width 1 on RISC-V
-  (our QEMU test, `rounds-1-2/integration-survey.md` §5) **[V]**; **OpenCV `cv::dft`** RVV status **[U]**.
+  (our QEMU test, `docs/integration.md` in commit 6b12aae, §5) **[V]**; **OpenCV `cv::dft`** RVV status **[U]**.
 
 ## 6. Compiler support that bounds the design space
 

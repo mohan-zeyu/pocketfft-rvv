@@ -34,5 +34,3 @@ qemu-riscv64 -cpu rv64,v=true,vlen=256 build/nd_check 500 1
 ```
 
 The two numbers are the number of cases and the seed. A failing case prints its kind, shape, axes and the kind of memory layout; the same two numbers give the same cases again, at the same vector length.
-
-`framework_callsites.cpp`, `test_real.cpp` and most of `bench/fft*.cpp` are from rounds 1 and 2 (`docs/rounds-1-2/tests-README.md`). They still build; `bench/calls.cpp` has taken their place.

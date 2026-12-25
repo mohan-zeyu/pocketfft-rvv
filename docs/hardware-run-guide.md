@@ -1,7 +1,6 @@
 # Measuring on a RISC-V board
 
-All speeds in this repository are estimates. This is how to replace them with measurements. The long version from round 1, with sources for the hardware and for the kernel interfaces, is
-`docs/rounds-1-2/hardware-run-guide.md`.
+All speeds in this repository are estimates. This is how to replace them with measurements.
 
 ## 1. Which board
 
