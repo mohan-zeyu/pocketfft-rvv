@@ -1,24 +1,24 @@
 --- a/pocketfft_hdronly.h
 +++ b/pocketfft_hdronly.h
-@@ -107,6 +107,11 @@
+@@ -107,6 +107,10 @@
  #endif
  #endif
  
-+// RISC-V Vector backend: compile-time gate (defines POCKETFFT_RVV) and the system headers it needs
-+#define POCKETFFT_RVV_GATE_ONLY
-+#include "pocketfft_rvv.h"
-+#undef POCKETFFT_RVV_GATE_ONLY
++#if defined(__riscv)
++#include "pocketfft_rvv/config.h"  // defines POCKETFFT_RVV if the engine can be compiled
++#endif
 +
  #if defined(__GNUC__)
  #define POCKETFFT_NOINLINE __attribute__((noinline))
  #define POCKETFFT_RESTRICT __restrict__
-@@ -121,6 +126,11 @@
+@@ -121,6 +125,12 @@
  namespace POCKETFFT_NAMESPACE {
  
  namespace detail {
 +#ifdef POCKETFFT_RVV
-+// The plans look different than without the vector code. Names of their own keep them apart from those in other files or libraries of
-+// the same program that were compiled without it, with other options, or with another version of this header.
++// The plans look different than without the engine. This namespace keeps them apart from those in
++// other files or libraries of the same program that were compiled without it, with other options,
++// or with another version.
 +inline namespace POCKETFFT_RVV_ABI {
 +#endif
  using std::size_t;
@@ -89,29 +89,31 @@
    auto & pool = get_pool();
    latch counter(nthreads);
  #ifndef POCKETFFT_NO_EXCEPTIONS
-@@ -1032,6 +1068,7 @@
+@@ -1031,6 +1067,7 @@
+ #ifndef POCKETFFT_NO_EXCEPTIONS
    if (ex)
      std::rethrow_exception(ex);
- #endif
 +#endif
+ #endif
    }
  
- #endif
-@@ -2675,6 +2712,8 @@
+@@ -2675,6 +2712,10 @@
        }
    };
  
++#ifdef POCKETFFT_RVV
 +#include "pocketfft_rvv.h"
++#endif
 +
  //
  // flexible (FFTPACK/Bluestein) complex 1D transform
  //
-@@ -2685,12 +2724,21 @@
+@@ -2685,12 +2726,21 @@
      std::unique_ptr<cfftp<T0>> packplan;
      std::unique_ptr<fftblue<T0>> blueplan;
      size_t len;
 +#ifdef POCKETFFT_RVV
-+    rvv::plan_c<T0> vplan; // if it does single lines, the other two stay empty
++    rvv::complex_transform<T0> vplan; // if it does single lines, the other two stay empty
 +#endif
  
    public:
@@ -123,12 +125,12 @@
        {
        if (length==0) POCKETFFT_THROW(std::runtime_error("zero-length FFT requested"));
 +#ifdef POCKETFFT_RVV
-+      if (vplan.line()) return;
++      if (vplan.available()) return;
 +#endif
        size_t tmp = (length<50) ? 0 : util::largest_prime_factor(length);
        if (tmp*tmp <= length)
          {
-@@ -2707,9 +2755,18 @@
+@@ -2707,9 +2757,18 @@
        }
  
      template<typename T> POCKETFFT_NOINLINE void exec(cmplx<T> c[], T0 fct, bool fwd) const
@@ -136,24 +138,24 @@
 +      {
 +#ifdef POCKETFFT_RVV
 +      static_assert(std::is_same<T,T0>::value, "no transforms of vector types with the RVV backend (see POCKETFFT_NO_RVV)");
-+      if (vplan.line()) { vplan.exec(c,fct,fwd); return; }
++      if (vplan.available()) { vplan.exec(c,fct,fwd); return; }
 +#endif
 +      packplan ? packplan->exec(c,fct,fwd) : blueplan->exec(c,fct,fwd);
 +      }
  
      size_t length() const { return len; }
 +#ifdef POCKETFFT_RVV
-+    const rvv::plan_c<T0> &rvv_plan() const { return vplan; }
++    const rvv::complex_transform<T0> &rvv_plan() const { return vplan; }
 +#endif
    };
  
  //
-@@ -2722,12 +2779,21 @@
+@@ -2722,12 +2781,21 @@
      std::unique_ptr<rfftp<T0>> packplan;
      std::unique_ptr<fftblue<T0>> blueplan;
      size_t len;
 +#ifdef POCKETFFT_RVV
-+    rvv::plan_r<T0> vplan; // if it does single lines, the other two stay empty
++    rvv::real_transform<T0> vplan; // if it does single lines, the other two stay empty
 +#endif
  
    public:
@@ -165,12 +167,12 @@
        {
        if (length==0) POCKETFFT_THROW(std::runtime_error("zero-length FFT requested"));
 +#ifdef POCKETFFT_RVV
-+      if (vplan.line()) return;
++      if (vplan.available()) return;
 +#endif
        size_t tmp = (length<50) ? 0 : util::largest_prime_factor(length);
        if (tmp*tmp <= length)
          {
-@@ -2744,9 +2810,18 @@
+@@ -2744,9 +2812,18 @@
        }
  
      template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct, bool fwd) const
@@ -178,30 +180,30 @@
 +      {
 +#ifdef POCKETFFT_RVV
 +      static_assert(std::is_same<T,T0>::value, "no transforms of vector types with the RVV backend (see POCKETFFT_NO_RVV)");
-+      if (vplan.line()) { vplan.exec(c,fct,fwd); return; }
++      if (vplan.available()) { vplan.exec(c,fct,fwd); return; }
 +#endif
 +      packplan ? packplan->exec(c,fct,fwd) : blueplan->exec_r(c,fct,fwd);
 +      }
  
      size_t length() const { return len; }
 +#ifdef POCKETFFT_RVV
-+    const rvv::plan_r<T0> &rvv_plan() const { return vplan; }
++    const rvv::real_transform<T0> &rvv_plan() const { return vplan; }
 +#endif
    };
  
  
-@@ -2763,6 +2838,10 @@
+@@ -2762,6 +2839,10 @@
+   public:
      POCKETFFT_NOINLINE explicit T_dct1(size_t length)
        : fftplan(2*(length-1)) {}
- 
++
 +#ifdef POCKETFFT_RVV
 +    const pocketfft_r<T0> &rvv_fftplan() const { return fftplan; }
 +#endif
-+
+ 
      template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct, bool ortho,
        int /*type*/, bool /*cosine*/) const
-       {
-@@ -2794,6 +2873,10 @@
+@@ -2794,6 +2875,10 @@
      POCKETFFT_NOINLINE explicit T_dst1(size_t length)
        : fftplan(2*(length+1)) {}
  
@@ -212,7 +214,7 @@
      template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct,
        bool /*ortho*/, int /*type*/, bool /*cosine*/) const
        {
-@@ -2824,6 +2907,10 @@
+@@ -2824,6 +2909,10 @@
        for (size_t i=0; i<length; ++i)
          twiddle[i] = tw[i+1].r;
        }
@@ -223,7 +225,7 @@
  
      template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct, bool ortho,
        int type, bool cosine) const
-@@ -2905,6 +2992,12 @@
+@@ -2905,6 +2994,12 @@
          }
        }
  
@@ -236,7 +238,7 @@
      template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct,
        bool /*ortho*/, int /*type*/, bool cosine) const
        {
-@@ -2989,7 +3082,10 @@
+@@ -2989,7 +3084,10 @@
  
  template<typename T> std::shared_ptr<T> get_plan(size_t length)
    {
@@ -248,7 +250,7 @@
    return std::make_shared<T>(length);
  #else
    constexpr size_t nmax=POCKETFFT_CACHE_SIZE;
-@@ -3068,6 +3164,10 @@
+@@ -3068,6 +3166,10 @@
          d(reinterpret_cast<const char *>(data_)) {}
      const T &operator[](ptrdiff_t ofs) const
        { return *reinterpret_cast<const T *>(d+ofs); }
@@ -259,7 +261,7 @@
    };
  
  template<typename T> class ndarr: public cndarr<T>
-@@ -3250,7 +3350,7 @@
+@@ -3250,7 +3352,7 @@
  template<typename T> struct VTYPE {};
  template <typename T> using vtype_t = typename VTYPE<T>::type;
  
@@ -268,7 +270,7 @@
  template<> struct VTYPE<float>
    {
    using type = float __attribute__ ((vector_size (VLEN<float>::val*sizeof(float))));
-@@ -3360,10 +3460,13 @@
+@@ -3360,10 +3462,13 @@
        util::thread_count(nthreads, in.shape(), axes[iax], VLEN<T>::val),
        [&] {
          constexpr auto vlen = VLEN<T0>::val;
@@ -283,7 +285,7 @@
          if (vlen>1)
            while (it.remaining()>=vlen)
              {
-@@ -3375,8 +3478,11 @@
+@@ -3375,8 +3480,11 @@
          while (it.remaining()>0)
            {
            it.advance(1);
@@ -297,7 +299,7 @@
            exec(it, tin, out, buf, *plan, fct);
            }
        });  // end of parallel region
-@@ -3462,6 +3568,9 @@
+@@ -3462,6 +3570,9 @@
  
  struct ExecHartley
    {
@@ -307,7 +309,7 @@
    template <typename T0, typename T, size_t vlen> void operator () (
      const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out,
      T * buf, const pocketfft_r<T0> &plan, T0 fct) const
-@@ -3473,6 +3582,9 @@
+@@ -3473,6 +3584,9 @@
    };
  struct ExecFHT
    {
@@ -317,7 +319,7 @@
    template <typename T0, typename T, size_t vlen> void operator () (
      const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out,
      T * buf, const pocketfft_r<T0> &plan, T0 fct) const
-@@ -3509,9 +3621,12 @@
+@@ -3509,9 +3623,12 @@
      util::thread_count(nthreads, in.shape(), axis, VLEN<T>::val),
      [&] {
      constexpr auto vlen = VLEN<T>::val;
@@ -331,7 +333,7 @@
      if (vlen>1)
        while (it.remaining()>=vlen)
          {
-@@ -3564,9 +3679,12 @@
+@@ -3564,9 +3681,12 @@
      util::thread_count(nthreads, in.shape(), axis, VLEN<T>::val),
      [&] {
        constexpr auto vlen = VLEN<T>::val;
@@ -345,7 +347,7 @@
        if (vlen>1)
          while (it.remaining()>=vlen)
            {
-@@ -3629,6 +3747,9 @@
+@@ -3629,6 +3749,9 @@
  struct ExecR2R
    {
    bool r2h, forward;
@@ -355,7 +357,7 @@
  
    template <typename T0, typename T, size_t vlen> void operator () (
      const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out, T * buf,
-@@ -3863,6 +3984,9 @@
+@@ -3863,6 +3986,9 @@
      }
    }
  

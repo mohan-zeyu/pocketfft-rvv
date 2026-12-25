@@ -107,10 +107,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 #endif
 
-// RISC-V Vector backend: compile-time gate (defines POCKETFFT_RVV) and the system headers it needs
-#define POCKETFFT_RVV_GATE_ONLY
-#include "pocketfft_rvv.h"
-#undef POCKETFFT_RVV_GATE_ONLY
+#if defined(__riscv)
+#include "pocketfft_rvv/config.h"  // defines POCKETFFT_RVV if the engine can be compiled
+#endif
 
 #if defined(__GNUC__)
 #define POCKETFFT_NOINLINE __attribute__((noinline))
@@ -127,8 +126,9 @@ namespace POCKETFFT_NAMESPACE {
 
 namespace detail {
 #ifdef POCKETFFT_RVV
-// The plans look different than without the vector code. Names of their own keep them apart from those in other files or libraries of
-// the same program that were compiled without it, with other options, or with another version of this header.
+// The plans look different than without the engine. This namespace keeps them apart from those in
+// other files or libraries of the same program that were compiled without it, with other options,
+// or with another version.
 inline namespace POCKETFFT_RVV_ABI {
 #endif
 using std::size_t;
@@ -2712,7 +2712,9 @@ template<typename T0> class fftblue
       }
   };
 
+#ifdef POCKETFFT_RVV
 #include "pocketfft_rvv.h"
+#endif
 
 //
 // flexible (FFTPACK/Bluestein) complex 1D transform
@@ -2725,7 +2727,7 @@ template<typename T0> class pocketfft_c
     std::unique_ptr<fftblue<T0>> blueplan;
     size_t len;
 #ifdef POCKETFFT_RVV
-    rvv::plan_c<T0> vplan; // if it does single lines, the other two stay empty
+    rvv::complex_transform<T0> vplan; // if it does single lines, the other two stay empty
 #endif
 
   public:
@@ -2737,7 +2739,7 @@ template<typename T0> class pocketfft_c
       {
       if (length==0) POCKETFFT_THROW(std::runtime_error("zero-length FFT requested"));
 #ifdef POCKETFFT_RVV
-      if (vplan.line()) return;
+      if (vplan.available()) return;
 #endif
       size_t tmp = (length<50) ? 0 : util::largest_prime_factor(length);
       if (tmp*tmp <= length)
@@ -2758,14 +2760,14 @@ template<typename T0> class pocketfft_c
       {
 #ifdef POCKETFFT_RVV
       static_assert(std::is_same<T,T0>::value, "no transforms of vector types with the RVV backend (see POCKETFFT_NO_RVV)");
-      if (vplan.line()) { vplan.exec(c,fct,fwd); return; }
+      if (vplan.available()) { vplan.exec(c,fct,fwd); return; }
 #endif
       packplan ? packplan->exec(c,fct,fwd) : blueplan->exec(c,fct,fwd);
       }
 
     size_t length() const { return len; }
 #ifdef POCKETFFT_RVV
-    const rvv::plan_c<T0> &rvv_plan() const { return vplan; }
+    const rvv::complex_transform<T0> &rvv_plan() const { return vplan; }
 #endif
   };
 
@@ -2780,7 +2782,7 @@ template<typename T0> class pocketfft_r
     std::unique_ptr<fftblue<T0>> blueplan;
     size_t len;
 #ifdef POCKETFFT_RVV
-    rvv::plan_r<T0> vplan; // if it does single lines, the other two stay empty
+    rvv::real_transform<T0> vplan; // if it does single lines, the other two stay empty
 #endif
 
   public:
@@ -2792,7 +2794,7 @@ template<typename T0> class pocketfft_r
       {
       if (length==0) POCKETFFT_THROW(std::runtime_error("zero-length FFT requested"));
 #ifdef POCKETFFT_RVV
-      if (vplan.line()) return;
+      if (vplan.available()) return;
 #endif
       size_t tmp = (length<50) ? 0 : util::largest_prime_factor(length);
       if (tmp*tmp <= length)
@@ -2813,14 +2815,14 @@ template<typename T0> class pocketfft_r
       {
 #ifdef POCKETFFT_RVV
       static_assert(std::is_same<T,T0>::value, "no transforms of vector types with the RVV backend (see POCKETFFT_NO_RVV)");
-      if (vplan.line()) { vplan.exec(c,fct,fwd); return; }
+      if (vplan.available()) { vplan.exec(c,fct,fwd); return; }
 #endif
       packplan ? packplan->exec(c,fct,fwd) : blueplan->exec_r(c,fct,fwd);
       }
 
     size_t length() const { return len; }
 #ifdef POCKETFFT_RVV
-    const rvv::plan_r<T0> &rvv_plan() const { return vplan; }
+    const rvv::real_transform<T0> &rvv_plan() const { return vplan; }
 #endif
   };
 

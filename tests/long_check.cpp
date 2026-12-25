@@ -89,15 +89,15 @@ template<typename T> static void test_tables()
   for (size_t n: {100, 127, 360, 1000, 1001, 1024, 3125}) lengths.push_back(n);
   for (size_t n: lengths)
     {
-    std::vector<T> w(2*n+1, T(77)); rvv::roots(w.data(), n, n-1);
+    std::vector<T> w(2*n+1, T(77)); rvv::roots_of_unity(w.data(), n, n-1);
     for (size_t t=0; t<n; ++t)
       { const long double a=pi2*t/n; single = std::max(single, std::max(err(w[2*t], std::cos(a)), err(w[2*t+1], std::sin(a)))); }
     if (w[2*n]!=T(77)) single = 99;             // wrote past the end
     }
   for (size_t ip: {2, 5, 8, 11, 19}) for (size_t ido: {7, 40, 200})     // the table of a pass
     {
-    const size_t C=size_t(rvv::tw_chunk<T>()), legs=ip-1; std::vector<T> w(2*legs*((ido+C-1)/C*C));
-    rvv::twiddle_rows(w.data(), ip*ido, 1, ip, ido);
+    const size_t C=size_t(rvv::twiddle_chunk<T>()), legs=ip-1; std::vector<T> w(2*legs*((ido+C-1)/C*C));
+    rvv::pass_twiddles(w.data(), ip*ido, 1, ip, ido);
     for (size_t i=0; i<ido; ++i) for (size_t j=1; j<ip; ++j)
       {
       const T *q=w.data()+2*legs*(i/C*C)+2*C*(j-1)+i%C; const long double a=pi2*(i*j)/(ip*ido);

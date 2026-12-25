@@ -126,7 +126,7 @@ template<typename E, typename D> static void compare(const std::string &what, co
 template<typename T> static size_t lanes()
   {
 #ifdef POCKETFFT_RVV
-  return pocketfft::detail::rvv::enabled() ? pocketfft::detail::rvv::vlmax1<T>() : 1;
+  return pocketfft::detail::rvv::enabled() ? pocketfft::detail::rvv::lanes_per_register<T>() : 1;
 #else
   return 1;
 #endif
@@ -312,9 +312,12 @@ template<typename T> static void prime_threads_cases()
   for (size_t n: {13, 31, 127}) for (size_t lines: {2*vl+1, 3*vl+1, 5*vl}) for (int kind=0; kind<2; ++kind) threads_case<T>(n, lines, false, kind);
   }
 #ifdef POCKETFFT_RVV
-POCKETFFT_RVV_TARGET static bool misalignment_is_seen()
+#ifndef __riscv_vector
+__attribute__((target("arch=+v")))
+#endif
+static bool misalignment_is_seen()
   {
-  alignas(8) static double room[4]; const unsigned long before=misaligned; typedef pocketfft::detail::rvv::traits<double,1> R;
+  alignas(8) static double room[4]; const unsigned long before=misaligned; typedef pocketfft::detail::rvv::vector_ops<double,1> R;
   R::store(reinterpret_cast<double *>(reinterpret_cast<char *>(room)+4), R::set(1., 1), 1);
   return misaligned==before+1;
   }

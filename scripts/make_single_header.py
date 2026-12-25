@@ -1,35 +1,110 @@
 #!/usr/bin/env python3
-"""Produce the single-file form dist/pocketfft_hdronly_rvv.h (pocketfft_hdronly.h with both parts of pocketfft_rvv.h inlined) and
-dist/pocketfft_hdronly.rvv.patch (diff of pocketfft_hdronly.h against the pristine upstream header), for NumPy / PyTorch style
-vendoring of one file."""
-import pathlib
-import subprocess
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+"""Make the files in dist/ from the headers:
 
-root = pathlib.Path(__file__).resolve().parent.parent
-main = (root / 'pocketfft_hdronly.h').read_text()
-backend = (root / 'pocketfft_rvv.h').read_text()
+  pocketfft_hdronly_rvv.h       pocketfft_hdronly.h with the engine inlined, for projects that
+                                copy one file
+  pocketfft_hdronly.rvv.patch   what differs between pocketfft_hdronly.h and upstream's
+  engine.txt                    version and checksum of the engine
 
-# pocketfft_rvv.h has two parts: the compile-time gate (macros and system headers, wanted at global scope, before the library opens
-# its namespaces) and the code (wanted inside pocketfft::detail, before the plan classes that use it).
-GATE_END = '#endif // POCKETFFT_RVV_GATE_H\n'
-INCLUDE = '#include "pocketfft_rvv.h"\n'
-GATE_INCLUDE = '#define POCKETFFT_RVV_GATE_ONLY\n' + INCLUDE + '#undef POCKETFFT_RVV_GATE_ONLY\n'
-assert backend.count(GATE_END) == 1 and main.count(GATE_INCLUDE) == 1 and main.count(INCLUDE) == 2
-cut = backend.index(GATE_END) + len(GATE_END)
+The version in pocketfft_rvv/config.h is part of the engine's namespace, which keeps libraries with
+different versions apart in one process. So this fails if the engine changed and its version did
+not.
+"""
+
+import argparse
+import difflib
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MAIN = "pocketfft_hdronly.h"
+INCLUDE = re.compile(r'^#include "(pocketfft_rvv[\w/]*\.h)".*\n', re.MULTILINE)
 
 
-def inlined(part, text):
-    return f'// ---- begin inlined pocketfft_rvv.h ({part}) ----\n{text}// ---- end inlined pocketfft_rvv.h ({part}) ----\n'
+def inlined(name: str) -> str:
+    """The text of a header with the engine's files in the place of their #include lines."""
+
+    def content(include: re.Match) -> str:
+        part = include[1]
+        return f"// ---- begin {part} ----\n{inlined(part)}// ---- end {part} ----\n"
+
+    return INCLUDE.sub(content, (ROOT / name).read_text())
 
 
-out = main.replace(GATE_INCLUDE, inlined('gate', backend[:cut])).replace(INCLUDE, inlined('code', backend[cut:]))
-assert 'pocketfft_rvv.h"' not in out
-(root / 'dist').mkdir(exist_ok=True)
-(root / 'dist' / 'pocketfft_hdronly_rvv.h').write_text(out)
+def engine_files(name: str = MAIN) -> list[str]:
+    """The files of the engine in the order in which they are included."""
+    files = []
+    for part in INCLUDE.findall((ROOT / name).read_text()):
+        files += [part, *engine_files(part)]
+    return files
 
-# upstream/pocketfft_hdronly.upstream.h is the pristine upstream header (mreineck/pocketfft, branch cpp, 4d865cb)
-diff = subprocess.run(['diff', '-u', '--label', 'a/pocketfft_hdronly.h', '--label', 'b/pocketfft_hdronly.h',
-                       str(root / 'upstream' / 'pocketfft_hdronly.upstream.h'), str(root / 'pocketfft_hdronly.h')],
-                      capture_output=True, text=True).stdout
-(root / 'dist' / 'pocketfft_hdronly.rvv.patch').write_text(diff)
-print("wrote dist/pocketfft_hdronly_rvv.h (%d lines) and dist/pocketfft_hdronly.rvv.patch (%d lines)" % (out.count('\n'), diff.count('\n')))
+
+def version() -> str:
+    config = (ROOT / "pocketfft_rvv/config.h").read_text()
+    return ".".join(
+        re.search(rf"#define POCKETFFT_RVV_VERSION_{part} (\d+)", config)[1]
+        for part in ("MAJOR", "MINOR", "PATCH")
+    )
+
+
+def patch() -> str:
+    upstream = (ROOT / "upstream/pocketfft_hdronly.upstream.h").read_text()
+    ours = (ROOT / MAIN).read_text()
+    return "".join(
+        difflib.unified_diff(
+            upstream.splitlines(True), ours.splitlines(True), f"a/{MAIN}", f"b/{MAIN}"
+        )
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="write nothing, fail if a file is out of date"
+    )
+    parser.add_argument(
+        "--same-version",
+        action="store_true",
+        help="keep the version although the engine changed: it has not been released yet",
+    )
+    options = parser.parse_args()
+
+    text = "".join((ROOT / part).read_text() for part in engine_files())
+    engine = f"{version()} {hashlib.sha256(text.encode()).hexdigest()}\n"
+    record = ROOT / "dist/engine.txt"
+    recorded = record.read_text() if record.exists() else ""
+    if recorded.split()[:1] == [version()] and recorded != engine and not options.same_version:
+        print(
+            f"The engine is not the one recorded as version {version()} in dist/engine.txt.\n"
+            "Raise the version in pocketfft_rvv/config.h. If this version has not been released "
+            "yet, use --same-version.",
+            file=sys.stderr,
+        )
+        return 1
+
+    files = {
+        "pocketfft_hdronly_rvv.h": inlined(MAIN),
+        "pocketfft_hdronly.rvv.patch": patch(),
+        "engine.txt": engine,
+    }
+    stale = []
+    if options.check:
+        stale = [name for name, new in files.items() if (ROOT / "dist" / name).read_text() != new]
+    for name in stale:
+        print(f"dist/{name} is out of date: run scripts/make_single_header.py", file=sys.stderr)
+    if not options.check:
+        (ROOT / "dist").mkdir(exist_ok=True)
+        for name, content in files.items():
+            (ROOT / "dist" / name).write_text(content)
+            print(f"dist/{name}: {content.count(chr(10))} lines")
+    return 1 if stale else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
