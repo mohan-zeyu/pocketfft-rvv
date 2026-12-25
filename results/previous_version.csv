@@ -1,0 +1,17 @@
+calls,number,core,cycles_1.1_over_2.0,cycles_scalar_over_1.1,instructions_scalar_over_1.1
+"numpy, one line",29,x60,2.266,0.911,1.737
+"numpy, one line",29,c920v2,1.684,0.891,1.534
+"numpy, one line",29,x100,2.257,0.723,1.737
+"numpy, one line",29,p870,1.805,0.858,1.534
+"numpy, arrays",26,x60,2.659,0.814,1.699
+"numpy, arrays",26,c920v2,1.772,0.846,1.503
+"numpy, arrays",26,x100,2.705,0.631,1.699
+"numpy, arrays",26,p870,1.951,0.819,1.503
+torch,18,x60,4.153,1.161,2.478
+torch,18,c920v2,2.600,1.068,2.123
+torch,18,x100,3.868,0.863,2.478
+torch,18,p870,3.421,0.857,2.123
+scipy,16,x60,3.091,0.985,2.002
+scipy,16,c920v2,2.121,0.926,1.779
+scipy,16,x100,3.130,0.758,2.002
+scipy,16,p870,2.234,0.852,1.779
