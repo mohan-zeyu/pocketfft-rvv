@@ -88,21 +88,21 @@ TYPICAL_CALLS = (
     ("numpy.fft.fft, one line of 251 points (a prime)", Call("numpy-fft", "double", "1,251", "1")),
     ("numpy.fft.rfft, one line of 1,024 points", Call("numpy-rfft", "double", "1,1024", "1")),
     ("numpy.fft.fft, 64 rows of 1,024 points", Call("numpy-fft", "double", "64,1024", "1")),
-    ("numpy.fft.fft, columns of 1,024 × 64 points", Call("numpy-fft", "double", "1024,64", "0")),
+    ("numpy.fft.fft, columns of 1,024 x 64 points", Call("numpy-fft", "double", "1024,64", "0")),
     ("torch.fft.rfft, 128 frames of 400 samples", Call("torch-r2c", "float", "128,400", "1")),
     (
-        "torch.fft.rfft2, 4 × 14 × 14 × 384, axes 1 and 2",
+        "torch.fft.rfft2, 4 x 14 x 14 x 384, axes 1 and 2",
         Call("torch-r2c", "float", "4,14,14,384", "1,2"),
     ),
-    ("scipy.fft.dctn, 256 × 256 points", Call("dct2", "double", "256,256", "0,1")),
+    ("scipy.fft.dctn, 256 x 256 points", Call("dct2", "double", "256,256", "0,1")),
 )
 # those whose cycles are shown by kind of instruction
 CALLS_BY_COST = (
     ("numpy.fft.fft,\none line of 1,024", Call("numpy-fft", "double", "1,1024", "1")),
     ("numpy.fft.fft,\n64 rows of 1,024", Call("numpy-fft", "double", "64,1024", "1")),
-    ("numpy.fft.fft,\ncolumns of 1,024 × 64", Call("numpy-fft", "double", "1024,64", "0")),
+    ("numpy.fft.fft,\ncolumns of 1,024 x 64", Call("numpy-fft", "double", "1024,64", "0")),
     ("torch.fft.rfft,\n128 frames of 400", Call("torch-r2c", "float", "128,400", "1")),
-    ("scipy.fft.dctn,\n256 × 256", Call("dct2", "double", "256,256", "0,1")),
+    ("scipy.fft.dctn,\n256 x 256", Call("dct2", "double", "256,256", "0,1")),
 )
 
 # the groups of whole calls; "plan" is the transform alone, with a plan that exists

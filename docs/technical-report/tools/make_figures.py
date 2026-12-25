@@ -35,11 +35,15 @@ def core_titles() -> dict[str, str]:
 def log_axis(ax: Axes, limits: tuple[float, float], ticks: Sequence[float]) -> None:
     """A horizontal axis for ratios. Of more than three ticks every second one has a label."""
     labelled = ticks[::2] if len(ticks) > 3 else ticks
+
+    def label(value: float, _: int) -> str:
+        return style.ratio(value) if value in labelled else ""
+
     ax.set_xscale("log", base=2)
     ax.set_xlim(limits)
     ax.xaxis.set_major_locator(FixedLocator(ticks))
     ax.xaxis.set_minor_locator(NullLocator())
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}×" if v in labelled else ""))
+    ax.xaxis.set_major_formatter(FuncFormatter(label))
     ax.grid(False, axis="y")
 
 
@@ -94,7 +98,7 @@ def core_panels(
         ax.set_title(title, pad=4)
         log_axis(ax, limits, ticks)
         ax.spines["left"].set_visible(False)
-    axes[0].set_yticks(y, labels, color=style.INK)
+    axes[0].set_yticks(y, map(style.with_times, labels), color=style.INK)
     axes[0].set_ylim(y[-1] + 0.6, -0.6)
     fig.supxlabel(AXIS_LABEL, fontsize=7.5, color=style.INK2, x=(1 + left) / 2, y=0.02)
     return fig
@@ -148,7 +152,7 @@ def instruction_costs() -> Figure:
         ax.set_title(title, fontsize=7.5, pad=5)
         ax.set_ylim(0, 4)
         ax.yaxis.set_major_locator(FixedLocator(range(5)))
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}×"))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: style.ratio(v)))
         ax.grid(False, axis="x")
         ax.spines["left"].set_visible(False)
     return fig
@@ -200,7 +204,7 @@ def plot_scipy_errors(ax: Axes) -> None:
     ax.set_ylim(len(errors) - 0.4, -1.1)
     ax.set_xlim(0, 1)
     ax.grid(False, axis="y")
-    ax.set_title("(b) Mean error of SciPy’s float32 transforms")
+    ax.set_title("(b) Mean error in SciPy, float32")
     ax.set_xlabel("in units of 10⁻⁷ of the largest result")
     first = next(iter(errors.values()))
     ax.annotate("scalar code", (first["scalar"], -0.35), fontsize=7, ha="right", va="bottom")
@@ -308,7 +312,7 @@ def speed_by_length() -> Figure:
         ax.xaxis.set_major_locator(FixedLocator((16, 256, 4096, 65536)))
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
         ax.yaxis.set_major_locator(FixedLocator((1, 2, 4)))
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}×"))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: style.ratio(v)))
         ax.xaxis.set_minor_locator(NullLocator())
         ax.yaxis.set_minor_locator(NullLocator())
         ax.spines["left"].set_visible(False)
@@ -361,7 +365,8 @@ def where_cycles_go() -> Figure:
         ax.set_xlabel("estimated cycles per point")
         ax.spines["left"].set_visible(False)
         ax.set_xlim(left=0, right=1.14 * ax.dataLim.x1)
-    axes[0].set_yticks(range(len(calls)), [label for label, _ in calls], color=style.INK)
+    labels = [style.with_times(label) for label, _ in calls]
+    axes[0].set_yticks(range(len(calls)), labels, color=style.INK)
     axes[0].set_ylim(len(calls) - 0.5, -0.5)
     keys = [plt.Rectangle((0, 0), 1, 1, color=c) for c in style.PARTS]
     legend_above(fig, keys, parts.values())
@@ -375,7 +380,7 @@ def memory_bound_calls() -> Figure:
         "1,4096": "4,096 points",
         "1,65536": "65,536 points",
         "1,262144": "262,144 points",
-        "1024,256": "columns of 1,024 × 256",
+        "1024,256": "columns of 1,024 x 256",
     }
     machines = {
         results.IN_ORDER: "In order",
@@ -396,7 +401,7 @@ def memory_bound_calls() -> Figure:
                 ax.barh(position - 0.19, scalar, height=0.3, color=style.SCALAR)
                 ax.barh(position + 0.19, engine, height=0.3, color=style.ENGINE)
                 if measure == "cycles":
-                    note = f"{scalar / engine:.1f}× as fast"
+                    note = f"{scalar / engine:.1f}{style.TIMES} as fast"
                 else:
                     note = f"{engine / scalar:.0%}" if scalar > 1 else "in the L2 cache"
                 ax.annotate(
@@ -413,7 +418,8 @@ def memory_bound_calls() -> Figure:
         axes[0, column].set_title(title, pad=4)
         axes[0, column].set_xlabel("cycles per point", labelpad=2)
         axes[1, column].set_xlabel("bytes from and to DRAM per point", labelpad=2)
-    axes[0, 0].set_yticks(range(len(cases)), cases.values(), color=style.INK)
+    labels = [style.with_times(label) for label in cases.values()]
+    axes[0, 0].set_yticks(range(len(cases)), labels, color=style.INK)
     axes[0, 0].set_ylim(len(cases) - 0.45, -0.55)
     axes[1, 0].tick_params(axis="y", labelcolor=style.INK)
     axes[0, 0].annotate(
@@ -468,10 +474,8 @@ def slower_calls() -> Figure:
 def torch_from_python() -> Figure:
     """Six calls from Python in Ubuntu's PyTorch, with the extension and without it."""
     calls = results.torch_calls()
-    labels = {c: c.replace(" x ", " × ").replace(", complex64", "") for c in calls}
-    labels = {c: t.replace(", float32", "") for c, t in labels.items()}
     return core_panels(
-        [labels[c] for c in calls],
+        [c.replace(", complex64", "").replace(", float32", "") for c in calls],
         [[ratios[core] for core in CORES] for ratios in calls.values()],
         height=1.95,
         limits=(0.96, 34),
@@ -515,7 +519,7 @@ def previous_version() -> Figure:
         ax.set_xlim(-0.5, 3.95)
         ax.set_ylim(0, 3.1)
         ax.yaxis.set_major_locator(FixedLocator(range(4)))
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}×"))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: style.ratio(v)))
         ax.grid(False, axis="x")
         ax.spines["left"].set_visible(False)
     for offset, text, ink in ((-0.19, "version 1.1", style.INK), (0.19, "this engine", "white")):

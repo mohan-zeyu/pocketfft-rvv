@@ -44,7 +44,7 @@ def scientific(value: float, digits: int = 1) -> str:
 def scientific_sans(value: float) -> str:
     """The same for the large numbers of the tiles, without the font of formulas."""
     mantissa, exponent = f"{value:.1e}".split("e")
-    return rf"{mantissa}\,·\,10\textsuperscript{{−{-int(exponent)}}}"
+    return rf"{mantissa}\,·\,10\textsuperscript{{\textminus{-int(exponent)}}}"
 
 
 def size(number: int) -> str:
@@ -666,7 +666,7 @@ def compilers_table() -> str:
     text = tabular("l" + number * 2 * len(pairs), head, body)
     above = (
         r" & \multicolumn{2}{c}{scalar code, clang} & \multicolumn{2}{c}{scalar code, GCC}"
-        r" & \multicolumn{2}{c}{upstream’s vectors, clang}\\"
+        r" & \multicolumn{2}{c}{upstream's vectors, clang}\\"
         "\n"
         r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}"
     )

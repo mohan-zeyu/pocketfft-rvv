@@ -35,6 +35,21 @@ PARTS = ("#1c5cab", "#86b6ef", "#1baf7a", "#6f6d67", "#c3c2b7")
 
 TEXT_WIDTH = 16.5 / 2.54  # inches, as in style.tex: figures are printed at their own size
 
+# ---- text ----
+
+TIMES = "\N{MULTIPLICATION SIGN}"
+
+
+def ratio(value: float) -> str:
+    """The label of a tick on an axis for ratios, such as 2x."""
+    return f"{value:g}{TIMES}"
+
+
+def with_times(text: str) -> str:
+    """The text with a multiplication sign in the sizes of arrays, such as 4 x 14 x 14."""
+    return text.replace(" x ", f" {TIMES} ")
+
+
 # ---- fonts ----
 
 CACHE = Path(__file__).with_name(".fontcache")
