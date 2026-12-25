@@ -1,172 +1,158 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (C) 2026 the pocketfft-rvv authors
 //
-// Part of pocketfft_rvv.h: the passes over one line.
+// Part of pocketfft_rvv.h: the passes over one line, in Stockham's order.
+//
+// The butterfly for i and k reads leg j at k + l1*(i + ido*j) and writes it to k + l1*(j + ip*i),
+// 0 <= i < ido, 0 <= k < l1. Its twiddle factors depend on i and j only. So lanes along k are
+// consecutive and have the same factors. Lanes along i are l1 or more elements apart and have
+// factors of their own; they are for a small l1, as in the first pass, where it is 1.
 
-// ---- passes ----
-
+// Choices at compile time, as arguments
 using yes = std::true_type;
 using no = std::false_type;
 
-template<typename BF, typename T>
-struct load_twiddles  // fixed radix: load them into registers
+// Whether so many lanes fit one register. Then a loop over them uses one, because the price of a
+// group of registers does not depend on the number of its active lanes.
+template<typename T0>
+POCKETFFT_RVV_INLINE bool one_register(size_t lanes)
   {
-  using type = twiddle_shared_loaded<T, BF::ip - 1>;
-  static POCKETFFT_RVV_INLINE type get(twiddle_shared<T> t)
+  return lanes <= vector_ops<T0, 1>::vlmax();
+  }
+
+// The same for lanes with twiddle factors of their own, which are done chunk by chunk
+template<typename T0>
+POCKETFFT_RVV_INLINE bool one_register_tw(size_t lanes)
+  {
+  return one_register<T0>(min_size(lanes, size_t(twiddle_chunk<T0>())));
+  }
+
+// Twiddle factors for several vectors of lanes: loaded, or left in the table for radix_any, which
+// has too many of them
+template<typename Butterfly, typename T>
+POCKETFFT_RVV_INLINE twiddle_shared_loaded<T, Butterfly::ip - 1> load_twiddles(
+    const Butterfly &, twiddle_shared<T> factors)
+  {
+  twiddle_shared_loaded<T, Butterfly::ip - 1> loaded;
+  for (size_t j = 1; j < Butterfly::ip; ++j)
     {
-    type r;
-    for (size_t j = 0; j + 1 < BF::ip; ++j)
-      {
-      r.x[j] = t.cos(ptrdiff_t(j) + 1);
-      r.y[j] = t.sin(ptrdiff_t(j) + 1);
-      }
-    return r;
+    loaded.cosines[j - 1] = factors.cos(ptrdiff_t(j));
+    loaded.sines[j - 1] = factors.sin(ptrdiff_t(j));
     }
-  };
+  return loaded;
+  }
 template<typename T>
-struct load_twiddles<radix_any<T>, T>
+POCKETFFT_RVV_INLINE twiddle_shared<T> load_twiddles(
+    const radix_any<T> &, twiddle_shared<T> factors)
   {
-  using type = twiddle_shared<T>;
-  static POCKETFFT_RVV_INLINE type get(twiddle_shared<T> t) { return t; }
-  };
+  return factors;
+  }
 
-// call fn_(butterfly, arguments...) for the radix ip_; gen_: the radix_any object for radices
-// without a butterfly of their own
-#define POCKETFFT_RVV_FOR_RADIX(ip_, gen_, fn_, ...) \
-  do                                                 \
-    switch (ip_)                                     \
-      {                                              \
-    case 2: fn_(radix2(), __VA_ARGS__); break;       \
-    case 3: fn_(radix3(), __VA_ARGS__); break;       \
-    case 4: fn_(radix4(), __VA_ARGS__); break;       \
-    case 5: fn_(radix5(), __VA_ARGS__); break;       \
-    case 7: fn_(radix7(), __VA_ARGS__); break;       \
-    case 8: fn_(radix8(), __VA_ARGS__); break;       \
-    case 11: fn_(radix11(), __VA_ARGS__); break;     \
-    default: fn_(gen_, __VA_ARGS__);                 \
-      }                                              \
-    while (0)
+// ---- loops over lanes ----
 
-// ---- passes of a single line: Stockham's order. Input leg j at k + l1*(i + ido*j), output leg j
-// at k + l1*(j + ip*i), 0 <= k < l1, ----
-
-// 0 <= i < ido; the twiddles depend on i and j only. From the second pass on the lanes run along k:
-// consecutive elements with one and the same twiddle. Segment loads and stores occur in the first
-// and last pass only and stay at LMUL 1: larger groups cost more than their share on several cores.
-// The price of a register group does not depend on the number of its active lanes, so loops of a
-// single vector use one register. cnt: the most lanes that they need at once
-template<typename T0>
-POCKETFFT_RVV_INLINE bool one_register(size_t cnt)
+// All lanes have the same twiddle factors.
+template<typename R, typename Butterfly, typename In, typename Out, typename Twiddles>
+POCKETFFT_RVV_INLINE void run_lanes(const Butterfly &butterfly, size_t lanes, const In &in,
+    const Out &out, const Twiddles &twiddles)
   {
-  return cnt <= vector_ops<T0, 1>::vlmax();
-  }
-// lanes along the twiddles: at most a chunk of them at once
-template<typename T0>
-POCKETFFT_RVV_INLINE bool one_register_tw(size_t cnt)
-  {
-  return one_register<T0>(min_size(cnt, size_t(twiddle_chunk<T0>())));
-  }
-// first pass (l1 = 1): lanes along i; from interleaved numbers or separate arrays
-template<typename R, bool swap>
-POCKETFFT_RVV_INLINE in_interleaved<R, swap> lanes_from(const in_interleaved<R, swap> &a, size_t i)
-  {
-  return {a.p + 2 * i, a.leg};
-  }
-template<typename R>
-POCKETFFT_RVV_INLINE in_split<R> lanes_from(const in_split<R> &a, size_t i)
-  {
-  return {a.r + i, a.i + i, a.leg};
-  }
-template<typename T0, typename BF, typename In>
-POCKETFFT_RVV_TARGET void pass_first(
-    const BF bf, size_t ido, const In in, T0 *qr, T0 *qi, const twiddle_table<T0> tw)
-  {
-  using R = vector_ops<T0, 1>;
-  const size_t C = size_t(twiddle_chunk<T0>());
-  const ptrdiff_t bo = ptrdiff_t(bf.ip * sizeof(T0));
-  for (size_t i = 0; i < ido; i += C)
+  for (size_t k = 0, vl; k < lanes; k += vl)
     {
-    const T0 *w = tw.chunk(i);
-    for (size_t l = i, vl, end = min_size(i + C, ido); l < end; l += vl, w += vl)
+    vl = R::setvl(lanes - k);
+    butterfly.run(
+        butterfly_io<R, In, Out, Twiddles>{vl, in.from_lane(k), out.from_lane(k), twiddles});
+    }
+  }
+
+// The lanes run along i and have twiddle factors of their own.
+template<typename R, typename T0, typename Butterfly, typename In>
+POCKETFFT_RVV_INLINE void run_lanes_along_i(const Butterfly &butterfly, size_t ido, const In &in,
+    const out_split_strided<R> &out, const twiddle_table<T0> &twiddles)
+  {
+  const size_t chunk = size_t(twiddle_chunk<T0>());
+  for (size_t begin = 0; begin < ido; begin += chunk)
+    {
+    const T0 *w = twiddles.chunk(begin);
+    for (size_t i = begin, vl, end = min_size(begin + chunk, ido); i < end; i += vl, w += vl)
       {
-      vl = R::setvl(end - l);
-      const butterfly_io<R, In, out_split_strided<R>, twiddle_per_lane<T0>> c{
-          vl, lanes_from(in, l), {qr + bf.ip * l, qi + bf.ip * l, 1, bo}, {w}};
-      bf.run(c);
+      vl = R::setvl(end - i);
+      butterfly.run(butterfly_io<R, In, out_split_strided<R>, twiddle_per_lane<T0>>{
+          vl, in.from_lane(i), out.from_lane(i), {w}});
       }
     }
   }
-template<typename R, typename T0, typename BF, typename Tw>
-POCKETFFT_RVV_INLINE void pass_middle_row(
-    const BF bf, size_t ido, size_t l1, const T0 *pr, const T0 *pi, T0 *qr, T0 *qi, const Tw &tw)
+
+// ---- passes ----
+
+// Interleaved numbers occur only at the two ends of a transform: pass_first can read them, and
+// pass_last writes them. These two use single registers for all radices, because several cores
+// charge segment loads and stores of a group more than their share.
+
+// The first pass; in: in_interleaved or in_split
+template<typename T0, typename Butterfly, typename In>
+POCKETFFT_RVV_TARGET void pass_first(const Butterfly butterfly, size_t ido, const In in, T0 *out_re,
+    T0 *out_im, const twiddle_table<T0> twiddles)
   {
-  for (size_t k = 0, vl; k < l1; k += vl)
-    {
-    vl = R::setvl(l1 - k);
-    const butterfly_io<R, in_split<R>, out_split<R>, Tw> c{
-        vl, {pr + k, pi + k, ptrdiff_t(l1 * ido)}, {qr + k, qi + k, ptrdiff_t(l1)}, tw};
-    bf.run(c);
-    }
+  using R = vector_ops<T0, 1>;
+  const out_split_strided<R> out{out_re, out_im, 1, ptrdiff_t(butterfly.ip)};
+  run_lanes_along_i<R>(butterfly, ido, in, out, twiddles);
   }
-template<typename R, typename T0, typename BF>
-POCKETFFT_RVV_INLINE void pass_middle_with(const BF bf, size_t ido, size_t l1, const T0 *pr,
-    const T0 *pi, T0 *qr, T0 *qi, const twiddle_table<T0> &tw)
+
+// A pass between separate arrays, with lanes along k. Those for i begin l1*i elements after those
+// for 0 in the input, and l1*ip*i elements in the output. pass_middle_with() uses the registers R,
+// and pass_middle() chooses them.
+template<typename R, typename T0, typename Butterfly>
+POCKETFFT_RVV_INLINE void pass_middle_with(const Butterfly &butterfly, size_t ido, size_t l1,
+    const T0 *in_re, const T0 *in_im, T0 *out_re, T0 *out_im, const twiddle_table<T0> &twiddles)
   {
-  pass_middle_row<R>(bf, ido, l1, pr, pi, qr, qi, twiddle_none());
+  const in_split<R> in{in_re, in_im, ptrdiff_t(l1 * ido)};
+  const out_split<R> out{out_re, out_im, ptrdiff_t(l1)};
+  run_lanes<R>(butterfly, l1, in, out, twiddle_none());
   for (size_t i = 1; i < ido; ++i)
-    pass_middle_row<R>(bf, ido, l1, pr + l1 * i, pi + l1 * i, qr + l1 * bf.ip * i,
-        qi + l1 * bf.ip * i, load_twiddles<BF, T0>::get(tw.at(i)));
+    run_lanes<R>(butterfly, l1, in.from_lane(l1 * i), out.from_lane(l1 * butterfly.ip * i),
+        load_twiddles(butterfly, twiddles.at(i)));
   }
-template<typename T0, typename BF>
-POCKETFFT_RVV_TARGET void pass_middle(const BF bf, size_t ido, size_t l1, const T0 *pr,
-    const T0 *pi, T0 *qr, T0 *qi, const twiddle_table<T0> tw)
+template<typename T0, typename Butterfly>
+POCKETFFT_RVV_TARGET void pass_middle(const Butterfly butterfly, size_t ido, size_t l1,
+    const T0 *in_re, const T0 *in_im, T0 *out_re, T0 *out_im, const twiddle_table<T0> twiddles)
   {
-  if ((BF::lmul == 1) || one_register<T0>(l1))
-    pass_middle_with<vector_ops<T0, 1>>(bf, ido, l1, pr, pi, qr, qi, tw);
+  if ((Butterfly::lmul == 1) || one_register<T0>(l1))
+    pass_middle_with<vector_ops<T0, 1>>(butterfly, ido, l1, in_re, in_im, out_re, out_im, twiddles);
   else
-    pass_middle_with<vector_ops<T0, BF::lmul>>(bf, ido, l1, pr, pi, qr, qi, tw);
+    pass_middle_with<vector_ops<T0, Butterfly::lmul>>(
+        butterfly, ido, l1, in_re, in_im, out_re, out_im, twiddles);
   }
-// inner pass with a k loop much shorter than the vectors: lanes along i, strided
-template<typename R, typename T0, typename BF>
-POCKETFFT_RVV_INLINE void pass_middle_strided_with(const BF bf, size_t ido, size_t l1, const T0 *pr,
-    const T0 *pi, T0 *qr, T0 *qi, const twiddle_table<T0> &tw)
+
+// The same with lanes along i
+template<typename R, typename T0, typename Butterfly>
+POCKETFFT_RVV_INLINE void pass_middle_strided_with(const Butterfly &butterfly, size_t ido,
+    size_t l1, const T0 *in_re, const T0 *in_im, T0 *out_re, T0 *out_im,
+    const twiddle_table<T0> &twiddles)
   {
-  const size_t C = size_t(twiddle_chunk<T0>());
-  const ptrdiff_t bi = ptrdiff_t(l1 * sizeof(T0)), bo = bi * ptrdiff_t(bf.ip);
-  for (size_t k = 0; k < l1; ++k, ++pr, ++pi, ++qr, ++qi)
-    for (size_t i = 0; i < ido; i += C)
-      {
-      const T0 *w = tw.chunk(i);
-      for (size_t l = i, vl, end = min_size(i + C, ido); l < end; l += vl, w += vl)
-        {
-        vl = R::setvl(end - l);
-        const size_t p = l1 * l, q = p * bf.ip;
-        const butterfly_io<R, in_split_strided<R>, out_split_strided<R>, twiddle_per_lane<T0>> c{vl,
-            {pr + p, pi + p, ptrdiff_t(l1 * ido), bi}, {qr + q, qi + q, ptrdiff_t(l1), bo}, {w}};
-        bf.run(c);
-        }
-      }
+  for (size_t k = 0; k < l1; ++k, ++in_re, ++in_im, ++out_re, ++out_im)
+    {
+    const in_split_strided<R> in{in_re, in_im, ptrdiff_t(l1 * ido), ptrdiff_t(l1)};
+    const out_split_strided<R> out{out_re, out_im, ptrdiff_t(l1), ptrdiff_t(l1 * butterfly.ip)};
+    run_lanes_along_i<R>(butterfly, ido, in, out, twiddles);
+    }
   }
-template<typename T0, typename BF>
-POCKETFFT_RVV_TARGET void pass_middle_strided(const BF bf, size_t ido, size_t l1, const T0 *pr,
-    const T0 *pi, T0 *qr, T0 *qi, const twiddle_table<T0> tw)
+template<typename T0, typename Butterfly>
+POCKETFFT_RVV_TARGET void pass_middle_strided(const Butterfly butterfly, size_t ido, size_t l1,
+    const T0 *in_re, const T0 *in_im, T0 *out_re, T0 *out_im, const twiddle_table<T0> twiddles)
   {
-  if ((BF::lmul == 1) || one_register_tw<T0>(ido))
-    pass_middle_strided_with<vector_ops<T0, 1>>(bf, ido, l1, pr, pi, qr, qi, tw);
+  if ((Butterfly::lmul == 1) || one_register_tw<T0>(ido))
+    pass_middle_strided_with<vector_ops<T0, 1>>(
+        butterfly, ido, l1, in_re, in_im, out_re, out_im, twiddles);
   else
-    pass_middle_strided_with<vector_ops<T0, BF::lmul>>(bf, ido, l1, pr, pi, qr, qi, tw);
+    pass_middle_strided_with<vector_ops<T0, Butterfly::lmul>>(
+        butterfly, ido, l1, in_re, in_im, out_re, out_im, twiddles);
   }
-// last pass (ido = 1): separate arrays -> interleaved numbers
-template<typename T0, typename BF, typename Swap, typename Scale>
-POCKETFFT_RVV_TARGET void pass_last(
-    const BF bf, Swap, Scale, size_t l1, const T0 *pr, const T0 *pi, T0 *out, T0 fct)
+
+// The last pass, whose ido is 1. Swap: exchange real and imaginary parts; Scale: multiply by fct
+template<typename T0, typename Butterfly, typename Swap, typename Scale>
+POCKETFFT_RVV_TARGET void pass_last(const Butterfly butterfly, Swap, Scale, size_t l1,
+    const T0 *in_re, const T0 *in_im, T0 *out, T0 fct)
   {
   using R = vector_ops<T0, 1>;
-  for (size_t k = 0, vl; k < l1; k += vl)
-    {
-    vl = R::setvl(l1 - k);
-    const butterfly_io<R, in_split<R>, out_interleaved<R, Swap::value, Scale::value>, twiddle_none>
-        c{vl, {pr + k, pi + k, ptrdiff_t(l1)}, {out + 2 * k, ptrdiff_t(2 * l1), fct}, {}};
-    bf.run(c);
-    }
+  run_lanes<R>(butterfly, l1, in_split<R>{in_re, in_im, ptrdiff_t(l1)},
+      out_interleaved<R, Swap::value, Scale::value>{out, ptrdiff_t(2 * l1), fct}, twiddle_none());
   }
