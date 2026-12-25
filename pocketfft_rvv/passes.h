@@ -8,27 +8,6 @@
 using yes = std::true_type;
 using no = std::false_type;
 
-// the twiddles of a pass; legs: how many there are per lane
-template<typename T0>
-struct twiddle_table
-  {
-  const T0 *w;
-  size_t legs;
-  static size_t size(size_t legs, size_t ido)
-    {
-    const size_t C = size_t(twiddle_chunk<T0>());
-    return 2 * legs * ((ido + C - 1) & ~(C - 1));
-    }
-  POCKETFFT_RVV_INLINE const T0 *chunk(size_t i) const
-    {
-    return w + 2 * legs * i;
-    }  // i: first lane of a chunk
-  POCKETFFT_RVV_INLINE twiddle_shared<T0> at(size_t i) const
-    {
-    const size_t k = i & size_t(twiddle_chunk<T0>() - 1);
-    return {chunk(i - k) + k};
-    }
-  };
 template<typename BF, typename T>
 struct load_twiddles  // fixed radix: load them into registers
   {
