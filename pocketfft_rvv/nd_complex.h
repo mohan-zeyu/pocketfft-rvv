@@ -1,137 +1,150 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (C) 2026 the pocketfft-rvv authors
 //
-// Part of pocketfft_rvv.h: complex transforms, and transforms between real and complex numbers,
-// along one axis of an array.
+// Part of pocketfft_rvv.h: complex transforms, and transforms between real and complex numbers, of
+// all lines of an array along one axis. fwd: with exp(-2 pi i jk/n), otherwise with its conjugate.
+
+// ---- complex to complex ----
+
+// A group of lines in lock step. False, and nothing is done, if there is no plan for that.
+template<typename T0>
+bool c2c_rows(const complex_transform<T0> &transform, const line_group<cmplx<T0>, cmplx<T0>> &group,
+    T0 fct, bool fwd, scratch_memory<T0> &memory)
+  {
+  const complex_plan<T0> *const plan = transform.rows_plan();
+  if (plan == nullptr) return false;
+  const array_lines<const cmplx<T0>> in = group.in;
+  const array_lines<cmplx<T0>> out = group.out;
+  const size_t n = in.length, lanes = group.count;
+  T0 *const rows = memory.get(plan->rows_scratch(group.largest));
+  if (in.side_by_side() && out.side_by_side())
+    {
+    const ptrdiff_t number_bytes = sizeof(T0);
+    plan->transform_rows(in.row_address(0), in.stride / number_bytes, out.row_address(0),
+        out.stride / number_bytes, lanes, fct, fwd, rows);
+    return true;
+    }
+  // Other lines have to be transposed on both sides.
+  for (size_t k = 0; k < n; ++k)
+    gather_row(
+        rows + 2 * k * lanes, in.row_address(k), in.row_address(k) + 1, in.line_stride, lanes);
+  plan->transform_rows_in_place(rows, lanes, fwd, rows + 2 * n * lanes);
+  typename complex_plan<T0>::row_index index(*plan, 0);
+  for (size_t k = 0; k < n; ++k, index.up())
+    write_complex_row(complex_row<T0>{out.row_address(k), out.line_stride},
+        rows + 2 * index.row() * lanes, lanes, fct, fct);
+  return true;
+  }
 
 template<typename T0>
 void c2c_lines(const cndarr<cmplx<T0>> &in, ndarr<cmplx<T0>> &out, size_t axis,
     const pocketfft_c<T0> &plan, T0 fct, bool fwd)
   {
-  const complex_transform<T0> &v(plan.rvv_plan());
-  const complex_line_plan<T0> &c(v.line_plan());
-  const size_t n = in.shape(axis), VL = lanes_per_register<T0>();
-  scratch_memory<T0> mem;
-  line_buffers<T0> buf;
-  line_pair<T0, 2, 2> a(in, out, axis, n, n < tuning::registers_of_a_long_line() * VL ? 2 * VL : 0);
-  while (a.next())
-    {
-    const array_lines<T0, 2> x(a.in()), y(a.out());
-    const size_t cnt = a.cnt();
-    const complex_plan<T0> *r = a.together() ? v.rows_plan() : nullptr;
-    if (r != nullptr)
-      {
-      T0 *const s = mem.get(r->rows_scratch(a.most));
-      const T0 *p = x.address(0);
-      T0 *q = y.address(0);
-      if (a.adjacent())
-        {
-        r->transform_rows(
-            p, x.st / ptrdiff_t(sizeof(T0)), q, y.st / ptrdiff_t(sizeof(T0)), cnt, fct, fwd, s);
-        continue;
-        }
-      for (size_t m = 0; m < n; ++m)
-        gather_row(s + 2 * m * cnt, bytes_after<T0>(p, ptrdiff_t(m) * x.st),
-            bytes_after<T0>(p, ptrdiff_t(m) * x.st) + 1, x.ls, cnt);
-      r->transform_rows_in_place(s, cnt, fwd, s + 2 * n * cnt);
-      typename complex_plan<T0>::row_index k(*r, 0);
-      for (size_t m = 0; m < n; ++m, k.up())
-        write_complex_row(complex_row<T0>{bytes_after<T0>(q, ptrdiff_t(m) * y.st), y.ls},
-            s + 2 * k.row() * cnt, cnt, fct, fct);
-      continue;
-      }
-    T0 *const s = mem.get(c.scratch_size());
-    one_by_one(x, y, 0, cnt, buf,
-        [&](const T0 *p, T0 *q) { c.transform({p, nullptr, nullptr}, q, fct, fwd, s); });
-    }
+  const complex_transform<T0> &transform = plan.rvv_plan();
+  const complex_line_plan<T0> &line_plan = transform.line_plan();
+  const size_t n = in.shape(axis), vector_lanes = lanes_per_register<T0>();
+  // Short lines are transposed if there are two vectors of them.
+  const size_t longest = tuning::registers_of_a_long_line() * vector_lanes;
+  const size_t min_transposed = n < longest ? 2 * vector_lanes : 0;
+  line_groups<cmplx<T0>, cmplx<T0>> groups(
+      in, out, axis, {/*scratch_rows=*/n, /*min_lines=*/1, min_transposed, /*slow_lines=*/false});
+  scratch_memory<T0> memory;
+  const auto rows = [&](const line_group<cmplx<T0>, cmplx<T0>> &group)
+  { return c2c_rows(transform, group, fct, fwd, memory); };
+  const auto line = [&](const T0 *from, T0 *to, T0 *scratch)
+  { line_plan.transform({from, nullptr, nullptr}, to, fct, fwd, scratch); };
+  transform_lines(groups, memory, line_plan.scratch_size(), rows, line);
   }
-// what the generic functions below do with a plan for lines side by side (a lambda cannot be
-// generic in C++11)
+
+// ---- between real and complex numbers ----
+
+// What to do with a group of lines and a plan for rows: r2c_rows{...}(plan). A function object with
+// a template, because a lambda cannot be one in C++11. conj: the spectrum is conjugated.
 template<typename T0>
 struct r2c_rows
   {
-  const array_lines<T0, 1> &x;
-  const array_lines<T0, 2> &y;
-  size_t cnt, most;
+  const line_group<T0, cmplx<T0>> &group;
   T0 fct;
-  bool cj;
-  scratch_memory<T0> &mem;
-  template<typename P>
-  void operator()(const P &p) const
+  bool conj;
+  scratch_memory<T0> &memory;
+
+  template<typename Plan>
+  void operator()(const Plan &plan) const
     {
-    p.forward_rows(x.address(0), x.st, x.ls, complex_rows<T0>{y.address(0), y.st, y.ls}, cnt, fct,
-        cj, mem.get(p.rows_scratch(most)));
+    const array_lines<const T0> &in = group.in;
+    const array_lines<cmplx<T0>> &out = group.out;
+    const complex_rows<T0> spectrum{out.row_address(0), out.stride, out.line_stride};
+    plan.forward_rows(in.row_address(0), in.stride, in.line_stride, spectrum, group.count, fct,
+        conj, memory.get(plan.rows_scratch(group.largest)));
     }
   };
 template<typename T0>
 struct c2r_rows
   {
-  const array_lines<T0, 2> &x;
-  const array_lines<T0, 1> &y;
-  size_t cnt, most;
+  const line_group<cmplx<T0>, T0> &group;
   T0 fct;
-  bool cj;
-  scratch_memory<T0> &mem;
-  template<typename P>
-  void operator()(const P &p) const
+  bool conj;
+  scratch_memory<T0> &memory;
+
+  template<typename Plan>
+  void operator()(const Plan &plan) const
     {
-    p.backward_rows(complex_rows<const T0>{x.address(0), x.st, x.ls}, y.address(0), y.st, y.ls, cnt,
-        fct, cj, mem.get(p.rows_scratch(most)));
+    const array_lines<const cmplx<T0>> &in = group.in;
+    const array_lines<T0> &out = group.out;
+    const complex_rows<const T0> spectrum{in.row_address(0), in.stride, in.line_stride};
+    plan.backward_rows(spectrum, out.row_address(0), out.stride, out.line_stride, group.count, fct,
+        conj, memory.get(plan.rows_scratch(group.largest)));
     }
   };
-// real -> complex (fwd: exp(-...)) along one axis
+
+// n: the length of the real lines
+template<typename T0>
+lock_step_conditions conditions_for_real_lines(const real_transform<T0> &transform, size_t n)
+  {
+  const size_t min_lines = (n & 1) != 0 ? tuning::min_lines_for_small_gain() : 1;
+  const size_t min_transposed = transform.min_lines(tuning::max_real_length<T0>());
+  return {/*scratch_rows=*/n / 2 + 1, min_lines, min_transposed, /*slow_lines=*/false};
+  }
+
 template<typename T0>
 void r2c_lines(const cndarr<T0> &in, ndarr<cmplx<T0>> &out, size_t axis,
     const pocketfft_r<T0> &plan, T0 fct, bool fwd)
   {
-  const real_transform<T0> &v(plan.rvv_plan());
-  const size_t n = in.shape(axis), h = n / 2;
-  scratch_memory<T0> mem;
-  line_buffers<T0> buf;
-  line_pair<T0, 1, 2> a(in, out, axis, h + 1, v.min_lines(tuning::max_real_length<T0>()));
-  while (a.next())
-    {
-    const array_lines<T0, 1> x(a.in());
-    const array_lines<T0, 2> y(a.out());
-    const size_t cnt = a.cnt();
-    if (a.together((n & 1) != 0 ? 4 : 1) &&
-        v.with_rows_plan(r2c_rows<T0>{x, y, cnt, a.most, fct, !fwd, mem}))
-      continue;
-    T0 *const s = mem.get(v.scratch_size());
-    one_by_one(x, y, 0, cnt, buf,
-        [&](const T0 *p, T0 *q)
-        {
-          T0 x0, xm = T0(0);
-          v.forward(p, q, x0, xm, fct, !fwd, s);
-          q[0] = x0;
-          q[1] = T0(0);
-          if ((n & 1) == 0)
-            {
-            q[2 * h] = xm;
-            q[2 * h + 1] = T0(0);
-            }
-        });
-    }
+  const real_transform<T0> &transform = plan.rvv_plan();
+  const size_t n = in.shape(axis);
+  line_groups<T0, cmplx<T0>> groups(in, out, axis, conditions_for_real_lines(transform, n));
+  scratch_memory<T0> memory;
+  const auto rows = [&](const line_group<T0, cmplx<T0>> &group)
+  { return transform.with_rows_plan(r2c_rows<T0>{group, fct, !fwd, memory}); };
+  const auto line = [&](const T0 *from, T0 *to, T0 *scratch)
+  {
+    T0 first, middle = T0(0);  // X[0] and, for even n, X[n/2] are real
+    transform.forward(from, to, first, middle, fct, !fwd, scratch);
+    to[0] = first;
+    to[1] = T0(0);
+    if ((n & 1) == 0)
+      {
+      to[n] = middle;
+      to[n + 1] = T0(0);
+      }
+  };
+  transform_lines(groups, memory, transform.scratch_size(), rows, line);
   }
+
 template<typename T0>
 void c2r_lines(const cndarr<cmplx<T0>> &in, ndarr<T0> &out, size_t axis,
     const pocketfft_r<T0> &plan, T0 fct, bool fwd)
   {
-  const real_transform<T0> &v(plan.rvv_plan());
-  const size_t n = out.shape(axis), h = n / 2;
-  scratch_memory<T0> mem;
-  line_buffers<T0> buf;
-  line_pair<T0, 2, 1> a(in, out, axis, h + 1, v.min_lines(tuning::max_real_length<T0>()));
-  while (a.next())
-    {
-    const array_lines<T0, 2> x(a.in());
-    const array_lines<T0, 1> y(a.out());
-    const size_t cnt = a.cnt();
-    if (a.together((n & 1) != 0 ? 4 : 1) &&
-        v.with_rows_plan(c2r_rows<T0>{x, y, cnt, a.most, fct, fwd, mem}))
-      continue;
-    T0 *const s = mem.get(v.scratch_size());
-    one_by_one(x, y, 0, cnt, buf, [&](const T0 *p, T0 *q)
-        { v.backward(p, p[0], ((n & 1) == 0) ? p[2 * h] : T0(0), q, fct, fwd, s); });
-    }
+  const real_transform<T0> &transform = plan.rvv_plan();
+  const size_t n = out.shape(axis);
+  line_groups<cmplx<T0>, T0> groups(in, out, axis, conditions_for_real_lines(transform, n));
+  scratch_memory<T0> memory;
+  const auto rows = [&](const line_group<cmplx<T0>, T0> &group)
+  { return transform.with_rows_plan(c2r_rows<T0>{group, fct, fwd, memory}); };
+  const auto line = [&](const T0 *from, T0 *to, T0 *scratch)
+  {
+    const T0 middle = (n & 1) == 0 ? from[n] : T0(0);
+    transform.backward(from, from[0], middle, to, fct, fwd, scratch);
+  };
+  transform_lines(groups, memory, transform.scratch_size(), rows, line);
   }

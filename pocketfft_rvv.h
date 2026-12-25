@@ -90,9 +90,11 @@ struct ExecR2R;
 
 namespace rvv
   {
+#include "pocketfft_rvv/array_lines.h"
 #include "pocketfft_rvv/arrays.h"
 #include "pocketfft_rvv/nd_complex.h"
 #include "pocketfft_rvv/nd_real.h"
+#include "pocketfft_rvv/nd_cosine.h"
 #include "pocketfft_rvv/entry.h"
   }  // namespace rvv
 
