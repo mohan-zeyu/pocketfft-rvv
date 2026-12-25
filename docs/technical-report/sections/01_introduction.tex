@@ -43,10 +43,10 @@ which always works with four lanes~\cite{pffft}; and juFFTe, a Fortran library~\
 \item \textbf{Whole calls are fast.} What counts is a call of \code{numpy.fft}, \code{torch.fft} or
   \code{scipy.fft} with its plan, its copies and its memory traffic.
 \item \textbf{One program for every processor.} Vector registers of any length from 128 bits on, and
-  processors without vectors; no build option.
+  processors without vectors.
 \item \textbf{Nothing changes for anyone else.} The interface stays. On other architectures the
   preprocessor produces upstream's text.
-\item \textbf{The accuracy of the scalar code, or better.}
+\item \textbf{Results as accurate as those of the scalar code.}
 \item \textbf{Code that others can maintain.} Every butterfly is written once, in C++11 with
   intrinsics instead of assembly, and nothing is tuned for a single core.
 \end{itemize}

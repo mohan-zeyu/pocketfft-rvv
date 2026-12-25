@@ -36,8 +36,7 @@ PyTorch on processors without Intel's MKL. On RISC-V it runs scalar code; only i
 can leave several lines at once to the vectors of the compiler. This report describes an engine for
 pocketfft that uses the RISC-V Vector extension. It transforms single lines, columns, images, real
 data, cosine transforms and lengths with large prime factors with vector registers of any length.
-The interface stays the same, no build option is needed, and one program runs on processors with and
-without vectors.
+The interface stays the same, and one program runs on processors with and without vectors.
 
 Estimated from the published costs of instructions on four cores, a call of \code{numpy.fft} takes
 \numpyLow{} to \numpyHigh{} times fewer cycles than with the scalar code, a call of \code{torch.fft}
