@@ -1,0 +1,147 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+\section{Performance}\label{sec:performance}
+
+\subsection{How the cycles are estimated, and how far to trust them}\label{sec:method}
+
+A benchmark makes the calls that NumPy, PyTorch and SciPy make: the same functions, arrays and axes, and a new plan where
+the library makes one. It runs in the emulator, and a plugin charges every executed vector instruction what it costs on one
+of the four cores (\figref{fig:estimate}, \tabref{tab:cores}). The sum of all costs is the estimate. ``Scalar code'' is
+always upstream's code compiled without vectors by the same compiler. If no compiler is named, it is
+clang~\clangVersion{} with \code{-O3}, with vectors for the whole program.
+
+\begin{figure}[!htbp]\centering
+\diagram{estimate}
+\caption{Estimated cycles are the sum of measured instruction costs. They contain no waiting for memory; for calls that
+depend on it, a timing simulation gives a second opinion.}\label{fig:estimate}
+\end{figure}
+
+\begin{caveat}[What an estimate can say]
+\small
+\begin{itemize}
+\item It adds costs as if instructions never overlapped. If memory accesses, vector arithmetic and scalar instructions
+  overlapped perfectly, the gains would be larger: \overlapNumpyLow{} to \overlapNumpyHigh{} instead of \numpyLow{} to
+  \numpyHigh{} for \code{numpy.fft}. The report gives the cautious number.
+\item The costs of scalar instructions are assumptions. If each of them cost \scalarDiscount{} less, the engine would still be
+  ahead in the mean of every group on every core, by a factor of \discountedLow{} or more.
+\item It is better at ranking two versions of vector code than at comparing vector code with scalar code, and it knows
+  neither latencies nor cache misses.
+\item Measurements on chips show a smaller gain from separate arrays than the model does: none on the X60 and the X100, a clear
+  one on the C920v2~\cite{seibel}. The other gains come from the order of the loops, the plans and the memory traffic, and do
+  not depend on this.
+\end{itemize}
+\end{caveat}
+
+The estimates cover registers of 128 and 256 bits, because nobody has published costs of a processor with RVV~1.0 and longer
+registers. At 512 bits a line of 65,536 points executes \instructionsLong{} times fewer instructions than the scalar code; at
+256 bits it is \instructionsMedium{} and at 128 bits \instructionsShort{}. What this is worth in time depends on the
+processor.
+
+\subsection{Calls of NumPy, PyTorch and SciPy}\label{sec:calls}
+
+\begin{figure}[!htbp]\centering
+\plot{all_calls}
+\caption{In all groups and on all four cores the engine is faster in the mean, by a factor of \groupLow{} to \groupHigh{}. Each
+point is one of \callsAll{} calls; the black lines are the geometric means of the groups. NumPy and PyTorch make a plan in
+every call, SciPy keeps 16 plans.}\label{fig:calls}
+\src{\file{results/cycles.csv}}
+\end{figure}
+
+\figref{fig:calls} shows all calls that were estimated: single lines of 1 to 65,536 points, arrays of short and long rows,
+columns, images, and primes. The gain is larger on the two cores with registers of 256 bits.
+
+\paragraph{One line} From 16 points on, the gain grows with the length up to about 4,000 points
+(\figref{fig:length}). Single precision gains \floatMoreLow{} to \floatMoreHigh{} times as much as double precision (1,024
+points), because a register holds twice as many numbers. A call that makes its own plan gains about as much as the transform alone, and for the shortest lines more,
+because the plan is calculated with vectors, too. Lengths with large prime factors gain most among the single lines: up to
+\primesHigh{} times.
+
+\begin{figure}[!htbp]\centering
+\plot{speed_by_length}
+\caption{The gain of a single line grows with its length, and single precision gains almost twice as much as double
+precision. Lengths are powers of two. Vertical axis: times as fast as the scalar code, estimated
+cycles.}\label{fig:length}
+\src{\file{results/cycles.csv}}
+\end{figure}
+
+\paragraph{Arrays} Columns gain more than single lines, because they need no transposition and fill every register: a
+transform of \mbox{1,024 \x\ 64} points along the first axis is \columnsNumpyLow{} to \columnsNumpyHigh{} times as fast. An
+array of \mbox{100 \x\ 64 \x\ 3} points along the middle axis gains less (\threeLinesLow{} to \threeLinesHigh{}), because NumPy
+hands over its lines three at a time, which is too few for lock step on most cores.
+
+\paragraph{PyTorch and SciPy} Images with many channels are the best case. A layer of a vision model that transforms
+\mbox{4 \x\ 14 \x\ 14 \x\ 384} numbers along two short axes is \layerLow{} to \layerHigh{} times as fast. The cosine and sine
+transforms of SciPy gain \scipyLow{} to \scipyHigh{} times in the mean.
+
+\subsection{What the time is spent on}\label{sec:where}
+
+\begin{figure}[!htbp]\centering
+\plot{where_cycles_go}
+\caption{The engine replaces nearly all scalar work, and loads and stores remain the largest part of what is left. Upper bars:
+scalar code; lower bars: engine.}\label{fig:where}
+\src{\file{results/cycles.csv}}
+\end{figure}
+
+In these calls the scalar code spends its cycles on one number at a time (\figref{fig:where}). With the engine, vector and
+scalar memory accesses together take \memoryShareLow{} to \memoryShareHigh{} of the cycles, and arithmetic
+\arithmeticShareLow{} to \arithmeticShareHigh{}. This is why the format in memory and the number of passes over the data count
+for more than the arithmetic of the butterflies.
+
+\subsection{Long lines and columns}\label{sec:memory}
+
+For data that do not fit the caches, waiting decides, and the estimates do not contain it. \figref{fig:memory} shows the same
+calls of \code{numpy.fft.fft} in gem5~\cite{gem5}, a simulator that knows caches, prefetchers and DRAM. The machines are generic cores
+with the register and cache sizes of the X60 (in order) and of the C920v2 (out of order).
+
+\begin{figure}[!htbp]\centering
+\plot{memory_bound_calls}
+\caption{With caches and DRAM simulated, the engine is \simulatedLow{} to \simulatedHigh{} times as fast for long lines and
+columns, and it moves \trafficLow{} to \trafficHigh{} of the bytes. Percentages: engine relative to scalar
+code.}\label{fig:memory}
+\src{\file{results/gem5.csv}}
+\end{figure}
+
+The scalar code copies each column out of the array and back. The engine transforms a group of columns in place of that and
+uses every cache line that it loads. For a long line the matrix of \secref{sec:long} takes the place of passes over the whole
+line. With half the memory bandwidth, the factors for the machine in order with prefetching are \halfBandwidthLow{} to
+\halfBandwidthHigh{} instead of \fullBandwidthLow{} to \fullBandwidthHigh{}.
+
+The best width of a group of columns depends on the caches. For more than \narrowRows{} rows, groups of \wideBytes{} bytes were
+faster than narrow ones on every simulated machine with a prefetcher, by up to \widthGainHigh{}. For exactly
+\narrowRows{} rows they were \widthInOrder{} faster in order and up to \widthOutOfOrder{} slower out of order. The engine changes the
+width there; a board has to confirm it.
+
+\subsection{Compilers}\label{sec:compilers}
+
+GCC~\gccVersion{} and clang~\clangVersion{} make equally fast code of the engine: over the groups of \tabref{tab:compilers}, the means of
+their cycles differ by at most \compilerDifference{}. The table also answers the question whether a compiler could do this work
+alone. If clang compiles upstream's code for V, it uses vectors, and pocketfft transforms several lines at once. This code still
+takes \compilerLow{} to \compilerHigh{} times as many cycles as the engine in the mean. On the C920v2 it is faster than the engine in
+\compilerAhead{} of \callsTotal{} calls, by up to \compilerAheadBy{}.
+
+\begin{table}[!htbp]\centering\small
+\caption{The gain is the same with both compilers, and larger than what a compiler achieves with upstream's code. Times fewer
+cycles with the engine, geometric means.}\label{tab:compilers}
+\tabin{compilers}
+\end{table}
+
+\subsection{What is not faster}\label{sec:slower}
+
+\begin{figure}[!htbp]\centering
+\plot{slower_calls}
+\caption{\slowerAll{} of \callsTotal{} calls take more cycles than the scalar code on at least one core: transforms of a few
+points, and small arrays of odd or very short lines. No other call was slower.}\label{fig:slower}
+\src{\file{results/cycles.csv}}
+\end{figure}
+
+A transform of a few points contains little arithmetic, and most of the work is around it. If its plan exists already, the
+scalar code is faster by up to \slowerCycles{} cycles in a call (\figref{fig:slower}). NumPy, which makes a plan in every call, gains
+from 8 points on. Arrays of exactly eight very short rows lose a little, because the call of the public function costs more than
+these transforms. Odd lengths gain least on cores with registers of 128 bits.
+
+\subsection{Size of the code}\label{sec:size}
+
+The speed has a price. Every pass exists once for each format that it reads and writes, for two types and for eight kinds of
+butterflies. With the engine, the FFT module of Ubuntu's NumPy grows from \moduleBefore{} to \moduleAfter{} bytes, to
+\moduleGrowth{} times its size, and GCC~\gccVersion{} with \code{-O2} needs \compileAfter{} instead of \compileBefore{} seconds for a
+module that uses as much. There is no switch for a smaller engine; only leaving it out as a whole is possible.

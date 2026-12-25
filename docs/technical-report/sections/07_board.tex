@@ -1,0 +1,43 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+\section{Measuring on a board, and limits of this work}\label{sec:board}
+
+\subsection{One command}\label{sec:command}
+
+No RISC-V board was available. On one, this command makes all calls of \secref{sec:calls} with the scalar code and with the engine
+and prints the measured factors beside the estimated ones:
+\begin{lstlisting}
+RV_GXX=g++-14 RV_CLANGXX=clang++-19 python3 bench/board.py --core x60
+\end{lstlisting}
+It needs Linux 6.5 or later, a processor with V~1.0, one of the two compilers, and a clock that does not change. The documents describe
+the preparations (\file{docs/hardware-run-guide.md}). Suitable processors are the SpacemiT K1 (X60: in order, closest to the cost model),
+the SpacemiT K3 (X100: here segment accesses cost most) and the SG2044 (C920v2: registers of 128 bits, the smallest gains in the
+estimates). The Allwinner D1, the TH1520 and the SG2042 have the draft version of V and run the scalar code.
+
+\subsection{Questions for a board}\label{sec:questions}
+
+\begin{enumerate}
+\item \textbf{How much faster are whole calls?} This replaces all estimates of this report.
+\item \textbf{What are separate arrays worth?} Published measurements see less in them than the model does.
+\item \textbf{How good is the prefetcher?} It decides whether strips of \wideBytes{} bytes are right for long lines, and from which
+  length on a line should be a matrix.
+\item \textbf{How wide should a group of columns be?} The simulated machines disagree about arrays of \narrowRows{} rows.
+\item \textbf{Where does lock step end?} The limits for lines that lie one after the other come from the model.
+\end{enumerate}
+
+Every one of these choices is a number in \file{pocketfft\_rvv/tuning.h}. The widths can be set on the compiler's command line for experiments.
+
+\subsection{Limits}\label{sec:limits}
+
+\begin{itemize}
+\item \textbf{Nothing has ever run on a RISC-V processor.} All speeds are estimates or simulations. The simulated machines are
+  generic, and no estimate covers several cores that share a cache. The checks ran in an emulator whose processors follow the
+  specification; a real one may have errors of its own.
+\item \textbf{The engine is large.} NumPy's FFT module grows from \moduleBefore{} to \moduleAfter{} bytes and takes \compileAfter{}
+  instead of \compileBefore{} seconds to compile (\secref{sec:size}). There is no switch for a smaller engine.
+\item \textbf{The last bits differ} from those of the scalar code, and a single line can differ in them from the same
+  line in an array. A program that compares hashes of spectra will notice.
+Two processors with different register lengths can choose different algorithms for a length with a large prime
+  factor, so the last bits can differ between them, too.
+\item \textbf{Not supported} are \code{long double}, half precision, and the subsets of V for embedded processors.
+\end{itemize}

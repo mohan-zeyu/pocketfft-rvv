@@ -1,0 +1,189 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+\section{Design}\label{sec:design}
+
+\subsection{Structure}\label{sec:structure}
+
+The public functions and the plan classes of pocketfft stay what they are. Where a transform begins, a hook asks the
+engine to do the work. The engine consists of layers (\figref{fig:structure}).
+
+\begin{figure}[!htbp]\centering
+\diagram{structure}
+\caption{Each layer has one task and uses only the layers below it. \tabref{tab:files} in the appendix lists the
+files.}\label{fig:structure}
+\end{figure}
+
+A butterfly is arithmetic on vectors and nothing else. It asks its surroundings for leg $j$ and hands leg $j$ back. The
+surroundings know how the numbers lie in memory and where the twiddle factors come from. The compiler puts both together,
+so one source serves single lines, lines in lock step, and both formats of complex numbers. There is also only one
+direction: the backward transform is the forward one with real and imaginary parts exchanged on both sides, which costs
+nothing where they are in different registers.
+
+Every number that chooses an algorithm or limits a size stands in one file,
+\file{pocketfft\_rvv/tuning.h}, with its unit and its reason.
+
+\subsection{One line}\label{sec:line}
+
+\begin{figure}[!htbp]\centering
+\diagram{line}
+\caption{Only the first pass reads interleaved numbers, and only the last one writes them. All passes between them use
+plain loads and stores on separate arrays of real and imaginary parts.}\label{fig:line}
+\end{figure}
+
+\paragraph{Two formats} Callers store complex numbers interleaved. Segment instructions take them apart and put them
+together again, but they are expensive. So the engine uses them at the two ends of a line only (\figref{fig:line}). In
+between, real and imaginary parts are in separate arrays.
+
+\paragraph{Order of the numbers} Every pass reads one array and writes another one, in the order of \figref{fig:passes},
+which is known as Stockham's~\cite{vanloan}. The result comes out in natural order, and no pass has to rearrange anything.
+From the second pass on, the lanes of a register are butterflies with the same twiddle factor, which stays in scalar
+registers. In the first pass each lane has a twiddle factor of its own, and the results are stored with strides. Later
+passes do the same where the other way would leave most lanes empty.
+
+\paragraph{Order of the factors} Factors 8 and 4 come first, then the odd ones from the largest to the smallest, and a
+single 2 last. So the second pass already fills as many lanes as possible.
+
+\paragraph{Register groups} The butterflies of radix 2, 3 and 4 use groups of two registers. The others need the registers
+for themselves. A loop whose elements fit one register uses one, because on most cores the price of a group does not
+depend on how full it is.
+
+\subsection{Long lines}\label{sec:long}
+
+A line of \longPoints{} points in double precision takes \longBytes{}, and with the scratch arrays of the passes four times
+that: a small L2 cache of \smallCache{} is full. In a line of this length or more, every pass moves all numbers through main
+memory.
+
+So the engine treats such a line as a matrix with about $\sqrt n$ rows (\figref{fig:matrix}). It transforms the columns,
+multiplies by twiddle factors, and transforms the rows. In both steps it works on strips that fit the cache, whose lines
+it transforms in lock step (\secref{sec:lockstep}). So the numbers go to main memory and back twice, no matter how many
+passes the transform has. This is the classical four-step algorithm~\cite{bailey}.
+
+\begin{figure}[!htbp]\centering
+\diagram{matrix}
+\caption{A long line is transformed as a matrix, and the order of the matrix in memory is what makes it fast: the first step
+writes it so that the second one reads it from front to back. Colours mark strips of columns.}\label{fig:matrix}
+\end{figure}
+
+How the matrix is stored between the steps decides about the speed. In a plain matrix, the rows of a strip would be
+spread over addresses about $\sqrt n$ elements apart. If $n$ is a power of two, these compete for a few places in the
+cache, and a prefetcher, which loads data in advance, hardly recognizes the pattern. So the first step writes the matrix in
+the order in which the second one reads it.
+
+Strips are \wideBytes{} bytes wide. In the simulation of a core that works in order and has a prefetcher, this takes
+\stripGainLow{} to \stripGainHigh{} less time than strips of \narrowBytes{} bytes. Without a prefetcher it takes up to
+\stripLoss{} more, because wide strips need more of the L2 cache.
+
+\subsection{Several lines in lock step}\label{sec:lockstep}
+
+If several lines are to be transformed, every lane can hold a line of its own. No number ever has to change its lane, and
+the vectors are full from the first pass to the last.
+
+\begin{figure}[!htbp]\centering
+\diagram{lockstep}
+\caption{In lock step, a register holds the same element of several lines (a). Scratch memory keeps real and imaginary parts
+close together (b), and finishing one block after the other keeps the work in the L1 cache (c).}\label{fig:lockstep}
+\end{figure}
+
+Element $k$ of all lines of a group is called a \emph{row} (\figref{fig:lockstep}). The passes work in place: after the
+first pass, which goes through all rows, the blocks are finished one after the other. The last pass writes every result to
+its place in the caller's array. The width of a group is chosen so that a visit to a cache line or a page uses all of it.
+
+Lines side by side, such as the columns of an array, are ready for lock step. If they fill more than half a register, the
+engine uses it. Lines one after the other have to be transposed on the way in and out. This pays for short lines only,
+because long ones fill the vectors by themselves. With double precision and registers of 256 bits, the engine transposes
+eight or more complex lines of fewer than \rowsComplex{} points, and real ones of up to \rowsReal{}. A length with a prime
+factor above \lockStepFactor{} is done line by line, as a pass in lock step costs $O(p)$ operations per number.
+
+NumPy asks a constant of the header from how many lines on it should hand over all of them in one call. Without vector code
+upstream's header says 1, which means never. The engine says \numpyLines{}.
+
+\subsection{Real numbers, cosines and sines}\label{sec:real}
+
+A real line of even length is read as half as many complex numbers (\figref{fig:real}). One more pass over the spectrum
+separates the transforms of the even and the odd elements and combines them. This replaces a second set of butterflies
+for real numbers, and it works for single lines and in lock step alike. A line of odd length begins with a pass over real
+numbers whose radix is its largest prime factor $p$. The spectrum of a real line repeats itself in mirror image, so the
+engine calculates only $(p+1)/2$ of the $p$ remaining transforms. Up to five points it uses plain formulas.
+
+\begin{figure}[!htbp]\centering
+\diagram{real}
+\caption{Real transforms are complex transforms of half the size, with one additional pass after them (even length) or
+before them (odd length). The way back is the mirror image.}\label{fig:real}
+\end{figure}
+
+Cosine, sine and Hartley transforms are real or complex transforms between two rearrangements. Element $k$ of the spectrum
+turns into two real numbers, each a sum of its real and imaginary part with two factors. In lock step, the last step of
+the real transform writes its results in this form at once, so these transforms need no further pass over the data.
+
+\subsection{Large prime factors}\label{sec:primes}
+
+For a length with a prime factor above 11 the engine estimates which of three ways is the cheapest:
+
+\begin{itemize}
+\item \textbf{Passes.} The general butterfly takes any odd radix $p$, with $O(p)$ operations per number.
+\item \textbf{Sums.} If the length itself is a prime, a single line gives the passes nothing to vectorize. Up to
+  \primeComplex{} points (\primeReal{} for real numbers) the engine evaluates the definition instead, a matrix times a
+  vector, with a lane for each result. Rader's order of the indices~\cite{rader} makes every row of the matrix a stretch of
+  one short table (\figref{fig:sums}).
+\item \textbf{Convolution.} Bluestein's algorithm~\cite{bluestein} turns the transform into a convolution of a convenient
+  length, a power of two times 1, 3, 5, 9 or 15.
+\end{itemize}
+
+\begin{figure}[!htbp]\centering
+\diagram{sums}
+\caption{Rader's order turns the irregular matrix of cosines into stretches of one table. Example: 11 points. The number $e$
+stands for $\cos(2\pi e/11)$; $e$ and $11-e$ have the same cosine. The sines have a table of the same kind.}\label{fig:sums}
+\end{figure}
+
+A sum of many numbers collects rounding errors. The engine therefore adds partial sums of \partialSum{} pairs first and then
+these sums (\secref{sec:rounding}).
+
+\subsection{Plans}\label{sec:plans}
+
+A plan is made for almost every call, so its tables are calculated with vectors, too. Sines and cosines come from
+polynomials for one eighth of the circle, with an argument of twice the usual precision; symmetry gives the rest. The table
+of a pass is the product of two much shorter tables, one complex multiplication for each entry.
+
+Tables consist of pieces of 1,024 bits, whatever the length of a register is. A plan that was made on one core therefore works
+on any other one. This matters for processors with two kinds of cores, such as the SpacemiT K3.
+
+\subsection{Memory and threads}\label{sec:threads}
+
+The scratch arrays of a line begin 1~KiB apart, counted modulo 4~KiB. Otherwise the real and imaginary parts of input and
+output would compete for the same places in the cache. Up to 4~KiB of scratch memory are on the stack. For more, each thread
+keeps one block of up to 1~MiB, because the C library would give the memory back to the system, and the system would map and
+clear its pages again for every call.
+
+A plan has no scratch memory, so threads can share it. Parts of a plan that only some calls need are made by the first
+thread that needs them. Which lines form a group does not depend on the number of threads, and therefore neither do the
+results, to the last bit. The exception is an array with fewer vectors of lines than threads.
+
+\subsection{One program for all processors}\label{sec:dispatch}
+
+\begin{figure}[!htbp]\centering
+\diagram{dispatch}
+\caption{One program serves processors with and without vectors: a file that is compiled for the baseline of a distribution
+contains the scalar code and the engine, and the first call decides.}\label{fig:dispatch}
+\end{figure}
+
+A file that is compiled for \code{rv64gc} gets the engine through an attribute on each of its functions
+(\figref{fig:dispatch}). The kernel tells the program whether it may use vectors. Some kernels also report V for the draft
+version 0.7.1, whose instructions differ. One \code{vsetvli} finds that out: the draft does not know the settings of V~1.0.
+The environment variable \code{POCKETFFT\_DISABLE\_RVV} selects the scalar code, which allows comparisons with one program.
+
+Three pitfalls cost time in this kind of code, and the source explains each of them where it matters. GCC does not inline a
+function without vectors into one with them, so every helper carries the attribute, too, and a check looks for calls that
+were missed. GCC~14 moves all loads of a butterfly to its beginning and all stores to its end, and then runs out of
+registers; an empty \code{asm} statement after each of them keeps the order. And the linker keeps one copy of a function that
+several files contain, even if they were compiled with different options. So the name of the engine's namespace contains its
+version and every option that changes a plan.
+
+\subsection{What was left out}\label{sec:leftout}
+
+\begin{itemize}
+\item \textbf{Permutations} within registers are slow on several cores, and this order of the loops does not need them.
+\item \textbf{Radix 16 and larger register groups:} there are not enough registers, or no gain in the model on any two cores.
+\item \textbf{Prefetching, non-temporal stores, assembly} would tie the code to one core.
+\item \textbf{Fixed register lengths} would let the compiler do more, but one program has to serve all processors.
+\item \textbf{Rader's algorithm with a fast convolution:} where a convolution pays, Bluestein's works for every length.
+\end{itemize}

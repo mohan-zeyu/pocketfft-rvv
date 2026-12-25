@@ -1,0 +1,69 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+\section{Integration}\label{sec:integration}
+
+\subsection{Replacing the header}\label{sec:header}
+
+A project takes the engine by replacing its copy of \file{pocketfft\_hdronly.h}, either by the single file in \file{dist/} or by the
+header with \file{pocketfft\_rvv.h} and the directory \file{pocketfft\_rvv/} beside it. No call changes. All functions and names that NumPy uses, also those of
+the inner namespace, are still there. Files and libraries with and without the engine, or with another version of it, can be parts
+of one program.
+
+Two options exist: \code{POCKETFFT\_NO\_RVV} leaves the engine out, and the environment variable \code{POCKETFFT\_DISABLE\_RVV}
+switches it off at the start of a program. One restriction comes from a compiler: GCC~14 cannot compile vector instructions
+together with link-time optimization, so the file needs \code{-fno-lto}.
+
+\subsection{An extension for an installed PyTorch}\label{sec:extension}
+
+PyTorch's FFT is part of one large library, which nobody wants to build again for a faster FFT. But PyTorch lets other
+libraries register kernels for its operators. The file in \file{pytorch/} does this for the three operators behind
+\code{torch.fft}, \code{torch.stft} and \code{torch.istft} (\figref{fig:extension}). A script compiles it for the PyTorch that is
+installed, and a program needs one more line to load it.
+
+\begin{figure}[!htbp]\centering
+\diagram{extension}
+\caption{The extension takes the place of PyTorch's FFT kernels without a new build of PyTorch. The arguments, the results and
+the errors are the same.}\label{fig:extension}
+\end{figure}
+
+The extension also does two things that PyTorch does not. It keeps plans: for each thread the last 16 of lines of up to
+65,536 points. And it lets several of PyTorch's own threads share the lines of a tensor of 65,536 numbers or more, but not more
+threads than \code{torch.set\_num\_threads} allows. The result does not depend on their number. In a process made by
+\code{fork()} it uses one thread, because GCC's OpenMP would wait forever there.
+
+\figref{fig:pytorch} shows whole calls from Python, through the interpreter and PyTorch's dispatcher. \code{torch.stft} gains
+least: most of what remains is not the transform, but cutting the signal into frames and multiplying them by a window, for which
+this distribution has scalar code.
+
+\begin{figure}[!htbp]\centering
+\plot{torch_from_python}
+\caption{In Ubuntu's PyTorch 2.6.0, six calls from Python are \extensionLow{} to \extensionHigh{} times as fast with the extension
+as with PyTorch's own kernels. One thread; plans exist already.}\label{fig:pytorch}
+\src{\file{results/torch\_distro\_cycles.csv}}
+\end{figure}
+
+\subsection{Ubuntu's NumPy, SciPy and PyTorch}\label{sec:ubuntu}
+
+Benchmarks imitate programs; packages of a distribution are the real thing. Ubuntu 25.04 compiles for \code{rv64gc}. Its
+packages for riscv64 were unpacked and left as they are, except for the FFT: NumPy's and SciPy's FFT modules were compiled again
+from the sources of the same packages with this header, by GCC~\gccVersion{} and for the same baseline, and PyTorch got the
+extension.
+
+So one file served processors with and without vectors, and the projects' own tests ran on both
+(\secref{sec:projects}). As a control, NumPy's module was also compiled with its original header. It gave the same bits as the
+module of the package and executed the same number of instructions, within \controlDifference{}. With the engine, \ubuntuCalls{} whole calls of
+\code{numpy.fft} from Python execute \ubuntuShort{}, \ubuntuMedium{} and \ubuntuLong{} times fewer instructions with registers of 128,
+256 and 512 bits (geometric means).
+
+\subsection{What callers can do in addition}\label{sec:callers}
+
+\begin{itemize}
+\item \textbf{Keep plans.} For lines of up to 64 points, \planShareLow{} to \planShareHigh{} of a NumPy call is making the plan.
+  pocketfft keeps 16 plans if it is compiled with \code{POCKETFFT\_CACHE\_SIZE=16}.
+\item \textbf{Hand over all lines in one call.} Many short lines are faster together than one by one.
+\item \textbf{Calculate in single precision where the data are.} \code{numpy.fft.fft} of a \code{complex64} array works in double
+  precision unless \code{norm} is given, and converts the result.
+\item \textbf{Use real transforms for real data.} For one line of 1,024 points \code{rfft} takes about two thirds of the time of
+  \code{fft}.
+\item \textbf{Avoid large prime factors.} \code{scipy.fft.next\_fast\_len} returns the next good length.
+\end{itemize}
