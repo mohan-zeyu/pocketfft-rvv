@@ -45,6 +45,7 @@ namespace rvv
 #include "pocketfft_rvv/memory.h"
 #include "pocketfft_rvv/roots.h"
 #include "pocketfft_rvv/passes.h"
+#include "pocketfft_rvv/rows.h"
 #include "pocketfft_rvv/complex_plan.h"
 #include "pocketfft_rvv/bluestein.h"
 #include "pocketfft_rvv/prime.h"
