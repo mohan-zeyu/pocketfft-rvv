@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# Python 3.13, NumPy 2.2.3 and pytest with what they need; the tests of all three projects use them.
+#
+# path in the mirror, SHA256
+
+pool/main/g/glibc/libc6_2.41-6ubuntu1_riscv64.deb cb9e6d59a6cbbccdd037ac28a4dd39d697a662ee1c970873d2017e2ed524220c
+pool/main/g/gcc-15/libgcc-s1_15-20250404-0ubuntu1_riscv64.deb 43078b7cbb04fd391aa7e9296ee7941160bf808be9eec53597ee10997878ec01
+pool/main/g/gcc-15/libstdc++6_15-20250404-0ubuntu1_riscv64.deb fdac784e1f3af22f3a6892991b74934a4a1eaa66bceb43e14d1375084bbb97c0
+pool/main/g/gcc-15/libgfortran5_15-20250404-0ubuntu1_riscv64.deb 5f5779e50e5648a7c44c251c105096d981cba6f566e5500488f374c06b5a78d0
+pool/main/z/zlib/zlib1g_1.3.dfsg+really1.3.1-1ubuntu1_riscv64.deb 9e148de68a790262bb5efac96ba7079086cee080cde15ad8ed9b9c1a83a6b024
+pool/main/e/expat/libexpat1_2.7.1-1_riscv64.deb 7b327b21248a394cd160f7a58e12a9250ac355a386b051445b40ee9458aadcb6
+pool/main/libf/libffi/libffi8_3.4.7-1_riscv64.deb 903d5b586d53682a3681089c176ea8d6c8b23bbbdcbc42f38ddd30c260babf37
+pool/main/p/python3.13/python3.13-minimal_3.13.3-1_riscv64.deb 4f7bc4c6c608a5d11b8b5591594bcb5b2a5db3fd6fe1a9ef7dd1ebfcbf9bc319
+pool/main/p/python3.13/libpython3.13-minimal_3.13.3-1_riscv64.deb f75f548383509d062c38c4cdb2ba76e40099679c58d4ce8f56510295669a29e4
+pool/main/p/python3.13/libpython3.13-stdlib_3.13.3-1_riscv64.deb 81f7be9d3bc203ed5a640cfd83408b442507eca7afb337569b496d2032ac7376
+pool/main/p/python3.13/libpython3.13-dev_3.13.3-1_riscv64.deb 6a30b5ca369da96b23f981bdb0ae22a4bc75c171e2d122c6c833909f1b380835
+pool/main/l/lapack/libblas3_3.12.1-2_riscv64.deb 98a192ca70da9e10dcdfccbd91d0bad0c734048fcf676674d13182221d8c1e86
+pool/main/l/lapack/liblapack3_3.12.1-2_riscv64.deb 5f0a407f4cb3319b172da5e1ca68e8e2a7452e787988c8414031c26ae230418b
+pool/main/n/numpy/python3-numpy_2.2.3+ds-5_riscv64.deb 4f984149f85598eba4a79a13a1d6fddb159c456e36af2700fcba2d927bff6f9d
+pool/main/n/numpy/python3-numpy-dev_2.2.3+ds-5_riscv64.deb d4e762a875b69a8f92a26ce1a640022a6ade9ff46afb815f1f0cd9acd97b2773
+pool/universe/p/pytest/python3-pytest_8.3.5-1_all.deb 06b9868a7acda41f53a57168203dc4bfafb6168fbb5e775f05c92c552c457e3f
+pool/universe/p/python-iniconfig/python3-iniconfig_1.1.1-2_all.deb 6494eb5cbbe535ba1637d2e364b15b00e79c40cbad9dc422f8cf5d21ec4e7186
+pool/universe/p/python-pluggy/python3-pluggy_1.5.0-1_all.deb aeb82f5403f88816dc74011a375eff96fc0c1b3e6e035fb1430ecfc375852719
+pool/main/p/python-packaging/python3-packaging_24.2-1_all.deb dbe200c8fa49f6c4e4c82fc20418e6d26f0689317bdf1edf00854da87ec53d0c
+pool/universe/p/python-hypothesis/python3-hypothesis_6.127.4-1_all.deb 780d3ed2245966e175a29206ebf008baaac243cfc2d31c3ee73245fc9252d22e
+pool/main/p/python-attrs/python3-attr_25.1.0-1_all.deb 67802e83218770961f6786006bf4abb08bab7325ee391b98fe58705f821f8b68
+pool/main/s/sortedcontainers/python3-sortedcontainers_2.4.0-2_all.deb b7db13098aa10059e8fc252d0ebdd786604c3fde75036cec12565871af6959ad

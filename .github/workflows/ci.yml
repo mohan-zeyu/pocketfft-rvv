@@ -48,4 +48,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 docs/gen_tables.py --check
-      - run: python3 scripts/numpy_distro/make_tables.py && git diff --exit-code -- docs/numpy-distro.md

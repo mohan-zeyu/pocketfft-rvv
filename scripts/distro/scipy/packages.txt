@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# SciPy 1.14.1 with what it needs, and its source
+#
+# path in the mirror, SHA256
+
+pool/universe/s/scipy/python3-scipy_1.14.1-4ubuntu2_riscv64.deb 6774bd9c2dbe817e8caeb79c4b8bf6688e3ee26f31262f8f236fcc01ec8526aa
+pool/main/p/python-decorator/python3-decorator_5.1.1-5_all.deb 60063dc9d7b2fd681b7ed0fc71905c92ec024b314693eacdd374c836968d47e8
+pool/universe/p/pybind11/pybind11-dev_2.13.6-2_all.deb fcc8a78dad24241849fa61feca5620e7be3037dcd072e677bcf746f2f3abd36c
+pool/universe/l/lbfgsb/liblbfgsb0_3.0+dfsg.4-1build1_riscv64.deb c81809b19799863a31d68605996dd8c1defbc73ae17b13350d19bf4d0e29dac7
+pool/universe/s/scipy/scipy_1.14.1.orig.tar.gz 233b1d5a9a7740c247e2d677e10273727abe867a415bfb4b88030b29195c495d

@@ -1,6 +1,4 @@
-variant,header,march,defines,compiler,module_sha256,module_bytes,vector_insns_static,headers_origin
-distro,NumPy 2.2.3 vendored (as shipped by Ubuntu),,,,080e97f47bc1c6bd37d271eab872371d5fecb6ef74bc9039076157cc62fef839,285504,0,
-stock-rebuild,NumPy 2.2.3 vendored,rv64gc,-DPOCKETFFT_NO_RVV,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,d97190134df1969bcd8a75f953ba81fb3621ba939b92a469c4eec4d088a2d2a0,310536,0,NumPy 2.2.3 vendored numpy/fft/pocketfft/pocketfft_hdronly.h
-norvv,this repository,rv64gc,-DPOCKETFFT_NO_RVV,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,0a031c9302575b60c990924f779ac7677d36b1915683121c0ed5fe7f981b1284,310640,0,directory .
-rvv,this repository,rv64gc,,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,9bae5b0f9e4100a9102698d8af552097d5dd0cb081d7b744ddb96779d53c39b1,962224,38715,directory .
-rvv-march-v,this repository,rv64gcv_zba_zbb_zbs,,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,a4988195872c1da4326fb9c61669c7301190603afa299e1691fccae46d2f8dc7,869600,41713,directory .
+variant,module_bytes
+distro,285504
+stock-rebuild,310536
+rvv,962224

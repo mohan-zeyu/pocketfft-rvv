@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# PyTorch 2.6.0 with what it needs, its headers, and its source for the tests
+#
+# path in the mirror, SHA256
+
+pool/main/b/brotli/libbrotli1_1.1.0-2build4_riscv64.deb 02c4a275c9495e1c0b1d0487ad708d7ec1618c54fa202320f9cd4dca347a0bab
+pool/main/b/bzip2/libbz2-1.0_1.0.8-6_riscv64.deb 18f9b0ca316437719def97cd0fcdf08345a21896a10d49bf5ab1ea93823449c4
+pool/main/f/fuse3/libfuse3-3_3.14.0-10_riscv64.deb 510e6003dce3a19e873b248468119c69a9042ab95a079689e0cc0c44375ca82f
+pool/main/g/gcc-15/libatomic1_15-20250404-0ubuntu1_riscv64.deb b5dfa3ddad74a5d8ffc4394fb93c1de085c00b58dee17199e4590a1a4ea742cf
+pool/main/g/gcc-15/libgomp1_15-20250404-0ubuntu1_riscv64.deb 0b1af9a80dd81165b3cd0d3998fe395b3b7152c21150a48aec646cc8fa6c991f
+pool/main/j/jaraco.context/python3-jaraco.context_6.0.1-1_all.deb 315f7335827d6059d879ccb3f1c41bb42f607380644acae6618f6f9ba88dc045
+pool/main/j/jaraco.text/python3-jaraco.text_4.0.0-1_all.deb 948086d278c565ad8549587b01156ee9f09dadff9623de121dcb5dafe3ddb6cc
+pool/main/libc/libcap2/libcap2_2.73-4ubuntu1_riscv64.deb 0580b420433c3400d04c873146547f7ec62e5afd5c724c80ccb9a0d70df7b2d4
+pool/main/libe/libevent/libevent-core-2.1-7t64_2.1.12-stable-10_riscv64.deb d3e48a441e2c716b70b8ae8a3ea215db2a4521245274fd8d102230fd6b176f57
+pool/main/libe/libevent/libevent-pthreads-2.1-7t64_2.1.12-stable-10_riscv64.deb 8f30776eceed3a4fe687c59890fcf338d52fe7852fe15c97e2a75a73466b950d
+pool/main/libn/libnl3/libnl-3-200_3.7.0-2_riscv64.deb 651dabaafc6b336fa9f4ddbca3ddaafe05b3813a64a8d368be0a9479d0b2f1f4
+pool/main/libn/libnl3/libnl-route-3-200_3.7.0-2_riscv64.deb b935ffc3463df3b10adfc44358ab8fcec6f190717e762e47f79a6407e5c415cb
+pool/main/libu/libuv1/libuv1t64_1.50.0-2ubuntu1_riscv64.deb 0be967569cc83a72fc783906c800de8dd58ee021db2a037fafcd8e1a78d70740
+pool/main/libz/libzstd/libzstd1_1.5.6+dfsg-2_riscv64.deb 1a9908e4f1efea5c618312c336c43b6f213ab2de255fd2e116f97fe470a438fe
+pool/main/m/more-itertools/python3-more-itertools_10.6.0-1_all.deb 0528c67191b9703bc80aab118f12df8ca5a9e22df78b6b72f5143e0a8fed8e27
+pool/main/n/ncurses/libtinfo6_6.5+20250216-2_riscv64.deb d70869971c23faf4870ed0a88b6206ace7a17d27846d88a4877d3a10f4f6f1de
+pool/main/n/numactl/libnuma1_2.0.18-1build1_riscv64.deb 1b9fecda119f2be743afeff42a42ae854fe7932f5b4d2f4cef8f25f1d39afec3
+pool/main/o/openssl/libssl3t64_3.4.1-1ubuntu3_riscv64.deb 7a828980f8198e5b41bf089209baa3ada66d761f03e68eba2b7d28b2205ed46c
+pool/main/p/protobuf/libprotobuf32t64_3.21.12-10build2_riscv64.deb 2b301850e0182dfafcd8e7b33e6ed9e33f428a2480581b5daa320d7d7b25137e
+pool/main/p/python-jaraco.functools/python3-jaraco.functools_4.1.0-1_all.deb febcf8a025e6947eaf357e8afb452d0244c18296f82df1946b92559f104d824b
+pool/main/p/python-psutil/python3-psutil_5.9.8-2build3_riscv64.deb 8f303d73c71b412638346a83998788e4e5aaca78324a860fd163f2afca71148e
+pool/main/p/python-typeguard/python3-typeguard_4.4.2-1_all.deb 28ff19b5be5e02393cbfe13a6068d0b52f270b511c7a7fb69f15d417415fa1ae
+pool/main/p/python-typing-extensions/python3-typing-extensions_4.12.2-2_all.deb 3e2c7f01d654ec6a77327d9dc9f3b4572250fb95985db711e8389d0c6ec54018
+pool/main/r/rdma-core/ibverbs-providers_56.0-4ubuntu1_riscv64.deb 84b72e2d18dd8c19bf93ce5ba2bb43bc7877346e0e172b37c391d3fd038f6ca5
+pool/main/r/rdma-core/libibverbs1_56.0-4ubuntu1_riscv64.deb 69f67e1ae6589d6dba62ac7c5b9bb0b7c53b2f65bcce079d4ed05f2497b909e7
+pool/main/r/rdma-core/librdmacm1t64_56.0-4ubuntu1_riscv64.deb c538d9fcbf55b223be401892e386e50f2dbfeaca87a8da23c351de8d81e42794
+pool/main/r/readline/libreadline8t64_8.2-6_riscv64.deb efccc125b2b034ce2d62a95051b10038f6adb087fa64f83e7091f374b83a5537
+pool/main/s/setuptools/python3-setuptools_75.8.0-1_all.deb d17243ee8a5ae9a7db44d2b51bd19b651de73c6a3719c7827ca7643d8a86fd00
+pool/main/s/systemd/libudev1_257.4-1ubuntu3_riscv64.deb 193e49597ed2ea760f8b84c441b12194fcf171f10884750f70ec4eaf1385f4e0
+pool/main/u/util-linux/libuuid1_2.40.2-14ubuntu1_riscv64.deb 7df83d1fb8f0b6c68f303f54f69a500e9b1c78cdde8df92aef6a7507bce50866
+pool/main/v/vulkan-loader/libvulkan1_1.4.304.0-1_riscv64.deb e331cb42ff542d4ef6babf3d00edf0f7569bb344a4bb0e0f236c80a2c2a2144a
+pool/main/x/xz-utils/liblzma5_5.6.4-1ubuntu1_riscv64.deb e6d772a548d203a71c338d6c35e8c1b6c193bbaea54a050bad21ab58e3c13801
+pool/universe/c/cpp-httplib/libcpp-httplib0.18_0.18.7-1_riscv64.deb d6d80dd0ae1aed4776b4780d23f17cd0d578f870484733641c61a73b6ae60c12
+pool/universe/c/cpuinfo/libcpuinfo0_0.0~git20250203.aaac07e-1_riscv64.deb dedc7f13df7c049561c0bbfd209a38a32e08594157169a192c7946559f04c8d9
+pool/universe/f/fmtlib/libfmt10_10.1.1+ds1-4_riscv64.deb f17b81d9362cb68f5592388d4aa6e035c45326dc2631644d729a08909dac1fda
+pool/universe/g/gloo/libgloo0_0.0~git20231202.5354032-3build1_riscv64.deb 45ac773f6ce9cb43bdd1f511b20cafdabf822ebb1bcf6002a716cbdc34af8a8e
+pool/universe/h/hiredis/libhiredis1.1.0_1.2.0-6ubuntu3_riscv64.deb 85f94f86bcbfdf15cff953014133b0dbff251c2f167a749675490a329322c593
+pool/universe/h/hwloc/libhwloc15_2.12.0-1_riscv64.deb fd8bca39cd38a579ed55a0fa992242abad66daf9b6c799dd9d33a3837c85d49b
+pool/universe/libf/libfabric/libfabric1_1.17.0-3.1_riscv64.deb 1acabce7368450d447127f1d479a745f5b946a46cca7fa7a77fb4986f8780892
+pool/universe/m/mpmath/python3-mpmath_1.3.0-1_all.deb 8f4e8b6b3fd4de0eba84daaf4826f5847f8ff2e74ffa9beafce76f8400f92b42
+pool/universe/m/munge/libmunge2_0.5.16-1_riscv64.deb c504d6b3e5bcce9a11b826c85d2e547902e14bd50d06437c8b7336ba1626b6b3
+pool/universe/o/onnx/libonnx1t64_1.17.0-3build1_riscv64.deb d58a0aa981bb764cbac860ec9a6975eac6fee5499f65a13e4f59206598bbbb6d
+pool/universe/o/openmpi/libopenmpi40_5.0.7-1_riscv64.deb ab2f1491e155a26dbe1f4a0a5a8a38131d443d4330cf2e985cb190af269bbcd9
+pool/universe/p/pmix/libpmix2t64_5.0.6-5_riscv64.deb 0fc527765ade0ffb48ef944d62f5949d404bbc91e9311ebed60c5ac560b4eb55
+pool/universe/p/python-expecttest/python3-expecttest_0.3.0-1_all.deb eca4ad544d911607db6c02337bf01fb55d0b89687efe62cee42b64bf1aef3160
+pool/universe/p/pytorch/libtorch2.6_2.6.0+dfsg-5build1_riscv64.deb 9987979418e69c743a216be82ce526aa6c16b4e68a54a15f415faba2cd947518
+pool/universe/p/pytorch/python3-torch_2.6.0+dfsg-5build1_riscv64.deb 5536da47b63d361791bfe4f0cbd21413b5c74be772d556c60c1b85c6415830f4
+pool/universe/s/sleef/libsleef3_3.7-0ubuntu2_riscv64.deb d8e4abe57bbc7a0b0f1f4586d5b3f7cbccb3fbb5d79c71c137ca9cefe00552aa
+pool/universe/s/sympy/python3-sympy_1.13.3-5_all.deb b06fc9ca561c95c0354fbbf4902f982e68fa0185bad8f89b2fb8b99f329420a7
+pool/universe/t/tensorpipe/libtensorpipe0_0.0~git20220513.bb1473a-5build2_riscv64.deb fb96b8024329a386dc98116162b6cce134899e0838a19ec679ead861d84c7fdf
+pool/universe/u/ucx/libucx0_1.18.1+ds-2_riscv64.deb b51b42e08c14809f317da55a1f5407d4e2bc294ff155f072d26bce7f74914849
+pool/universe/p/pytorch/libtorch-dev_2.6.0+dfsg-5build1_riscv64.deb f83eaea85f7771e51dea6f3bd3edd5809935ae7a09125a6663524ce013c25f14
+pool/universe/p/pytorch/pytorch_2.6.0+dfsg.orig.tar.xz 099a9601bc40d67656e75735c44abedb0fbe92d08817852ab7472eebb7e6ddff
