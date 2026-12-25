@@ -58,9 +58,11 @@ namespace rvv
 #include "pocketfft_rvv/made_on_first_use.h"
 #include "pocketfft_rvv/complex_transform.h"
 #include "pocketfft_rvv/array_rows.h"
+#include "pocketfft_rvv/real_line.h"
 #include "pocketfft_rvv/real_even.h"
 #include "pocketfft_rvv/real_passes.h"
 #include "pocketfft_rvv/real_odd.h"
+#include "pocketfft_rvv/real_transform.h"
   }  // namespace rvv
 
 // declared here, defined later in pocketfft_hdronly.h
@@ -88,7 +90,6 @@ struct ExecR2R;
 
 namespace rvv
   {
-#include "pocketfft_rvv/transforms.h"
 #include "pocketfft_rvv/arrays.h"
 #include "pocketfft_rvv/nd_complex.h"
 #include "pocketfft_rvv/nd_real.h"

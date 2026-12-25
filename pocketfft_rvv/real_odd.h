@@ -47,7 +47,7 @@ POCKETFFT_RVV_INLINE void copy_scaled(const split_numbers<const T0> &from,
 // ---- the plan ----
 
 template<typename T0>
-class real_odd_plan
+class real_odd_plan final : public real_line_plan<T0>
   {
   private:
   size_t n, ip, m, h;              // n = ip*m, ip = 2h+1
@@ -174,16 +174,14 @@ class real_odd_plan
 
   // Two buffers for the blocks, and behind them what the complex transform needs or ip-1 vectors of
   // two registers
-  size_t scratch_size() const
+  size_t scratch_size() const override
     {
     const size_t vectors = 2 * (ip - 1) * lanes_per_register<T0>();
     return 4 * im_distance + std::max(transform.line_scratch(), vectors);
     }
 
-  // From real numbers to X[k] at spectrum + 2*k for 0 < k < n/2, X[0] to x0. conj: the conjugate
-  // spectrum
   POCKETFFT_RVV_TARGET void forward(
-      const T0 *in, T0 *spectrum, T0 &x0, T0 fct, bool conj, T0 *scratch) const
+      const T0 *in, T0 *spectrum, T0 &x0, T0 &, T0 fct, bool conj, T0 *scratch) const override
     {
     run_pass<real_line_pass<true>>(scratch + 4 * im_distance, in, scratch, scratch + im_distance);
     const T0 *const z = transform_blocks(scratch, true);
@@ -191,9 +189,8 @@ class real_odd_plan
     spectrum_from_blocks(z, spectrum, fct, conj ? -fct : fct);
     }
 
-  // The unnormalized backward transform; the spectrum may overlap with out.
   POCKETFFT_RVV_TARGET void backward(
-      const T0 *spectrum, T0 x0, T0 *out, T0 fct, bool conj, T0 *scratch) const
+      const T0 *spectrum, T0 x0, T0, T0 *out, T0 fct, bool conj, T0 *scratch) const override
     {
     scratch[0] = x0 * fct;
     scratch[im_distance] = T0(0);
