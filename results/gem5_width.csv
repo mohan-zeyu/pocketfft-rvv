@@ -64,13 +64,10 @@ fft,"out of order, prefetching","512,512",0,512,50.75,3.06,0.451,87
 fft,"out of order, prefetching, L1 with 2 ways","512,512",0,256,65.61,3.46,0.623,107
 fft,"out of order, prefetching, L1 with 2 ways","512,512",0,512,51.41,3.93,0.438,87
 fft,"in order, prefetching","640,480",0,256,69.95,1.37,0.91,187
-fft,"in order, prefetching","640,480",0,384,63.1,1.32,0.51,167
 fft,"in order, prefetching","640,480",0,512,60.08,1.37,0.404,160
 fft,"out of order, prefetching","640,480",0,256,17.03,1.64,0.305,48.2
-fft,"out of order, prefetching","640,480",0,384,13.28,1.06,0.157,50.1
 fft,"out of order, prefetching","640,480",0,512,13.82,0.967,0.178,52.1
 fft,"out of order, prefetching, L1 with 2 ways","640,480",0,256,17.53,2,0.302,48.2
-fft,"out of order, prefetching, L1 with 2 ways","640,480",0,384,13.88,1.4,0.156,50.4
 fft,"out of order, prefetching, L1 with 2 ways","640,480",0,512,14.56,1.41,0.17,51.9
 fft,in order,"1024,256",0,256,112.1,2.41,0.651,64.3
 fft,in order,"1024,256",0,512,110.4,2.34,0.648,68.3
@@ -78,22 +75,16 @@ fft,"in order, prefetching","1024,256",0,256,76.52,1.36,0.788,160
 fft,"in order, prefetching","1024,256",0,512,63.3,1.28,0.428,131
 fft,"out of order, prefetching","1024,256",0,256,70.06,3.49,0.704,115
 fft,"out of order, prefetching","1024,256",0,512,48.26,2.81,0.511,93.6
-fft,in order,"2048,128",0,128,129.4,2.5,0.786,78
 fft,in order,"2048,128",0,256,124.4,2.36,0.752,81.5
 fft,in order,"2048,128",0,512,161.6,2.37,1.06,130
-fft,"in order, prefetching","2048,128",0,128,128.4,1.84,0.636,131
 fft,"in order, prefetching","2048,128",0,256,84.44,1.38,0.892,190
 fft,"in order, prefetching","2048,128",0,512,71.36,1.41,0.452,193
-fft,"out of order, prefetching","2048,128",0,128,81.14,3.16,0.746,81.6
 fft,"out of order, prefetching","2048,128",0,256,63.26,3.2,0.718,117
 fft,"out of order, prefetching","2048,128",0,512,50.58,3,0.565,110
-fft,in order,"4096,64",0,64,161.6,2.81,1.05,104
 fft,in order,"4096,64",0,256,172.6,2.67,1.14,137
 fft,in order,"4096,64",0,512,180.8,3.17,1.1,136
-fft,"in order, prefetching","4096,64",0,64,155,2.2,1.08,106
 fft,"in order, prefetching","4096,64",0,256,88.67,2.06,0.901,233
 fft,"in order, prefetching","4096,64",0,512,72.77,2.53,0.411,187
-fft,"out of order, prefetching","4096,64",0,64,123.4,3.12,1.07,105
 fft,"out of order, prefetching","4096,64",0,256,75.02,3.23,0.739,145
 fft,"out of order, prefetching","4096,64",0,512,68.45,4.35,0.614,139
 rfft,"in order, prefetching","512,512",0,256,47.86,0.608,0.393,67.7
