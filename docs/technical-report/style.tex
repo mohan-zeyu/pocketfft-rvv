@@ -10,10 +10,10 @@
 \usepackage{unicode-math}
 \setmainfont{TeX Gyre Pagella}[Numbers=Lining]
 \setmathfont{TeX Gyre Pagella Math}
-\setsansfont{Inter}[BoldFont={Inter SemiBold},Scale=0.92]
+\setsansfont{Inter}[BoldFont={Inter SemiBold},Scale=0.92,Contextuals=AlternateOff]
 \setmonofont{Inconsolata}[Scale=MatchLowercase,BoldFont=Inconsolata,HyphenChar=None]
 \usepackage{xcolor,graphicx,booktabs,tabularx,array}
-\usepackage{enumitem,microtype,caption,fancyhdr,titlesec,multicol}
+\usepackage{enumitem,microtype,caption,fancyhdr,titlesec,multicol,needspace}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,decorations.pathreplacing}
 \usepackage[most]{tcolorbox}
@@ -75,6 +75,8 @@
 \titlespacing*{\section}{0pt}{1.5em}{0.6em}
 \titlespacing*{\subsection}{0pt}{1.1em}{0.4em}
 \titlespacing*{\paragraph}{0pt}{0.4em}{0.6em}
+% called before every \section: it begins on this page only if there is room for some lines, too
+\newcommand{\sectionbreak}{\Needspace{12\baselineskip}}
 \pagestyle{fancy}\fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\headrule}{%

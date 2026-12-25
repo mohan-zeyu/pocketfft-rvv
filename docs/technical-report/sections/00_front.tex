@@ -58,8 +58,8 @@ board.
 \markboth{Results at a glance}{}
 \addcontentsline{toc}{section}{Results at a glance}
 \noindent
-\tile{\code{numpy.fft}}{\numpyLow--\numpyHigh\x}{as fast as the scalar code: means over lines and
-  arrays, lowest and highest of four cores}\hfill
+\tile{\code{numpy.fft}}{\numpyLow--\numpyHigh\x}{as fast as the scalar code: means over all calls,
+  lowest and highest core}\hfill
 \tile{\code{torch.fft}}{\torchLow--\torchHigh\x}{as fast, mostly in single precision: images, frames
   of sound, batches}\hfill
 \tile{\code{scipy.fft}}{\scipyLow--\scipyHigh\x}{as fast: cosine and sine transforms of rows and
@@ -119,7 +119,7 @@ clang~\clangVersion.}\label{fig:typical}
 
 \begin{rules}{Words of this report}
 \small
-\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.3cm}X@{}}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.3cm}>{\raggedright\arraybackslash}X@{}}
 line & the numbers of a one-dimensional transform, wherever they lie in memory\\
 plan & what depends only on the length of a transform: its tables of sines and cosines, and the way
   it is calculated\\

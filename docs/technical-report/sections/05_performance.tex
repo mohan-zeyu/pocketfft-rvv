@@ -9,7 +9,7 @@ and a new plan where the library makes one. It runs in the emulator, and a plugi
 executed vector instruction what it costs on one of the four cores (\figref{fig:estimate},
 \tabref{tab:cores}). The sum of all costs is the estimate. ``Scalar code'' is always upstream's code
 compiled without vectors by the same compiler. If no compiler is named, it is clang~\clangVersion{}
-with \code{-O3}, with vectors for the whole program.
+with \code{-O3}, and the program with the engine is compiled for V as a whole.
 
 \begin{figure}[!htbp]\centering
 \diagram{estimate}
@@ -47,9 +47,10 @@ the scalar code at 512 bits, \instructionsMedium{} times at 256 and \instruction
 
 \subsection{Calls of NumPy, PyTorch and SciPy}\label{sec:calls}
 
-\figref{fig:calls} shows all calls that were estimated: single lines of 1 to 65,536 points, arrays
-of short and long rows, columns, images, and primes. The gain is larger on the two cores with
-registers of 256 bits.
+\figref{fig:calls} shows the calls of the three libraries that were estimated: single lines of 1 to
+65,536 points, arrays of short and long rows, columns, images, and primes. The gain is larger on the
+two cores with registers of 256 bits. The benchmark also has \callsAlone{} transforms alone, whose
+plan was made before.
 
 \begin{figure}[!htbp]\centering
 \plot{all_calls}
@@ -60,26 +61,26 @@ plans.}\label{fig:calls}
 \src{\file{results/cycles.csv}}
 \end{figure}
 
-\paragraph{One line} From 16 points on, the gain grows with the length and is largest at 1,000 to
-4,000 points (\figref{fig:length}). Single precision gains \floatMoreLow{} to \floatMoreHigh{} times
-as much as double precision (1,024 points), because a register holds twice as many numbers. A call
-that makes its own plan gains about as much as the transform alone, and for the shortest lines more,
-because the engine also makes the plan faster. Lengths with large prime factors gain most among the
-single lines: up to \primesHigh{} times.
+\paragraph{One line} A transform alone gains more the longer the line is, from 16 points on, and
+most at 1,000 to 4,000 points (\figref{fig:length}). Single precision gains \floatMoreLow{} to
+\floatMoreHigh{} times as much as double precision (1,024 points), because a register holds twice as
+many numbers. A call of NumPy, which makes its own plan, gains about as much, and for the shortest
+lines more, because the engine also makes the plan faster. Lengths with large prime factors gain
+most among the single lines: up to \primesHigh{} times.
 
 \begin{figure}[!htbp]\centering
 \plot{speed_by_length}
-\caption{The gain of a single line grows with its length, and single precision gains almost twice as
-much as double precision. Lengths are powers of two. Vertical axis: times as fast as the scalar
-code, estimated cycles.}\label{fig:length}
+\caption{A transform alone gains more the longer the line is, up to about 4,000 points, and single
+precision gains almost twice as much as double precision. Lengths are powers of two. Vertical axis:
+times as fast as the scalar code.}\label{fig:length}
 \src{\file{results/cycles.csv}}
 \end{figure}
 
-\paragraph{Arrays} Columns gain more than single lines, because they need no transposition and fill
-every register: a transform of \mbox{1,024 \x\ 64} points along the first axis is \columnsNumpyLow{}
-to \columnsNumpyHigh{} times as fast. An array of \mbox{100 \x\ 64 \x\ 3} points along the middle
-axis gains less (\threeLinesLow{} to \threeLinesHigh{}): NumPy takes its lines three at a time,
-makes a plan for each three, and has them transformed one by one.
+\paragraph{Arrays} Columns gain more than single lines. They are transformed in lock step, so every
+register is full from the first pass to the last. A transform of \mbox{1,024 \x\ 64} points along
+the first axis is \columnsNumpyLow{} to \columnsNumpyHigh{} times as fast. An array of \mbox{100 \x\
+64 \x\ 3} points along the middle axis gains less (\threeLinesLow{} to \threeLinesHigh{}): NumPy
+takes its lines three at a time, makes a plan for each three, and has them transformed one by one.
 
 \paragraph{PyTorch and SciPy} Images with many channels are the best case. A layer of a vision model
 that transforms \mbox{4 \x\ 14 \x\ 14 \x\ 384} numbers along two short axes is \layerLow{} to
@@ -131,16 +132,18 @@ confirm it.
 \subsection{Compilers}\label{sec:compilers}
 
 GCC~\gccVersion{} and clang~\clangVersion{} make equally fast code of the engine: over the groups of
-\tabref{tab:compilers}, the means of their cycles differ by at most \compilerDifference{}. The table
-also answers the question whether a compiler could do this work alone. If clang compiles upstream's
-code for V, it uses vectors, and pocketfft transforms several lines at once. This code still takes
+\tabref{tab:compilers}, the means of their cycles differ by at most \compilerDifference{}, although
+GCC's program is compiled for \code{rv64gc} and chooses the engine at run time. The table also
+answers the question whether a compiler could do this work alone. If clang compiles upstream's code
+for V, it uses vectors, and pocketfft transforms several lines at once. This code still takes
 \compilerLow{} to \compilerHigh{} times as many cycles as the engine in the mean. On the C920v2 it
 needs fewer cycles than the engine in \compilerAhead{} of \callsTotal{} calls, up to
 \compilerAheadBy{} fewer.
 
 \begin{table}[!htbp]\centering\small
-\caption{The gain is the same with both compilers, and larger than what a compiler achieves with
-upstream's code. Times fewer cycles with the engine, geometric means.}\label{tab:compilers}
+\caption{The gain over the scalar code is about the same with both compilers, and the engine is also
+ahead of upstream's code compiled for V. Times fewer cycles with the engine, geometric
+means.}\label{tab:compilers}
 \tabin{compilers}
 \end{table}
 
@@ -165,6 +168,6 @@ slower.}\label{fig:slower}
 The speed has a price. Every pass exists once for each format that it reads and writes, for two
 types and for eight kinds of butterflies. With the engine, the FFT module of Ubuntu's NumPy grows
 from \moduleBefore{} to \moduleAfter{} bytes, to \moduleGrowth{} times its size, and
-GCC~\gccVersion{} with \code{-O2} needs \compileAfter{} instead of \compileBefore{} seconds for a
-module that uses as much. There is no switch for a smaller engine; only leaving it out as a whole is
-possible.
+GCC~\gccVersion{} with \code{-O2} takes \compileAfter{} instead of \compileBefore{} seconds to
+compile a module with the same transforms. There is no switch for a smaller engine; only leaving it
+out as a whole is possible.

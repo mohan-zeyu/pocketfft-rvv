@@ -43,7 +43,7 @@ on the compiler's command line for experiments.
   checks ran in an emulator whose processors follow the specification; a real one may have errors of
   its own.
 \item \textbf{The engine is large.} NumPy's FFT module grows from \moduleBefore{} to \moduleAfter{}
-  bytes and takes \compileAfter{} instead of \compileBefore{} seconds to compile
+  bytes, and a module like it takes \compileAfter{} instead of \compileBefore{} seconds to compile
   (\secref{sec:size}). There is no switch for a smaller engine.
 \item \textbf{The last bits differ} from those of the scalar code, and a single line can differ in
   them from the same line in an array. A program that compares hashes of spectra will notice. Two

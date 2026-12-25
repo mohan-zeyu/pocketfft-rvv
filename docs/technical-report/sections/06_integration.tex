@@ -25,8 +25,9 @@ needs one more line to load it.
 
 \begin{figure}[!htbp]\centering
 \diagram{extension}
-\caption{The extension takes the place of PyTorch's FFT kernels without a new build of PyTorch. The
-arguments, the results and the errors are the same.}\label{fig:extension}
+\caption{The extension takes the place of PyTorch's FFT kernels without a new build of PyTorch. It
+takes the same arguments, and its results agree with those of PyTorch to
+rounding.}\label{fig:extension}
 \end{figure}
 
 The extension also does two things that PyTorch does not. It keeps plans: for each thread the last

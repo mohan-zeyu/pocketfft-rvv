@@ -254,7 +254,14 @@ def performance_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> 
     whole = cycles.group(*results.GROUPS)
     n["callsAll"] = count(len(whole))
     n["callsTotal"] = count(len(cycles.calls))
+    n["callsAlone"] = count(len(cycles.group("plan")))
     n["callsNumpy"] = count(len(cycles.group("numpy line", "numpy array")))
+    say.check(
+        "A call belongs to one of the three libraries or is a transform alone.",
+        len(whole) + len(cycles.group("plan")) == len(cycles.calls),
+    )
+    points = [c.points for c in cycles.group("numpy line")]
+    say.check("Single lines have 1 to 65,536 points.", (min(points), max(points)) == (1, 65536))
     means = {g: cycles.means(cycles.group(g)) for g in results.GROUPS}
     n.span("group", [m for group in means.values() for m in group])
     long_registers = [results.core_model(core).vlen == 256 for core in CORES]
