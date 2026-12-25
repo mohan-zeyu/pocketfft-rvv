@@ -97,6 +97,18 @@ constexpr size_t max_dct_length()
 
 constexpr size_t cache_line_bytes() { return 64; }
 
+// Addresses at a distance of a multiple of this compete for the same set of an L1 cache. It is the
+// size of one way: of 32 KiB with 8 ways, or of 64 KiB with 16.
+constexpr size_t cache_way_bytes() { return 4096; }
+
+// Scratch memory that a function has on the stack: enough for one line of 128 complex numbers of
+// type double. For such lines malloc would take a good part of the time.
+constexpr size_t stack_scratch_bytes() { return 4096; }
+
+// The most scratch memory that a thread keeps for its next transform. It stays allocated until the
+// thread ends.
+constexpr size_t max_kept_scratch_bytes() { return size_t(1) << 20; }
+
 // Scratch memory for the rows of a group of lines. Columns of an array may use the L2 cache,
 // because only the first pass goes through all rows. The L1 cache has to hold lines that lie one
 // after the other, too, and has to have room left for them.
