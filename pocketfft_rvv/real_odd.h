@@ -1,555 +1,257 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (C) 2026 the pocketfft-rvv authors
 //
-// Part of pocketfft_rvv.h: real transforms of odd length.
+// Part of pocketfft_rvv.h: real transforms of odd length, by one pass over real numbers and complex
+// transforms of what it leaves.
+//
+// A pass over real numbers costs half as much as one over complex numbers, so it gets the most
+// expensive radix: the length is n = ip*m, and ip = 2h+1 is its largest prime factor. With
+// w = exp(-2 pi i/n), the spectrum X of a line x is
+//   X[r + ip*k] = sum_i w^(ip*i*k) y_r[i],   where   y_r[i] = w^(r*i) sum_j w^(m*r*j) x[i + m*j]
+// for the residues 0 <= r < ip and the legs 0 <= j < ip, with 0 <= i, k < m. The pass calculates
+// all y_r, and each of them is then transformed by itself. Because x is real, the residues r and
+// ip-r have conjugate results, and one of the two is enough. What is left are h+1 blocks: block 0
+// has the residue 0 and block b the residue h+b, for 1 <= b <= h.
+//
+// The way back is the mirror image: complex transforms of the blocks, then the pass from them to x.
 
-// ---- real transforms of odd length n = ip*m ----
+// ---- between the blocks of one line and its spectrum ----
 
-// One pass over real numbers (radix ip = 2h+1, the largest prime factor of n), then complex
-// transforms of length m for the residues k = 0 and k = h+1 .. 2h modulo ip only: the others are
-// the conjugates of these. The way back is the mirror image. A butterfly of the real pass works on
-// the sums and differences p, q of the legs j and ip-j and delivers u, v with
-//   element k = u -+ i*v (forward) or u +- v (backward) for the pairs of outputs k, ip-k.
-struct real_radix3
+// Complex numbers, the parts of element k at re + k*distance and im + k*distance
+template<typename Number>
+struct split_numbers
   {
-  static constexpr size_t ip = 3;
-  template<typename C>
-  POCKETFFT_RVV_INLINE void run(const C &c) const
-    {
-    using R = typename C::R;
-    using V = typename R::vec;
-    using T = typename R::T;
-    const size_t vl = c.vl;
-    V p, q;
-    const V a = c.first();
-    c.pair(1, p, q);
-    c.sum(R::add(a, p, vl));
-    c.put(1, R::fms(a, p, T(0.5), vl), R::mul(q, T(0.8660254037844386467637231707529362L), vl));
-    }
+  Number *re, *im;
+  ptrdiff_t distance;
   };
-struct real_radix5
-  {
-  static constexpr size_t ip = 5;
-  template<typename C>
-  POCKETFFT_RVV_INLINE void run(const C &c) const
-    {
-    using R = typename C::R;
-    using V = typename R::vec;
-    using T = typename R::T;
-    const size_t vl = c.vl;
-    constexpr T c1 = T(0.3090169943749474241022934171828191L),
-                s1 = T(0.9510565162951535721164393333793821L),
-                c2 = T(-0.8090169943749474241022934171828191L),
-                s2 = T(0.5877852522924731291687059546390728L);
-    V p1, q1, p2, q2;
-    const V a = c.first();
-    c.pair(1, p1, q1);
-    c.pair(2, p2, q2);
-    c.sum(R::add(R::add(a, p1, vl), p2, vl));
-    c.put(1, R::fma(R::fma(a, p1, c1, vl), p2, c2, vl), R::fma(R::mul(q1, s1, vl), q2, s2, vl));
-    c.put(2, R::fma(R::fma(a, p1, c2, vl), p2, c1, vl), R::fms(R::mul(q1, s2, vl), q2, s1, vl));
-    }
-  };
-struct real_radix7
-  {
-  static constexpr size_t ip = 7;
-  template<typename C>
-  POCKETFFT_RVV_INLINE void run(const C &c) const
-    {
-    using R = typename C::R;
-    using V = typename R::vec;
-    using T = typename R::T;
-    const size_t vl = c.vl;
-    constexpr T c1 = T(0.6234898018587335305250048840042398L),
-                s1 = T(0.7818314824680298087084445266740578L),
-                c2 = T(-0.2225209339563144042889025644967948L),
-                s2 = T(0.9749279121818236070181316829939312L),
-                c3 = T(-0.9009688679024191262361023195074451L),
-                s3 = T(0.433883739117558120475768332848359L);
-    V p1, q1, p2, q2, p3, q3;
-    const V a = c.first();
-    c.pair(1, p1, q1);
-    c.pair(2, p2, q2);
-    c.pair(3, p3, q3);
-    c.sum(R::add(R::add(a, p1, vl), R::add(p2, p3, vl), vl));
-    c.put(1, R::fma(R::fma(R::fma(a, p1, c1, vl), p2, c2, vl), p3, c3, vl),
-        R::fma(R::fma(R::mul(q1, s1, vl), q2, s2, vl), q3, s3, vl));
-    c.put(2, R::fma(R::fma(R::fma(a, p1, c2, vl), p2, c3, vl), p3, c1, vl),
-        R::fms(R::fms(R::mul(q1, s2, vl), q2, s3, vl), q3, s1, vl));
-    c.put(3, R::fma(R::fma(R::fma(a, p1, c3, vl), p2, c1, vl), p3, c2, vl),
-        R::fma(R::fms(R::mul(q1, s3, vl), q2, s1, vl), q3, s2, vl));
-    }
-  };
+
+// to[k] = from[k], the real parts times fct_re and the imaginary parts times fct_im
 template<typename T0>
-struct real_radix_any  // any odd radix; cs: roots of order ip, tmp: room for ip-1 vectors
-  {
-  size_t ip;
-  const T0 *cs;
-  T0 *tmp;
-  template<typename C>
-  POCKETFFT_RVV_INLINE void run(const C &c) const
-    {
-    using R = typename C::R;
-    using V = typename R::vec;
-    const size_t vl = c.vl, h = ip / 2;
-    const V a = c.first();
-    V sum = a;
-    for (size_t j = 1; j <= h;)  // in parts of 16, as in radix_any
-      {
-      V part = R::set(T0(0), vl);
-      for (const size_t e = min_size(j + 15, h); j <= e; ++j)
-        {
-        V p, q;
-        c.pair(j, p, q);
-        R::store(tmp + (2 * j - 2) * vl, p, vl);
-        R::store(tmp + (2 * j - 1) * vl, q, vl);
-        part = R::add(part, p, vl);
-        }
-      sum = R::add(sum, part, vl);
-      }
-    c.sum(sum);
-    for (size_t k = 1; k <= h;
-         k += 2)  // two pairs of outputs per sweep over the sums and differences
-      {
-      const size_t l = (k < h) ? k + 1 : k;  // the last pair is computed twice when h is odd
-      size_t jk = k, jl = l;
-      V p = R::load(tmp, vl), q = R::load(tmp + vl, vl);
-      V u = R::fma(a, p, cs[2 * jk], vl), v = R::mul(q, cs[2 * jk + 1], vl),
-        s = R::fma(a, p, cs[2 * jl], vl), t = R::mul(q, cs[2 * jl + 1], vl);
-      for (size_t j = 2; j <= h; ++j)
-        {
-        jk += k;
-        if (jk >= ip) jk -= ip;
-        jl += l;
-        if (jl >= ip) jl -= ip;
-        p = R::load(tmp + (2 * j - 2) * vl, vl);
-        q = R::load(tmp + (2 * j - 1) * vl, vl);
-        u = R::fma(u, p, cs[2 * jk], vl);
-        v = R::fma(v, q, cs[2 * jk + 1], vl);
-        s = R::fma(s, p, cs[2 * jl], vl);
-        t = R::fma(t, q, cs[2 * jl + 1], vl);
-        }
-      c.put(k, u, v);
-      if (l != k) c.put(l, s, t);
-      }
-    }
-  };
-// w: exp(2 pi i r*i/n) for the residues r = h+1 .. 2h; leg b of the table and block b > 0 belong to
-// r = h+b
-template<typename R_>
-struct real_first_io  // x: legs m apart; q: element i of block b at b + (h+1)*i
-  {
-  using R = R_;
-  using V = typename R::vec;
-  using T = typename R::T;
-  size_t vl, h, m;
-  const T *x, *w;
-  T *qr, *qi;
-  POCKETFFT_RVV_INLINE V first() const { return R::load(x, vl); }
-  POCKETFFT_RVV_INLINE void pair(size_t j, V &p, V &q) const
-    {
-    const V a = R::load(x + m * j, vl), b = R::load(x + m * (2 * h + 1 - j), vl);
-    p = R::add(a, b, vl);
-    q = R::sub(a, b, vl);
-    }
-  POCKETFFT_RVV_INLINE ptrdiff_t bs() const { return ptrdiff_t((h + 1) * sizeof(T)); }
-  POCKETFFT_RVV_INLINE void sum(V a) const
-    {
-    R::store_strided(qr, bs(), a, vl);
-    R::store_strided(qi, bs(), R::set(T(0), vl), vl);
-    }
-  POCKETFFT_RVV_INLINE void put(size_t k, V u, V v) const
-    {
-    const size_t b = h + 1 - k;  // output ip-k = u + i*v
-    const V c = R::load(w + (2 * ptrdiff_t(b) - 2) * twiddle_chunk<T>(), vl),
-            d = R::load(w + (2 * ptrdiff_t(b) - 1) * twiddle_chunk<T>(), vl);
-    R::store_strided(qr + b, bs(), R::fma(R::mul(u, c, vl), v, d, vl), vl);
-    R::store_strided(qi + b, bs(), R::fms(R::mul(v, c, vl), u, d, vl), vl);
-    }
-  };
-template<typename R_>
-struct real_last_io  // p: element i of block b at b + (h+1)*i; x: legs m apart
-  {
-  using R = R_;
-  using V = typename R::vec;
-  using T = typename R::T;
-  size_t vl, h, m;
-  const T *pr, *pi, *w;
-  T *x;
-  POCKETFFT_RVV_INLINE ptrdiff_t bs() const { return ptrdiff_t((h + 1) * sizeof(T)); }
-  POCKETFFT_RVV_INLINE V first() const { return R::load_strided(pr, bs(), vl); }
-  POCKETFFT_RVV_INLINE void pair(size_t j, V &p, V &q) const
-    {
-    const size_t b = h + 1 - j;
-    const V r = R::load_strided(pr + b, bs(), vl), s = R::load_strided(pi + b, bs(), vl);
-    const V c = R::load(w + (2 * ptrdiff_t(b) - 2) * twiddle_chunk<T>(), vl),
-            d = R::load(w + (2 * ptrdiff_t(b) - 1) * twiddle_chunk<T>(), vl);
-    p = R::fms(R::mul(r, c, vl), s, d, vl);
-    q = R::fma(R::mul(s, c, vl), r, d, vl);
-    }
-  POCKETFFT_RVV_INLINE void sum(V a) const { R::store(x, a, vl); }
-  POCKETFFT_RVV_INLINE void put(size_t k, V u, V v) const
-    {
-    R::store(x + m * k, R::add(u, v, vl), vl);
-    R::store(x + m * (2 * h + 1 - k), R::sub(u, v, vl), vl);
-    }
-  };
-template<typename R, typename T0, typename BF>
-POCKETFFT_RVV_INLINE void real_first_with(
-    const BF bf, size_t m, const T0 *x, T0 *qr, T0 *qi, const twiddle_table<T0> &tw)
-  {
-  const size_t h = bf.ip / 2, C = size_t(twiddle_chunk<T0>());
-  for (size_t i = 0; i < m; i += C)
-    for (size_t l = 0, vl, cnt = min_size(C, m - i); l < cnt; l += vl)
-      {
-      vl = R::setvl(cnt - l);
-      bf.run(real_first_io<R>{
-          vl, h, m, x + i + l, tw.chunk(i) + l, qr + (h + 1) * (i + l), qi + (h + 1) * (i + l)});
-      }
-  }
-template<typename T0, typename BF>
-POCKETFFT_RVV_TARGET void real_first(
-    const BF bf, size_t m, const T0 *x, T0 *qr, T0 *qi, const twiddle_table<T0> tw)
-  {
-  if (one_register_tw<T0>(m))
-    real_first_with<vector_ops<T0, 1>>(bf, m, x, qr, qi, tw);
-  else
-    real_first_with<vector_ops<T0, 2>>(bf, m, x, qr, qi, tw);
-  }
-template<typename R, typename T0, typename BF>
-POCKETFFT_RVV_INLINE void real_last_with(
-    const BF bf, size_t m, const T0 *pr, const T0 *pi, T0 *x, const twiddle_table<T0> &tw)
-  {
-  const size_t h = bf.ip / 2, C = size_t(twiddle_chunk<T0>());
-  for (size_t i = 0; i < m; i += C)
-    for (size_t l = 0, vl, cnt = min_size(C, m - i); l < cnt; l += vl)
-      {
-      vl = R::setvl(cnt - l);
-      bf.run(real_last_io<R>{
-          vl, h, m, pr + (h + 1) * (i + l), pi + (h + 1) * (i + l), tw.chunk(i) + l, x + i + l});
-      }
-  }
-template<typename T0, typename BF>
-POCKETFFT_RVV_TARGET void real_last(
-    const BF bf, size_t m, const T0 *pr, const T0 *pi, T0 *x, const twiddle_table<T0> tw)
-  {
-  if (one_register_tw<T0>(m))
-    real_last_with<vector_ops<T0, 1>>(bf, m, pr, pi, x, tw);
-  else
-    real_last_with<vector_ops<T0, 2>>(bf, m, pr, pi, x, tw);
-  }
-// The same for rows. x: one row of leg 0, the other legs leg bytes further on, lanes ls bytes
-// apart. q: one row of block 0 in scratch format, the other blocks blk elements further on.
-template<typename R_, typename X>
-struct real_rows_io
-  {
-  using R = R_;
-  using V = typename R::vec;
-  using T = typename R::T;
-  size_t vl, h;
-  X *x;
-  ptrdiff_t leg, ls;
-  twiddle_shared<T> w;
-  typename std::conditional<std::is_const<X>::value, T, const T>::type *q;
-  ptrdiff_t blk;
-  POCKETFFT_RVV_INLINE X *row(size_t j) const { return bytes_after_v<T>(x, ptrdiff_t(j) * leg); }
-  };
-template<typename R_, bool one>
-struct real_first_row : real_rows_io<R_, const typename R_::T>  // one: all factors are 1
-  {
-  using B = real_rows_io<R_, const typename R_::T>;
-  using R = R_;
-  using V = typename R::vec;
-  using T = typename R::T;
-  using B::blk;
-  using B::h;
-  using B::q;
-  using B::vl;
-  POCKETFFT_RVV_INLINE explicit real_first_row(const B &b) : B(b) {}
-  POCKETFFT_RVV_INLINE V get(size_t j) const
-    {
-    return B::ls == ptrdiff_t(sizeof(T)) ? R::load(B::row(j), vl)
-                                         : R::load_strided(B::row(j), B::ls, vl);
-    }
-  POCKETFFT_RVV_INLINE V first() const { return get(0); }
-  POCKETFFT_RVV_INLINE void pair(size_t j, V &p, V &d) const
-    {
-    const V a = get(j), b = get(2 * h + 1 - j);
-    p = R::add(a, b, vl);
-    d = R::sub(a, b, vl);
-    }
-  POCKETFFT_RVV_INLINE void sum(V a) const
-    {
-    R::store(q, a, vl);
-    R::store(q + vl, R::set(T(0), vl), vl);
-    }
-  POCKETFFT_RVV_INLINE void put(size_t k, V u, V v) const
-    {
-    const size_t b = h + 1 - k;
-    T *o = q + ptrdiff_t(b) * blk;
-    if (one)
-      {
-      R::store(o, u, vl);
-      R::store(o + vl, v, vl);
-      return;
-      }
-    const T c = B::w.cos(ptrdiff_t(b)), d = B::w.sin(ptrdiff_t(b));
-    R::store(o, R::fma(R::mul(u, c, vl), v, d, vl), vl);
-    R::store(o + vl, R::fms(R::mul(v, c, vl), u, d, vl), vl);
-    }
-  };
-template<typename R_, bool one>
-struct real_last_row : real_rows_io<R_, typename R_::T>
-  {
-  using B = real_rows_io<R_, typename R_::T>;
-  using R = R_;
-  using V = typename R::vec;
-  using T = typename R::T;
-  using B::blk;
-  using B::h;
-  using B::q;
-  using B::vl;
-  POCKETFFT_RVV_INLINE explicit real_last_row(const B &b) : B(b) {}
-  POCKETFFT_RVV_INLINE void set(size_t j, V a) const
-    {
-    if (B::ls == ptrdiff_t(sizeof(T)))
-      R::store(B::row(j), a, vl);
-    else
-      R::store_strided(B::row(j), B::ls, a, vl);
-    }
-  POCKETFFT_RVV_INLINE V first() const { return R::load(q, vl); }
-  POCKETFFT_RVV_INLINE void pair(size_t j, V &p, V &d) const
-    {
-    const size_t b = h + 1 - j;
-    const T *o = q + ptrdiff_t(b) * blk;
-    const V r = R::load(o, vl), s = R::load(o + vl, vl);
-    if (one)
-      {
-      p = r;
-      d = s;
-      return;
-      }
-    const T c = B::w.cos(ptrdiff_t(b)), t = B::w.sin(ptrdiff_t(b));
-    p = R::fms(R::mul(r, c, vl), s, t, vl);
-    d = R::fma(R::mul(s, c, vl), r, t, vl);
-    }
-  POCKETFFT_RVV_INLINE void sum(V a) const { set(0, a); }
-  POCKETFFT_RVV_INLINE void put(size_t k, V u, V v) const
-    {
-    set(k, R::add(u, v, vl));
-    set(2 * h + 1 - k, R::sub(u, v, vl));
-    }
-  };
-template<typename T0, typename BF>
-POCKETFFT_RVV_TARGET void real_first_rows(const BF bf, size_t m, const T0 *x, ptrdiff_t is,
-    ptrdiff_t ls, T0 *q, size_t lanes, const twiddle_table<T0> tw)
+POCKETFFT_RVV_INLINE void copy_scaled(const split_numbers<const T0> &from,
+    const split_numbers<T0> &to, size_t count, T0 fct_re, T0 fct_im)
   {
   using R = vector_ops<T0, 1>;
-  for (size_t i = 0; i < m; ++i, x = bytes_after_v<T0>(x, is), q += 2 * lanes)
-    for (size_t l = 0, vl; l < lanes; l += vl)
-      {
-      vl = R::setvl(lanes - l);
-      const real_rows_io<R, const T0> c{vl, bf.ip / 2, bytes_after_v<T0>(x, ptrdiff_t(l) * ls),
-          ptrdiff_t(m) * is, ls, tw.at(i), q + 2 * l, ptrdiff_t(2 * m * lanes)};
-      if (i == 0)
-        bf.run(real_first_row<R, true>(c));
-      else
-        bf.run(real_first_row<R, false>(c));
-      }
-  }
-template<typename T0, typename BF>
-POCKETFFT_RVV_TARGET void real_last_rows(const BF bf, size_t m, const T0 *q,
-    typename complex_plan<T0>::row_index k, T0 *x, ptrdiff_t os, ptrdiff_t ls, size_t lanes,
-    const twiddle_table<T0> tw)
-  {
-  using R = vector_ops<T0, 1>;
-  for (size_t i = 0; i < m; ++i, x = bytes_after_v<T0>(x, os), k.up())
+  const ptrdiff_t from_stride = from.distance * ptrdiff_t(sizeof(T0));
+  const ptrdiff_t to_stride = to.distance * ptrdiff_t(sizeof(T0));
+  for (size_t k = 0, vl; k < count; k += vl)
     {
-    const T0 *const row = q + 2 * k.row() * lanes;
-    for (size_t l = 0, vl; l < lanes; l += vl)
-      {
-      vl = R::setvl(lanes - l);
-      const real_rows_io<R, T0> c{vl, bf.ip / 2, bytes_after_v<T0>(x, ptrdiff_t(l) * ls),
-          ptrdiff_t(m) * os, ls, tw.at(i), row + 2 * l, ptrdiff_t(2 * m * lanes)};
-      if (i == 0)
-        bf.run(real_last_row<R, true>(c));
-      else
-        bf.run(real_last_row<R, false>(c));
-      }
+    vl = R::setvl(count - k);
+    const ptrdiff_t i = ptrdiff_t(k) * from.distance, o = ptrdiff_t(k) * to.distance;
+    const auto re = R::load_strided(from.re + i, from_stride, vl);
+    const auto im = R::load_strided(from.im + i, from_stride, vl);
+    R::store_strided(to.re + o, to_stride, R::mul(re, fct_re, vl), vl);
+    R::store_strided(to.im + o, to_stride, R::mul(im, fct_im, vl), vl);
     }
   }
-#define POCKETFFT_RVV_FOR_REAL_RADIX(ip_, gen_, fn_, ...) \
-  do                                                      \
-    switch (ip_)                                          \
-      {                                                   \
-    case 3: fn_(real_radix3(), __VA_ARGS__); break;       \
-    case 5: fn_(real_radix5(), __VA_ARGS__); break;       \
-    case 7: fn_(real_radix7(), __VA_ARGS__); break;       \
-    default: fn_(gen_, __VA_ARGS__);                      \
-      }                                                   \
-    while (0)
-// (yr, yi)[k*ys] = (g*xr, gi*xi)[k*xs]
-template<typename T0>
-POCKETFFT_RVV_TARGET void copy_scaled(
-    const T0 *xr, const T0 *xi, ptrdiff_t xs, T0 *yr, T0 *yi, ptrdiff_t ys, size_t cnt, T0 g, T0 gi)
-  {
-  using R = vector_ops<T0, 1>;
-  const ptrdiff_t bx = xs * ptrdiff_t(sizeof(T0)), by = ys * ptrdiff_t(sizeof(T0));
-  for (size_t k = 0, vl; k < cnt; k += vl)
-    {
-    vl = R::setvl(cnt - k);
-    const auto a = R::mul(R::load_strided(xr + ptrdiff_t(k) * xs, bx, vl), g, vl),
-               b = R::mul(R::load_strided(xi + ptrdiff_t(k) * xs, bx, vl), gi, vl);
-    R::store_strided(yr + ptrdiff_t(k) * ys, by, a, vl);
-    R::store_strided(yi + ptrdiff_t(k) * ys, by, b, vl);
-    }
-  }
+
+// ---- the plan ----
+
 template<typename T0>
 class real_odd_plan
   {
   private:
-  size_t n, ip, m, h, d;
-  complex_plan<T0> c;  // h+1 transforms of length m
-  arr<T0> w, cs;
-  twiddle_table<T0> tw() const { return {w.data(), h}; }
+  size_t n, ip, m, h;              // n = ip*m, ip = 2h+1
+  size_t im_distance;              // from the real to the imaginary parts of the blocks of one line
+  complex_plan<T0> transform;      // of a block, and for one line of all blocks at once
+  arr<T0> twiddle_factors, roots;  // see twiddles() and run_pass()
+
+  // The numbers in the table of roots, which only real_radix_any needs
+  static size_t roots_size(size_t radix) { return radix > real_radix7::ip ? 2 * radix : 0; }
+
+  twiddle_table<T0> twiddles() const { return {twiddle_factors.data(), h}; }
+
+  // Runs one of the classes of real_passes.h with the butterfly of radix ip. vectors: scratch
+  // memory for ip-1 of them; args: where the pass reads and writes
+  template<typename Pass, typename... Args>
+  void run_pass(T0 *vectors, Args... args) const
+    {
+    switch (ip)
+      {
+    case 3: Pass::run(real_radix3(), m, twiddles(), args...); break;
+    case 5: Pass::run(real_radix5(), m, twiddles(), args...); break;
+    case 7: Pass::run(real_radix7(), m, twiddles(), args...); break;
+    default: Pass::run(real_radix_any<T0>{ip, roots.data(), vectors}, m, twiddles(), args...);
+      }
+    }
+
+  // Transforms the blocks of one line, which are at the beginning of the scratch memory. The result
+  // is at the returned address, in the same format.
+  const T0 *transform_blocks(T0 *scratch, bool fwd) const
+    {
+    T0 *const buffers[2] = {scratch, scratch + 2 * im_distance};
+    const int result = transform.transform_line({nullptr, scratch, scratch + im_distance}, 1,
+        nullptr, T0(1), fwd, buffers, im_distance, scratch + 4 * im_distance);
+    return buffers[result];
+    }
+
+  // Element i of a transformed block with residue r is element k = r + ip*i of the spectrum. Beyond
+  // n/2 it is the conjugate of X[n-k]. That is so for the elements i >= m/2 of a block b > 0, and
+  // for the elements i > m/2 of block 0, which are the conjugates of its others.
+
+  // One line: the elements i, i+1, ... of block b; z points to the blocks.
+  template<typename Number>
+  POCKETFFT_RVV_INLINE split_numbers<Number> in_block(Number *z, size_t b, size_t i) const
+    {
+    Number *const re = z + b + (h + 1) * i;
+    return {re, re + im_distance, ptrdiff_t(h + 1)};
+    }
+  // One line: X[k], X[k+step], ... of an interleaved spectrum with X[k] at spectrum + 2*k
+  template<typename Number>
+  static POCKETFFT_RVV_INLINE split_numbers<Number> in_spectrum(
+      Number *spectrum, size_t k, ptrdiff_t step)
+    {
+    return {spectrum + 2 * k, spectrum + 2 * k + 1, 2 * step};
+    }
+
+  // One line: from the transformed blocks to the spectrum, except for X[0], which is real
+  POCKETFFT_RVV_INLINE void spectrum_from_blocks(const T0 *z, T0 *spectrum, T0 fct, T0 fct_im) const
+    {
+    const size_t half = m / 2;
+    const ptrdiff_t step = ptrdiff_t(ip);
+    copy_scaled<T0>(in_block(z, 0, 1), in_spectrum(spectrum, ip, step), half, fct, fct_im);
+    for (size_t b = 1; b <= h; ++b)
+      {
+      const size_t r = h + b;
+      copy_scaled<T0>(in_block(z, b, 0), in_spectrum(spectrum, r, step), half, fct, fct_im);
+      copy_scaled<T0>(in_block(z, b, half), in_spectrum(spectrum, n - r - ip * half, -step),
+          m - half, fct, -fct_im);
+      }
+    }
+  // The way back. A block b > 0 stands for two residues, r and ip-r, so it counts twice.
+  POCKETFFT_RVV_INLINE void blocks_from_spectrum(const T0 *spectrum, T0 *z, T0 fct, T0 fct_im) const
+    {
+    const size_t half = m / 2;
+    const ptrdiff_t step = ptrdiff_t(ip);
+    copy_scaled<T0>(in_spectrum(spectrum, ip, step), in_block(z, 0, 1), half, fct, fct_im);
+    copy_scaled<T0>(
+        in_spectrum(spectrum, ip * half, -step), in_block(z, 0, m - half), half, fct, -fct_im);
+    for (size_t b = 1; b <= h; ++b)
+      {
+      const size_t r = h + b;
+      copy_scaled<T0>(in_spectrum(spectrum, r, step), in_block(z, b, 0), half, 2 * fct, 2 * fct_im);
+      copy_scaled<T0>(in_spectrum(spectrum, n - r - ip * half, -step), in_block(z, b, half),
+          m - half, 2 * fct, -2 * fct_im);
+      }
+    }
+
+  // Several lines: calls f(i, k, conj_k) for the elements i of block b, one after the other.
+  // Element i is X[k], or if conj_k, the conjugate of X[k].
+  template<typename F>
+  void each_element(size_t b, const F &f) const
+    {
+    const size_t r = b == 0 ? 0 : h + b, below_half = b == 0 ? m / 2 + 1 : m / 2;
+    for (size_t i = 0; i < below_half; ++i)
+      f(i, r + ip * i, false);
+    for (size_t i = below_half; i < m; ++i)
+      f(i, n - r - ip * i, true);
+    }
+  // The factor for the imaginary part of X[k], if fct is the one for the real part. X[0] is real.
+  static T0 imaginary_factor(size_t k, bool conj, T0 fct)
+    {
+    return k == 0 ? T0(0) : (conj ? -fct : fct);
+    }
+
+  // The numbers in the packed rows of one block
+  size_t block_size(size_t lanes) const { return 2 * m * lanes; }
 
   public:
-  // n odd; p: its largest prime factor, or 1
-  real_odd_plan(size_t length, size_t p)
+  // length: odd; largest_factor: its largest prime factor, or 1 for length 1
+  real_odd_plan(size_t length, size_t largest_factor)
       : n(length),
-        ip(p),
+        ip(largest_factor),
         m(n / ip),
         h(ip / 2),
-        d(scratch_distance<T0>((h + 1) * m)),
-        c(m, h + 1),
-        w(m > 1 ? twiddle_table<T0>::size(h, m) : 0),
-        cs(ip > 7 ? 2 * ip : 0)
+        im_distance(scratch_distance<T0>((h + 1) * m)),
+        transform(m, h + 1),
+        twiddle_factors(m > 1 ? twiddle_table<T0>::size(h, m) : 0),
+        roots(roots_size(ip))
     {
-    if (ip > 7) roots_of_unity(cs.data(), ip, ip - 1);  // as in POCKETFFT_RVV_FOR_REAL_RADIX
-    if (m > 1) pass_twiddles(w.data(), n, h + 1, ip, m);
+    if (roots.size() > 0) roots_of_unity(roots.data(), ip, ip - 1);
+    if (m > 1) pass_twiddles(twiddle_factors.data(), n, h + 1, ip, m);
     }
 
-  // ---- one line, n not prime. s: scratch_size() elements ----
+  // ---- one line; the length must not be a prime number ----
 
+  // Two buffers for the blocks, and behind them what the complex transform needs or ip-1 vectors of
+  // two registers
   size_t scratch_size() const
     {
-    return 4 * d + std::max(c.line_scratch(), 4 * h * lanes_per_register<T0>());
+    const size_t vectors = 2 * (ip - 1) * lanes_per_register<T0>();
+    return 4 * im_distance + std::max(transform.line_scratch(), vectors);
     }
-  // interleaved result X[k] at x+2*k for 0 < k < n/2, X[0] (real) in x0
-  void forward(const T0 *in, T0 *x, T0 &x0, T0 fct, bool cj, T0 *s) const
+
+  // From real numbers to X[k] at spectrum + 2*k for 0 < k < n/2, X[0] to x0. conj: the conjugate
+  // spectrum
+  POCKETFFT_RVV_TARGET void forward(
+      const T0 *in, T0 *spectrum, T0 &x0, T0 fct, bool conj, T0 *scratch) const
     {
-    T0 *const b[2] = {s, s + 2 * d}, *tmp = s + 4 * d;
-    const T0 gi = cj ? -fct : fct;
-    const real_radix_any<T0> g{ip, cs.data(), tmp};
-    POCKETFFT_RVV_FOR_REAL_RADIX(ip, g, real_first, m, in, s, s + d, tw());
-    const T0 *z = b[c.transform_line({nullptr, s, s + d}, 1, nullptr, T0(1), true, b, d, tmp)];
-    const ptrdiff_t zs = ptrdiff_t(h + 1), xs = ptrdiff_t(2 * ip);
+    run_pass<real_line_pass<true>>(scratch + 4 * im_distance, in, scratch, scratch + im_distance);
+    const T0 *const z = transform_blocks(scratch, true);
     x0 = z[0] * fct;
-    copy_scaled(z + zs, z + d + zs, zs, x + xs, x + xs + 1, xs, m / 2, fct, gi);
-    for (size_t r = h + 1; r < ip; ++r)  // element j is X[r + ip*j]
-      {
-      const T0 *y = z + (r - h), *u = y + m / 2 * (h + 1);
-      T0 *p = x + 2 * r, *q = x + 2 * (ip * (m - 1 - m / 2) + ip - r);
-      copy_scaled(y, y + d, zs, p, p + 1, xs, m / 2, fct, gi);
-      copy_scaled(
-          u, u + d, zs, q, q + 1, -xs, m - m / 2, fct, -gi);  // beyond n/2: X[n-k] = conj X[k]
-      }
+    spectrum_from_blocks(z, spectrum, fct, conj ? -fct : fct);
     }
-  // the unnormalized backward transform; x may overlap with out
-  void backward(const T0 *x, T0 x0, T0 *out, T0 fct, bool cj, T0 *s) const
+
+  // The unnormalized backward transform; the spectrum may overlap with out.
+  POCKETFFT_RVV_TARGET void backward(
+      const T0 *spectrum, T0 x0, T0 *out, T0 fct, bool conj, T0 *scratch) const
     {
-    T0 *const b[2] = {s, s + 2 * d}, *tmp = s + 4 * d;
-    const T0 f2 = 2 * fct;
-    const ptrdiff_t xs = ptrdiff_t(2 * ip);
-    s[0] = x0 * fct;
-    s[d] = T0(0);
-    const size_t L = h + 1;
-    const ptrdiff_t ys = ptrdiff_t(L);
-    copy_scaled(x + xs, x + xs + 1, xs, s + L, s + d + L, ys, m / 2, fct, cj ? -fct : fct);
-    copy_scaled(x + ptrdiff_t(m / 2) * xs, x + ptrdiff_t(m / 2) * xs + 1, -xs, s + L * (m - m / 2),
-        s + d + L * (m - m / 2), ys, m / 2, fct, cj ? fct : -fct);
-    for (size_t r = h + 1; r < ip; ++r)
-      {
-      const T0 *p = x + 2 * r, *q = x + 2 * (ip * (m - 1 - m / 2) + ip - r);
-      T0 *y = s + (r - h), *u = y + L * (m / 2);
-      copy_scaled(p, p + 1, xs, y, y + d, ys, m / 2, f2, cj ? -f2 : f2);
-      copy_scaled(q, q + 1, -xs, u, u + d, ys, m - m / 2, f2, cj ? f2 : -f2);
-      }
-    const T0 *z = b[c.transform_line({nullptr, s, s + d}, 1, nullptr, T0(1), false, b, d, tmp)];
-    const real_radix_any<T0> g{ip, cs.data(), tmp};
-    POCKETFFT_RVV_FOR_REAL_RADIX(ip, g, real_last, m, z, z + d, out, tw());
+    scratch[0] = x0 * fct;
+    scratch[im_distance] = T0(0);
+    blocks_from_spectrum(spectrum, scratch, fct, conj ? -fct : fct);
+    const T0 *const z = transform_blocks(scratch, false);
+    run_pass<real_line_pass<false>>(scratch + 4 * im_distance, out, z, z + im_distance);
     }
 
-  // ---- lines side by side, as in real_even_plan ----
+  // ---- lines in lock step, as in real_even_plan ----
 
-  size_t row_count() const { return (h + 1) * m; }
+  // The packed rows of all blocks, and behind them what the complex transform needs or ip-1 vectors
+  // of one register
   size_t rows_scratch(size_t lanes) const
     {
-    return 2 * row_count() * lanes + std::max(c.line_scratch(), 2 * h * lanes_per_register<T0>());
+    const size_t vectors = (ip - 1) * lanes_per_register<T0>();
+    return (h + 1) * block_size(lanes) + std::max(transform.line_scratch(), vectors);
     }
 
-  private:
-  // Element j of block b is X[r + ip*j], r = 0 or h+b, or the conjugate of X[n-r-ip*j]: what f(row
-  // of X, row of scratch memory, sign) needs
-  template<typename F>
-  void each_row(size_t b, const F &f) const
+  template<typename Spectrum>
+  void forward_rows(const T0 *in, ptrdiff_t stride, ptrdiff_t line_stride, const Spectrum &spectrum,
+      size_t lanes, T0 fct, bool conj, T0 *scratch) const
     {
-    const size_t r = b == 0 ? 0 : h + b;
-    for (size_t j = 0; j < m; ++j)
+    T0 *const more_scratch = scratch + (h + 1) * block_size(lanes);
+    run_pass<real_rows_forward>(more_scratch, lanes, in, stride, line_stride, scratch);
+    typename complex_plan<T0>::row_index index(transform, 0);  // begins anew with every block
+    for (size_t b = 0; b <= h; ++b)
       {
-      const size_t k = r + ip * j;
-      if (2 * k < n)
-        f(k, j, false);
-      else
-        f(n - k, j, true);
-      }
-    }
-
-  public:
-  template<typename Sp>
-  void forward_rows(const T0 *in, ptrdiff_t is, ptrdiff_t li, const Sp &sp, size_t lanes, T0 fct,
-      bool cj, T0 *s) const
-    {
-    T0 *const tmp = s + 2 * row_count() * lanes;
-    const real_radix_any<T0> g{ip, cs.data(), tmp};
-    POCKETFFT_RVV_FOR_REAL_RADIX(ip, g, real_first_rows, m, in, is, li, s, lanes, tw());
-    for (size_t b = 0; b <= h; ++b, s += 2 * m * lanes)
-      {
-      c.transform_rows_in_place(s, lanes, true, tmp);
-      typename complex_plan<T0>::row_index a(c, 0);
-      each_row(b,
-          [&](size_t k, size_t, bool conj)
+      T0 *const z = scratch + b * block_size(lanes);
+      transform.transform_rows_in_place(z, lanes, true, more_scratch);
+      each_element(b,
+          [&](size_t, size_t k, bool conj_k)
           {
-            if ((b > 0) || !conj)
-              write_complex_row(sp(k), s + 2 * a.row() * lanes, lanes, fct,
-                  k == 0             ? T0(0)
-                      : (conj != cj) ? -fct
-                                     : fct);
-            a.up();
+            if ((b > 0) || !conj_k)  // block 0 has its elements beyond n/2 below n/2, too
+              write_complex_row(spectrum(k), z + 2 * index.row() * lanes, lanes, fct,
+                  imaginary_factor(k, conj_k != conj, fct));
+            index.up();
           });
       }
     }
-  template<typename Sp>
-  void backward_rows(
-      const Sp &sp, T0 *out, ptrdiff_t os, ptrdiff_t lo, size_t lanes, T0 fct, bool cj, T0 *s) const
+
+  template<typename Spectrum>
+  void backward_rows(const Spectrum &spectrum, T0 *out, ptrdiff_t stride, ptrdiff_t line_stride,
+      size_t lanes, T0 fct, bool conj, T0 *scratch) const
     {
-    T0 *const tmp = s + 2 * row_count() * lanes, *q = s;
-    for (size_t b = 0; b <= h; ++b, q += 2 * m * lanes)
+    T0 *const more_scratch = scratch + (h + 1) * block_size(lanes);
+    for (size_t b = 0; b <= h; ++b)
       {
-      const T0 f = b == 0 ? fct : 2 * fct;
-      each_row(b,
-          [&](size_t k, size_t j, bool conj) {
-            read_complex_row(sp(k), q + 2 * j * lanes, lanes, f,
-                k == 0             ? T0(0)
-                    : (conj != cj) ? -f
-                                   : f);
+      T0 *const z = scratch + b * block_size(lanes);
+      const T0 fct_b = b == 0 ? fct : 2 * fct;  // see blocks_from_spectrum()
+      each_element(b,
+          [&](size_t i, size_t k, bool conj_k)
+          {
+            read_complex_row(spectrum(k), z + 2 * i * lanes, lanes, fct_b,
+                imaginary_factor(k, conj_k != conj, fct_b));
           });
-      c.transform_rows_in_place(q, lanes, false, tmp);
+      transform.transform_rows_in_place(z, lanes, false, more_scratch);
       }
-    const real_radix_any<T0> g{ip, cs.data(), tmp};
-    POCKETFFT_RVV_FOR_REAL_RADIX(ip, g, real_last_rows, m, s,
-        typename complex_plan<T0>::row_index(c, 0), out, os, lo, lanes, tw());
+    run_pass<real_rows_backward>(
+        more_scratch, lanes, out, stride, line_stride, scratch, &transform);
     }
   };
-
-#undef POCKETFFT_RVV_FOR_REAL_RADIX

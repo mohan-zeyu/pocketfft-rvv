@@ -59,6 +59,7 @@ namespace rvv
 #include "pocketfft_rvv/complex_transform.h"
 #include "pocketfft_rvv/array_rows.h"
 #include "pocketfft_rvv/real_even.h"
+#include "pocketfft_rvv/real_passes.h"
 #include "pocketfft_rvv/real_odd.h"
   }  // namespace rvv
 
