@@ -9,14 +9,9 @@
 // so on a CPU without V, for types without vector instructions, for functors of the program, and
 // for some transforms between real arrays, see transform_in_lock_step().
 
-template<typename T0>
-struct has_vector_code : std::integral_constant<bool,
-                             std::is_same<T0, double>::value || std::is_same<T0, float>::value>
-  {
-  };
 // bool, for functions that exist only for these types and if a condition holds
 template<typename T0, bool condition = true>
-using bool_if = typename std::enable_if<has_vector_code<T0>::value && condition, bool>::type;
+using bool_if = typename std::enable_if<is_vectorized<T0>() && condition, bool>::type;
 
 // ---- general_nd ----
 
@@ -139,7 +134,7 @@ bool_if<T0> c2r_axis(const cndarr<cmplx<T0>> &in, ndarr<T0> &out, size_t axis,
 
 // types without vector instructions
 template<typename T0>
-using scalar_only = typename std::enable_if<!has_vector_code<T0>::value, bool>::type;
+using scalar_only = typename std::enable_if<!is_vectorized<T0>(), bool>::type;
 template<typename T0>
 scalar_only<T0> r2c_axis(
     const cndarr<T0> &, ndarr<cmplx<T0>> &, size_t, const pocketfft_r<T0> &, T0, bool)

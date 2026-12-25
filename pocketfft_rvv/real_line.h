@@ -176,7 +176,7 @@ class real_as_complex_plan final : public real_line_plan<T0>
       im[j] = T0(0);
       }
     // The backward transform of real numbers is the conjugate of the forward one.
-    const T0 *const zr = plan.transform({nullptr, re, im}, nullptr, T0(1), !conj, scratch);
+    const T0 *const zr = plan.transform_to_scratch({nullptr, re, im}, !conj, scratch);
     const T0 *const zi = zr + plan.im_distance();
     x0 = zr[0] * fct;
     for (size_t k = 1; 2 * k < n; ++k)
@@ -198,7 +198,7 @@ class real_as_complex_plan final : public real_line_plan<T0>
       im[k] = spectrum[2 * k + 1];
       im[n - k] = -spectrum[2 * k + 1];
       }
-    const T0 *const z = plan.transform({nullptr, re, im}, nullptr, T0(1), conj, scratch);
+    const T0 *const z = plan.transform_to_scratch({nullptr, re, im}, conj, scratch);
     for (size_t j = 0; j < n; ++j)
       out[j] = z[j] * fct;
     }

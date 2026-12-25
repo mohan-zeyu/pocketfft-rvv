@@ -78,10 +78,8 @@ class real_odd_plan final : public real_line_plan<T0>
   // is at the returned address, in the same format.
   const T0 *transform_blocks(T0 *scratch, bool fwd) const
     {
-    T0 *const buffers[2] = {scratch, scratch + 2 * im_distance};
-    const int result = transform.transform_line({nullptr, scratch, scratch + im_distance}, 1,
-        nullptr, T0(1), fwd, buffers, im_distance, scratch + 4 * im_distance);
-    return buffers[result];
+    return transform.transform_batch(
+        {nullptr, scratch, scratch + im_distance}, fwd, {scratch, im_distance});
     }
 
   // Element i of a transformed block with residue r is element k = r + ip*i of the spectrum. Beyond

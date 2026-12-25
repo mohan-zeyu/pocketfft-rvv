@@ -94,20 +94,6 @@ struct real_row_pair
     re = R::fma(R::mul(va, ca, vl), vb, sa, vl);
     im = R::fms(R::mul(va, sb, vl), vb, cb, vl);
     }
-
-  // load_lanes() and store_lanes() as nd_real.h calls them
-  template<typename R>
-  static POCKETFFT_RVV_INLINE typename R::vec ld(
-      const T0 *row, ptrdiff_t lane, ptrdiff_t distance, size_t vl)
-    {
-    return load_lanes<R>(row, size_t(lane), distance, vl);
-    }
-  template<typename R>
-  static POCKETFFT_RVV_INLINE void sto(
-      T0 *row, ptrdiff_t lane, ptrdiff_t distance, typename R::vec v, size_t vl)
-    {
-    store_lanes<R>(row, size_t(lane), distance, v, vl);
-    }
   };
 
 // ---- between an array and scratch memory ----

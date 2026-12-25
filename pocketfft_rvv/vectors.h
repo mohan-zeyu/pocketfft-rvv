@@ -124,3 +124,10 @@ POCKETFFT_RVV_INLINE void multiply(typename R::vec a, typename R::vec b, Factor 
   re = R::fms(R::mul(a, c, vl), b, s, vl);
   im = R::fma(R::mul(b, c, vl), a, s, vl);
   }
+
+// Whether there are vector instructions for numbers of type T0
+template<typename T0>
+constexpr bool is_vectorized()
+  {
+  return std::is_same<T0, double>::value || std::is_same<T0, float>::value;
+  }

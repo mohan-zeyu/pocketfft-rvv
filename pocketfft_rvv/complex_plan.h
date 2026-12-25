@@ -76,19 +76,6 @@ class complex_plan : public complex_passes<T0>
     return stockham_to_buffer(*this, lines, fwd, buffers);
     }
 
-  // ---- the forms of some functions that transforms.h, real_even.h and real_odd.h use ----
-
-  complex_plan(size_t n, size_t batch, bool) : complex_plan(n, batch) {}
-  static double line_cost(size_t, const radices &factors, size_t batch)
-    {
-    return passes_cost<T0>(factors, batch);
-    }
-  int transform_line(const line_source<T0> &lines, int, T0 *, T0, bool fwd, T0 *const buffers[2],
-      size_t distance, T0 *) const
-    {
-    return transform_batch(lines, fwd, {buffers[0], distance}) == buffers[1];
-    }
-
   private:
   lock_step_transform<T0> lock_step(
       size_t lanes, bool fwd, const rows_target<T0> &target, T0 *butterfly_scratch) const

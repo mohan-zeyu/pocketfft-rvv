@@ -17,13 +17,12 @@ POCKETFFT_RVV_INLINE void copy_lanes(
     T0 *to, ptrdiff_t to_stride, const T0 *from, ptrdiff_t from_stride, size_t count, T0 factor)
   {
   using R = vector_ops<T0, 1>;
-  using rows = real_row_pair<T0>;
   for (size_t l = 0, vl; l < count; l += vl)
     {
     vl = R::setvl(count - l);
-    typename R::vec v = rows::template ld<R>(from, ptrdiff_t(l), from_stride, vl);
+    typename R::vec v = load_lanes<R>(from, l, from_stride, vl);
     if (factor != T0(1)) v = R::mul(v, factor, vl);
-    rows::template sto<R>(to, ptrdiff_t(l), to_stride, v, vl);
+    store_lanes<R>(to, l, to_stride, v, vl);
     }
   }
 // the same as a function for code without vector instructions

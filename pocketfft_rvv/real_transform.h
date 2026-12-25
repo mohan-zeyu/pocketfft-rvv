@@ -50,7 +50,7 @@ class real_transform<T0, true>
     const size_t largest = factors.f[0], m = n / largest;
     if (m == 1) return bluestein_plan<T0>::conv_length(n, std::numeric_limits<double>::max());
     const double pass = double(n) * tuning::real_pass_cost(largest);
-    const double blocks = complex_plan<T0>::line_cost(m, radices(m), (largest + 1) / 2);
+    const double blocks = passes_cost<T0>(radices(m), (largest + 1) / 2);
     return bluestein_plan<T0>::conv_length(n, pass + blocks);
     }
 

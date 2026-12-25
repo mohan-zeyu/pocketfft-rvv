@@ -4,13 +4,6 @@
 // Part of pocketfft_rvv.h: the complex transforms of one length, for a line by itself and for lines
 // in lock step. The class pocketfft_c has one of these objects.
 
-// Whether there are vector instructions for numbers of type T0
-template<typename T0>
-constexpr bool is_vectorized()
-  {
-  return std::is_same<T0, double>::value || std::is_same<T0, float>::value;
-  }
-
 // For other types, such as long double, pocketfft_c uses its scalar code.
 template<typename T0, bool vectorized = is_vectorized<T0>()>
 class complex_transform
@@ -32,8 +25,9 @@ class complex_transform<T0, true>
   // Not inline, because it is rarely needed and the radices take a large stack frame.
   POCKETFFT_NOINLINE const complex_plan<T0> *make_rows_plan() const
     {
-    if (radices(n).top > tuning::max_lock_step_factor()) return nullptr;
-    return &rows.get([this]() { return new complex_plan<T0>(n, 1, true); });
+    const radices factors(n);
+    if (factors.top > tuning::max_lock_step_factor()) return nullptr;
+    return &rows.get([&]() { return new complex_plan<T0>(factors); });
     }
 
   public:

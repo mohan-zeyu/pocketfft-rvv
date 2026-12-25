@@ -224,7 +224,7 @@ class real_even_plan final : public real_line_plan<T0>
       const T0 *in, T0 *spectrum, T0 &x0, T0 &xm, T0 fct, bool conj, T0 *scratch) const override
     {
     const complex_line_plan<T0> &plan = half.line_plan();
-    const T0 *const zr = plan.transform({in, nullptr, nullptr}, nullptr, T0(1), true, scratch);
+    const T0 *const zr = plan.transform_to_scratch({in, nullptr, nullptr}, true, scratch);
     const T0 *const zi = zr + plan.im_distance();
     if (conj)
       spectrum_from_half<true>(m, zr, zi, spectrum, cosines(), sines(), fct * T0(0.5));
