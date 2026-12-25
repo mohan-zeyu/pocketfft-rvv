@@ -320,18 +320,13 @@ ARRAY_PROGRAMS = {
 }
 
 
-def summary(files: Iterable[str], code: str | None = None, **where: str) -> Check:
-    """All rows of these files, or those with this code ("engine", "scalar") and these values."""
-    found = [
-        r
-        for name in files
-        for r in rows(name)
-        if code in (None, r["code"]) and all(r[k] == v for k, v in where.items())
-    ]
-    some(found, f"{files}, {code}, {where}")
+def summary(files: Iterable[str], code: str, **where: str) -> Check:
+    """All cases of these files with these values, and the largest errors of this version."""
+    found = [r for name in files for r in rows(name) if all(r[k] == v for k, v in where.items())]
+    some(found, f"{files}, {where}")
 
     def worst(column: str) -> float:
-        return max(float(r[column] or 0) for r in found)
+        return max((float(r[column] or 0) for r in found if r["code"] == code), default=0)
 
     return Check(
         sum(int(r["cases"]) for r in found),
@@ -343,15 +338,15 @@ def summary(files: Iterable[str], code: str | None = None, **where: str) -> Chec
 
 def check_arrays(kind: str) -> Check:
     """One of ARRAY_PROGRAMS; the error is the relative rms error of an array or line."""
-    return summary(["check_arrays.csv"], program=ARRAY_PROGRAMS[kind])
+    return summary(["check_arrays.csv"], "engine", program=ARRAY_PROGRAMS[kind])
 
 
 def check_numpy() -> Check:
     """Lines and rows against NumPy: largest error, relative to the largest number of the result."""
-    return summary(["check_numpy.csv", "check_rows.csv"])
+    return summary(["check_numpy.csv", "check_rows.csv"], "engine")
 
 
-def check_fftw(code: str | None = None) -> Check:
+def check_fftw(code: str = "engine") -> Check:
     """Lines and rows against FFTW, with the same measure of errors."""
     return summary(["check_fftw.csv"], code)
 

@@ -24,7 +24,8 @@
 \foreach \e in {0,...,2}{
   \node[half,fill=lega] at (14.6+0.58*\e,-0.21) {};
   \node[half,fill=legb] at (14.6+0.58*\e+0.29,-0.21) {};}
-\foreach \from/\to in {2.4/3.05,5.05/5.75,7.1/7.75,9.75/10.4,11.7/12.05,14.05/14.55} \draw[newflow] (\from,0) -- (\to,0);
+\foreach \from/\to in {2.4/3.05,5.05/5.75,7.1/7.75,9.75/10.4,11.7/12.05,14.05/14.55}
+  \draw[newflow] (\from,0) -- (\to,0);
 \node[lab] at (1.16,0.62) {the caller's numbers:\\interleaved};
 \node[lab] at (6.43,0.86) {real parts};
 \node[lab] at (6.43,-0.76) {imaginary parts};
@@ -34,7 +35,8 @@
 \node[lab,anchor=north,text width=3.6cm] at (4.05,-0.95)
   {\textbf{segment loads, strided stores}\\a lane for each twiddle factor};
 \node[lab,anchor=north,text width=3.9cm] at (8.75,-0.95)
-  {\textbf{plain loads and stores}\\all lanes share a twiddle factor, which stays in scalar registers};
+  {\textbf{plain loads and stores}\\all lanes share a twiddle factor,
+    which stays in scalar registers};
 \node[lab,anchor=north,text width=3.6cm] at (13.05,-0.95)
   {\textbf{plain loads, segment stores}\\times the caller's factor,\\in natural order};
 \end{tikzpicture}

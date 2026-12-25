@@ -6,18 +6,27 @@
   who/.style={okbox,text width=3.55cm,minimum height=0.95cm},
   does/.style={box,text width=3.55cm,minimum height=1.75cm,align=left,font=\smallsans}]
 \foreach \i/\name/\call/\text in {
-  0/NumPy/\code{numpy.fft}/{one axis in a call\\one line in place, or all lines of an axis at once\\\textbf{a new plan in every call}},
-  1/PyTorch without MKL/\code{torch.fft}\textrm{, }\code{torch.stft}/{a whole tensor and all axes, mostly \code{float}\\\textbf{a new plan in every call}\\one thread},
-  2/{SciPy up to 1.17}/{\code{scipy.fft}\textrm{, }\code{scipy.fftpack}}/{whole arrays\\16 plans are kept\\\textbf{cosine and sine transforms}\\one or more threads},
-  3/ITK/image filters/{images, all axes, in place\\\textbf{several threads share a plan}}}{
+  0/NumPy/\code{numpy.fft}/{%
+    one axis in a call\\one line in place, or all lines of an axis at once\\
+    \textbf{a new plan in every call}},
+  1/PyTorch without MKL/{\code{torch.fft}\textrm{, }\code{torch.stft}}/{%
+    a whole tensor and all axes, mostly \code{float}\\
+    \textbf{a new plan in every call}\\one thread},
+  2/SciPy up to 1.17/{\code{scipy.fft}\textrm{, }\code{scipy.fftpack}}/{%
+    whole arrays\\16 plans are kept\\
+    \textbf{cosine and sine transforms}\\one or more threads},
+  3/ITK/image filters/{%
+    images, all axes, in place\\\textbf{several threads share a plan}}}{
   \node[who] (w\i) at (4.16*\i,0) {\textbf{\name}\\[-1pt]{\smallsans \call}};
   \node[does] (d\i) at (4.16*\i,-1.72) {\text};
   \draw[flow] (w\i) -- (d\i);
   \draw[flow] (d\i.south) -- (4.16*\i,-3.05);}
 \node[oldbox,minimum width=16.2cm,minimum height=0.7cm] (api) at (6.24,-3.42)
-  {\textbf{pocketfft\_hdronly.h}, a copy in each project: public functions and plan classes, with the hooks of this work};
+  {\textbf{pocketfft\_hdronly.h}, a copy in each project: public functions and plan classes,
+    with the hooks of this work};
 \node[newbox,minimum width=9.4cm,minimum height=0.95cm] (engine) at (2.84,-4.85)
-  {\textbf{the engine: vector code}\\[-1pt]{\smallsans \code{float} and \code{double}, on processors with the ratified vector extension}};
+  {\textbf{the engine: vector code}\\[-1pt]{\smallsans \code{float} and \code{double},
+    on processors with the ratified vector extension}};
 \node[oldbox,minimum width=6.1cm,minimum height=0.95cm] (scalar) at (11.29,-4.85)
   {\textbf{upstream's scalar code}\\[-1pt]{\smallsans all others}};
 \draw[newflow] (engine.north |- api.south) -- (engine.north);

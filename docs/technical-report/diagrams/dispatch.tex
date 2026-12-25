@@ -1,7 +1,8 @@
 % SPDX-License-Identifier: BSD-3-Clause
 % Copyright (C) 2026 the pocketfft-rvv authors
 %
-% Which code a program contains, decided by the compiler, and which code runs, decided once at run time.
+% Which code a program contains, decided by the compiler, and which code runs, decided once at run
+% time.
 \begin{tikzpicture}[x=1cm,y=1cm,
   how/.style={text width=3.85cm,align=left,minimum height=1.16cm,anchor=north west,font=\smallsans},
   has/.style={text width=3.85cm,align=left,minimum height=1.16cm,anchor=north west,font=\smallsans},
@@ -9,11 +10,17 @@
 \node[panel] at (0,0.4) {The file is compiled};
 \node[panel] at (4.7,0.4) {and contains};
 \node[panel] at (9.75,0.4) {At run time, once};
-\node[inbox,how] (with) at (0,0) {\textbf{with vectors}: \code{rv64gcv}, RVA23\\GCC 14, clang 17 or later};
-\node[inbox,how] (without) at (0,-1.5) {\textbf{without vectors}: \code{rv64gc}, Linux\\GCC 14, clang 19 or later};
-\node[inbox,how] (other) at (0,-3.0) {\textbf{in any other way}: older compilers, other architectures};
-\node[newbox,has] (whole) at (4.7,0) {the engine; the compiler may use vectors in all other code, too};
-\node[newbox,has] (both) at (4.7,-1.5) {upstream's scalar code, and the engine in functions with the attribute \code{target("arch=+v")}};
+\node[inbox,how] (with) at (0,0) 
+  {\textbf{with vectors}: \code{rv64gcv}, RVA23\\GCC 14, clang 17 or later};
+\node[inbox,how] (without) at (0,-1.5) 
+  {\textbf{without vectors}: \code{rv64gc}, Linux\\GCC 14, clang 19 or later};
+\node[inbox,how] (other) at (0,-3.0) 
+  {\textbf{in any other way}: older compilers, other architectures};
+\node[newbox,has] (whole) at (4.7,0) 
+  {the engine; the compiler may use vectors in all other code, too};
+\node[newbox,has] (both) at (4.7,-1.5) 
+  {upstream's scalar code, and the engine in functions with the attribute
+   \code{target("arch=+v")}};
 \node[oldbox,has] (scalar) at (4.7,-3.0) {upstream's text, unchanged};
 \foreach \a/\b in {with/whole,without/both,other/scalar} \draw[flow] (\a) -- (\b);
 \node[decision,text width=2.7cm,aspect=2.2] (ask) at (12.05,-0.98)

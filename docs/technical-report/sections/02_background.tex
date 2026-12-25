@@ -5,78 +5,86 @@
 \subsection{How a mixed-radix FFT works}\label{sec:fft}
 
 The discrete Fourier transform of $x_0,\dots,x_{n-1}$ is
-\[X_k=\sum_{j=0}^{n-1}x_j\,e^{-2\pi\mathrm{i}\,jk/n},\qquad 0\le k<n .\]
-Evaluated like this, it takes $n^2$ complex multiplications. An FFT splits $n$ into factors and works in \emph{passes},
-one for each factor. A pass of \emph{radix} $p$ consists of $n/p$ \emph{butterflies}. Each takes $p$ numbers, its
-\emph{legs}, calculates their short transform, and multiplies the results by \emph{twiddle factors}, roots of unity that
-depend on the position. The work falls to the order of $n\log n$. \figref{fig:passes} shows both passes for $12=4\cdot3$
-points.
+\[X_k=\sum_{j=0}^{n-1}x_j\,e^{-2\pi\mathrm{i}\,jk/n},\qquad 0\le k<n .\] Evaluated like this, it
+takes $n^2$ complex multiplications. An FFT splits $n$ into factors and works in \emph{passes}, one
+for each factor. A pass of \emph{radix} $p$ consists of $n/p$ \emph{butterflies}. Each takes $p$
+numbers, its \emph{legs}, calculates their short transform, and multiplies the results by
+\emph{twiddle factors}, roots of unity that depend on the position. The work falls to the order of
+$n\log n$. \figref{fig:passes} shows both passes for $12=4\cdot3$ points.
 
 \begin{figure}[!htbp]\centering
 \diagram{passes}
-\caption{Two passes transform $12=4\cdot3$ points; one butterfly of each pass is drawn. Numbers of one colour are the same
-leg of all butterflies of a pass, and they share a vector register. The first pass stores its results four elements
-apart. From the second pass on, all loads and stores are of neighbours, and the result comes out in natural
-order.}\label{fig:passes}
+\caption{Two passes transform $12=4\cdot3$ points; one butterfly of each pass is drawn. Numbers of
+one colour are the same leg of all butterflies of a pass, and they share a vector register. The
+first pass stores its results four elements apart. From the second pass on, all loads and stores are
+of neighbours, and the result comes out in natural order.}\label{fig:passes}
 \end{figure}
 
-Two properties of this scheme decide about vector code. The butterflies of a pass do not depend on each other. So a vector
-register can hold the same leg of several butterflies, one in each \emph{lane}. And every pass reads and writes all $n$
-numbers: a line that does not fit the cache crosses the memory bus in every pass.
+Two properties of this scheme decide about vector code. The butterflies of a pass do not depend on
+each other. So a vector register can hold the same leg of several butterflies, one in each
+\emph{lane}. And every pass reads and writes all $n$ numbers: a line that does not fit the cache
+crosses the memory bus in every pass.
 
-pocketfft has butterflies for the radices 2, 3, 4, 5, 7, 8 and 11 and a general one for other odd numbers. A large prime
-number has no small factors; \secref{sec:primes} shows what the engine does then.
+pocketfft has butterflies for the radices 2, 3, 4, 5, 7, 8 and 11 and a general one for other odd
+numbers. A large prime number has no small factors; \secref{sec:primes} shows what the engine does
+then.
 
 \subsection{RISC-V Vector in brief}\label{sec:rvv}
 
-A processor with the vector extension (RVV 1.0, or V) has 32 vector registers of \vlen{} bits. \vlen{} is a property of
-the processor: 128 on the SG2044, 256 on the SpacemiT K1 and in the main cores of the K3. A program asks \code{vsetvl} for a number of elements and
-learns how many the next instructions will process. A loop of this kind runs with any register length
-(\figref{fig:rvv}). Registers can be used in groups of two, four or eight (\lmul{}), which saves instructions but leaves
+A processor with the vector extension (RVV 1.0, or V) has 32 vector registers of \vlen{} bits.
+\vlen{} is a property of the processor: 128 on the SG2044, 256 on the SpacemiT K1 and in the main
+cores of the K3. A program asks \code{vsetvl} for a number of elements and learns how many the next
+instructions will process. A loop of this kind runs with any register length (\figref{fig:rvv}).
+Registers can be used in groups of two, four or eight (\lmul{}), which saves instructions but leaves
 fewer registers.
 
 \begin{figure}[!htbp]\centering
 \diagram{rvv}
-\caption{One program serves every register length, because each turn of a loop asks how many elements it may process.
-(a) The number of lanes depends on the width of the elements. (b) An instruction can use a group of registers as one
-operand. (c) The last turn of a loop simply processes fewer elements.}\label{fig:rvv}
+\caption{One program serves every register length, because each turn of a loop asks how many
+elements it may process. (a) The number of lanes depends on the width of the elements. (b) An
+instruction can use a group of registers as one operand. (c) The last turn of a loop simply
+processes fewer elements.}\label{fig:rvv}
 \end{figure}
 
-Beside plain loads of consecutive elements there are \emph{strided} loads for elements at a constant distance, and
-\emph{segment} loads. A segment load with two fields reads interleaved complex numbers and puts the real and the imaginary
-parts into two registers.
+Beside plain loads of consecutive elements there are \emph{strided} loads for elements at a constant
+distance, and \emph{segment} loads. A segment load with two fields reads interleaved complex numbers
+and puts the real and the imaginary parts into two registers.
 
-Most Linux distributions compile their packages for \code{rv64gc}, which does not contain V. GCC~14 and clang~19 accept
-vector instructions in single functions of such a program if these carry an attribute. \secref{sec:dispatch} makes use of
-that.
+Most Linux distributions compile their packages for \code{rv64gc}, which does not contain V. GCC~14
+and clang~19 accept vector instructions in single functions of such a program if these carry an
+attribute. \secref{sec:dispatch} makes use of that.
 
 \subsection{What instructions and memory cost}\label{sec:costs}
 
-An instruction is not a unit of time. rvv-bench~\cite{rvvbench} publishes how many cycles each vector instruction takes on
-various processors. This report uses its numbers for four cores (\tabref{tab:cores}). \figref{fig:costs} shows the
-instructions that matter for complex numbers. A segment load does the work of two plain loads, so whoever counts
-instructions prefers it. But on three of the four cores it takes \segmentLoadLow{} to \segmentLoadHigh{} times as long as
-these two loads, and a segment store takes up to \segmentStoreHigh{} times as long as two plain stores. Permutations are
-as uneven: \code{vrgather} on one register takes from \gatherLow{} to \gatherHigh{} cycles.
+An instruction is not a unit of time. rvv-bench~\cite{rvvbench} publishes how many cycles each
+vector instruction takes on various processors. This report uses its numbers for four cores
+(\tabref{tab:cores}). \figref{fig:costs} shows the instructions that matter for complex numbers. A
+segment load does the work of two plain loads, so whoever counts instructions prefers it. But on
+three of the four cores it takes \segmentLoadLow{} to \segmentLoadHigh{} times as long as these two
+loads, and a segment store takes up to \segmentStoreHigh{} times as long as two plain stores.
+Permutations are as uneven: \code{vrgather} on one register takes from \gatherLow{} to \gatherHigh{}
+cycles.
 
 \begin{figure}[!htbp]\centering
 \plot{instruction_costs}
-\caption{One segment instruction replaces two plain ones, but on most cores it takes longer than both together. Strided
-accesses cost \stridedLow{} to \stridedHigh{} times as much as plain ones. Measured reciprocal throughput for one register
-of 64-bit elements (for segment accesses, two registers).}\label{fig:costs}
+\caption{One segment instruction replaces two plain ones, but on most cores it takes longer than
+both together. Strided accesses cost \stridedLow{} to \stridedHigh{} times as much as plain ones.
+Measured reciprocal throughput for one register of 64-bit elements (for segment accesses, two
+registers).}\label{fig:costs}
 \src{\file{plugins/costs/*.tsv}, from rvv-bench~\cite{rvvbench}}
 \end{figure}
 
 \begin{table}[!htbp]\centering\small
-\caption{The four cores of the estimates. The costs of vector instructions are measured, those of scalar instructions
-(cycles of an integer, a memory, a floating-point and a branch instruction) are assumptions, and so are the caches of the
-P870, a design without a board.}\label{tab:cores}
+\caption{The four cores of the estimates. The costs of vector instructions are measured, those of
+scalar instructions (cycles of an integer, a memory, a floating-point and a branch instruction) are
+assumptions, and so are the caches of the P870, a design without a board.}\label{tab:cores}
 \tabin{cores}
 \end{table}
 
-Memory counts as much. In a timing simulation of a simple core without a prefetcher (\secref{sec:memory}), the scalar code
-takes \waitShort{} cycles per point for a line of 1,024 points and \waitLong{} for 262,144 points, although it executes only
-\waitInstructions{} more instructions per point. The rest is waiting for memory.
+Memory counts as much. In a timing simulation of a simple core without a prefetcher
+(\secref{sec:memory}), the scalar code takes \waitShort{} cycles per point for a line of 1,024
+points and \waitLong{} for 262,144 points, although it executes only \waitInstructions{} more
+instructions per point. The rest is waiting for memory.
 
-Both observations shape the engine: it uses few segment and strided accesses and no permutations, and it goes to main
-memory as seldom as possible.
+Both observations shape the engine: it uses few segment and strided accesses and no permutations,
+and it goes to main memory as seldom as possible.

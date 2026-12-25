@@ -3,97 +3,110 @@
 \section{Verification}\label{sec:verification}
 
 \begin{keybox}[Result]
-The results agree with NumPy, FFTW and the scalar code to rounding: at register lengths from 128 to 1,024 bits, with
-GCC~\gccVersion{} and clang~\clangVersion, and on a processor without vectors. For numbers that are hard on sums, the engine
-is more exact than the scalar code. The FFT tests of NumPy and PyTorch pass with it. Two tests of SciPy fail, because they
-allow less than the rounding errors that different algorithms make.
+The results agree with NumPy, FFTW and the scalar code to rounding: at register lengths from 128 to
+1,024 bits, with GCC~\gccVersion{} and clang~\clangVersion, and on a processor without vectors. For
+numbers that are hard on sums, the engine is more exact than the scalar code. The FFT tests of NumPy
+and PyTorch pass with it. Two tests of SciPy fail, because they allow less than the rounding errors
+that different algorithms make.
 \end{keybox}
 
 \subsection{What is compared with what}\label{sec:checks}
 
-Everything ran in the emulator QEMU, which executes RISC-V programs on another processor. \tabref{tab:checks} lists the
-checks. Their references share no code with the engine: NumPy and FFTW, or upstream's scalar code, which is compiled
-separately and calculates in \code{double}, or in \code{long double} where rounding errors are measured.
+Everything ran in the emulator QEMU, which executes RISC-V programs on another processor.
+\tabref{tab:checks} lists the checks. Their references share no code with the engine: NumPy and
+FFTW, or upstream's scalar code, which is compiled separately and calculates in \code{double}, or in
+\code{long double} where rounding errors are measured.
 
 \begin{table}[!htbp]\centering\small
-\caption{No check found an error above its limit. The error is the root mean square of all errors of an array or line,
-relative to that of the result (arrays, long lines), or the largest single error relative to the largest number of the
-result (NumPy, FFTW).}\label{tab:checks}
+\caption{No check found an error above its limit. The last two columns have the engine's largest
+error: the root mean square of all errors of an array or line, relative to that of the result
+(arrays, long lines), or a single error relative to the largest number of the result (NumPy,
+FFTW).}\label{tab:checks}
 \tabin{checks}
 \end{table}
 
 \subsection{Situations}\label{sec:situations}
 
-\paragraph{Processors} The checks run with registers of 128, 256, 512 and 1,024 bits, and without vectors. Three more
-processors are unfriendly on purpose. One writes ones into every element whose content the specification leaves open. One
-processes only half of the remaining elements where the specification allows it. One has the draft version 0.7.1, while its
-kernel reports V.
+\paragraph{Processors} The checks run with registers of 128, 256, 512 and 1,024 bits, and without
+vectors. Three more processors are unfriendly on purpose. One writes ones into every element whose
+content the specification leaves open. One processes only half of the remaining elements where the
+specification allows it. One has the draft version 0.7.1, while its kernel reports V.
 
-\paragraph{Memory} An error in a loop can read or write a few bytes too far without any effect on the results. So one
-build of the checks puts every block of memory between two inaccessible pages (\figref{fig:guard}), where one wrong byte is a
-crash. Every single allocation is also made to fail once. And because a real processor may refuse vector elements at
-addresses that are no multiple of their size, while the emulator does not, the array check looks at the address of every
-vector access.
+\paragraph{Memory} An error in a loop can read or write a few bytes too far without any effect on
+the results. So one build of the checks puts every block of memory between two inaccessible pages
+(\figref{fig:guard}), where one wrong byte is a crash. In transforms with one thread, every single
+allocation is also made to fail once. And because a real processor may refuse vector elements at
+addresses that are no multiple of their size, while the emulator does not, the array check looks at
+the address of every vector access.
 
 \begin{figure}[!htbp]\centering
 \diagram{guardpages}
-\caption{Inaccessible pages on both sides of every block turn a single byte that is read or written outside into a
-crash.}\label{fig:guard}
+\caption{Inaccessible pages on both sides of every block turn a single byte that is read or written
+outside into a crash.}\label{fig:guard}
 \end{figure}
 
-\paragraph{Independence} One line of an array is filled with invalid numbers (NaN), and the others must keep every bit. The
-results must also be the same for any number of threads (\secref{sec:threads}).
+\paragraph{Independence} One line of an array is filled with invalid numbers (NaN), and the others
+must keep every bit. The results must also be the same for any number of threads
+(\secref{sec:threads}).
 
-\paragraph{Other architectures} For x86-64, AArch64, and RISC-V without the engine, the header leaves the preprocessor as
-upstream's text, apart from white space.
+\paragraph{Other architectures} For x86-64, AArch64, and RISC-V without the engine, the header
+leaves the preprocessor as upstream's text, apart from white space.
 
 \subsection{Rounding errors}\label{sec:rounding}
 
-Each pass adds a little to the rounding error, so errors of a few units of epsilon are normal ($2^{-52}$ in double and
-$2^{-23}$ in single precision). The hard case is a line of equal numbers whose length has a large prime factor. The scalar
-code adds these numbers one after the other, all rounding errors have the same sign, and the largest error is
-\constantScalar{} epsilon. The engine adds in parts and stays at \constantEngine{} (\figref{fig:rounding}a). For all other
-inputs both are alike, with at most \otherScalar{} epsilon for the scalar code and \otherEngine{} for the engine.
+Each pass adds a little to the rounding error, so errors of a few units of epsilon are normal
+($2^{-52}$ in double and $2^{-23}$ in single precision). The hard case is a line of equal numbers
+whose length has a large prime factor. The scalar code adds these numbers one after the other, all
+rounding errors have the same sign, and the largest error is \constantScalar{} epsilon. The engine
+adds in parts and stays at \constantEngine{} (\figref{fig:rounding}a). For all other inputs both are
+alike, with at most \otherScalar{} epsilon for the scalar code and \otherEngine{} for the engine.
 
-The cosine and sine transforms of SciPy show the average instead of the worst case (\figref{fig:rounding}b). In single
-precision, the engine's mean error is larger than that of the scalar code for \scipyWorse{} of \scipyTransforms{} transforms, by up
-to \scipyWorseBy, and smaller for one, by \scipyBetterBy. These are differences of a fraction of a unit in the last place.
+The cosine and sine transforms of SciPy show the average instead of the worst case
+(\figref{fig:rounding}b). In single precision, the engine's mean error is larger than that of the
+scalar code for \scipyWorse{} of \scipyTransforms{} transforms, by up to \scipyWorseBy, and smaller
+for one, by \scipyBetterBy. These are differences of a fraction of a unit in the last place.
 
 \begin{figure}[!htbp]\centering
 \plot{rounding_errors}
-\caption{The engine's largest errors stay at a few units of epsilon, also for constant lines, where the scalar code reaches
-\constantScalar{} (a). On average, SciPy's transforms are about equally exact with both (b). In (a), each point is the worst
-case of one transform, input and type over all lengths; in (b), the mean over 1,099 lengths.}\label{fig:rounding}
+\caption{The engine's largest errors stay at a few units of epsilon, also for constant lines, where
+the scalar code reaches \constantScalar{} (a). On average, SciPy's transforms are about equally
+exact with both (b). In (a), each point is the worst case of one transform, input and type over all
+lengths; in (b), the mean over 1,099 lengths.}\label{fig:rounding}
 \src{\file{results/check\_rounding.csv}, \file{results/scipy\_distro\_float.csv}}
 \end{figure}
 
 \subsection{The tests of NumPy, SciPy and PyTorch}\label{sec:projects}
 
-The projects have FFT tests of their own. They ran on the packages of Ubuntu 25.04 for riscv64, with only the FFT replaced
-(\tabref{tab:projects}, \secref{sec:ubuntu}).
+The projects have FFT tests of their own. They ran on the packages of Ubuntu 25.04 for riscv64, with
+only the FFT replaced (\tabref{tab:projects}, \secref{sec:ubuntu}).
 
 \begin{table}[!htbp]\centering\small
-\caption{Apart from two tests of SciPy, the projects' own FFT tests pass with the engine. All but the last row ran at each
-of the register lengths 128, 256, 512 and 1,024 bits, the last one at 256.}\label{tab:projects}
+\caption{Apart from two tests of SciPy, the projects' own FFT tests pass with the engine. All but
+the last row ran at each of the register lengths 128, 256, 512 and 1,024 bits, the last one at
+256.}\label{tab:projects}
 \tabin{projects}
 \end{table}
 
 Two tests of SciPy fail at every register length. Both allow less than rounding errors:
 
 \begin{itemize}
-\item \code{test\_definition[13-3-float32]} compares a sine transform of type 3 with that of FFTW in single precision and
-  allows a difference of 1.0, in units of $10^{-7}$ of the largest result. That of the engine is \sineDifference{}. FFTW's own
-  result is off by \sineFftw{} and the engine's by \sineEngine{}, in the opposite direction; the scalar code errs like FFTW. On average,
-  the engine is the more exact one for this transform (\figref{fig:rounding}b).
-\item \code{test\_roundtrip\_scaling} transforms the signal 2, 0, $-2$, 0, \dots\ to a spectrogram and back and expects exact
-  zeros. The scalar code keeps the samples with odd numbers apart, so that zeros stay zeros. An algorithm that reads a real
-  line as pairs does not. SciPy has corrected this test; its release candidate 2.0.0rc1 allows $10^{-15}$.
+\item \code{test\_definition[13-3-float32]} compares a sine transform of type 3 with that of FFTW in
+  single precision and allows a difference of 1.0, in units of $10^{-7}$ of the largest result. That
+  of the engine is \sineDifference{}. FFTW's own result is off by \sineFftw{} and the engine's by
+  \sineEngine{}, in the opposite direction; the scalar code errs like FFTW. On average, the engine
+  is the more exact one for this transform (\figref{fig:rounding}b).
+\item \code{test\_roundtrip\_scaling} transforms the signal 2, 0, $-2$, 0, \dots\ to a spectrogram
+  and back and expects exact zeros. The scalar code keeps the samples with odd numbers apart, so
+  that zeros stay zeros. An algorithm that reads a real line as pairs does not. SciPy has corrected
+  this test; its release candidate 2.0.0rc1 allows $10^{-15}$.
 \end{itemize}
 
 \subsection{Do the checks see mistakes?}\label{sec:mistakes}
 
-A check that never fails proves little. So \mistakesAll{} versions of the engine were made with one wrong line each: a wrong
-sign or constant, two legs exchanged, scratch memory that is too short, a limit that is off by one. The checks found
-\mistakesFound{} of them. The other \mistakesHarmless{} change nothing that a caller could see. \mistakesArrays{} were found by
-random arrays, the others by long lines, unusual uses, rounding errors, inaccessible pages, failing allocations, and the
-processor with the draft version. Some mistakes got through at first; the checks were then extended until they found them.
+A check that never fails proves little. So \mistakesAll{} versions of the engine were made with one
+wrong line each: a wrong sign or constant, two legs exchanged, scratch memory that is too short, a
+limit that is off by one. The checks found \mistakesFound{} of them. The other \mistakesHarmless{}
+change nothing that a caller could see. \mistakesArrays{} were found by random arrays, the others by
+long lines, unusual uses, rounding errors, inaccessible pages, failing allocations, and the
+processor with the draft version. Some mistakes got through at first; the checks were then extended
+until they found them.

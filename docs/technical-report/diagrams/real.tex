@@ -26,8 +26,10 @@
 \foreach \k/\colour in {0/lega,1/lega,2/lega,3/rvgreyfill,4/rvgreyfill}
   \foreach \e in {0,1,2} \node[num,fill=\colour,minimum width=0.3cm,minimum height=0.26cm]
     at (8.35+0.31*\e,-2.1-0.27*\k) {};
-\node[lab,anchor=west,align=left] at (9.32,-2.12) {$(p+1)/2$ transforms\\of $n/p$ points in lock step};
-\node[lab,anchor=west,align=left] at (9.32,-2.92) {the others are mirror images\\and are not calculated};
+\node[lab,anchor=west,align=left] at (9.32,-2.12)
+  {$(p+1)/2$ transforms\\of $n/p$ points in lock step};
+\node[lab,anchor=west,align=left] at (9.32,-2.92)
+  {the others are mirror images\\and are not calculated};
 \foreach \e in {0,...,7} \node[num,fill=legc,minimum width=0.29cm] at (13.75+0.3*\e,-2.72) {};
 \node[lab] at (14.95,-2.05) {$(n+1)/2$ results};
 \draw[newflow] (3.85,-2.5) -- (pass);

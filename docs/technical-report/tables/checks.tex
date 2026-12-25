@@ -5,9 +5,9 @@ check & reference & what it covers & cases & \code{double} & \code{float}\\
 \midrule
 arrays & scalar code & all public transforms on random arrays: 1 to 4 axes in any order, any distances in memory, in place, 1 to 8 threads & 28,868 & \ensuremath{7.6\cdot10^{-16}} & \ensuremath{2.4\cdot10^{-7}}\\
 long lines & scalar code; \code{long double} & single lines of up to 524,288 points; tables of sines and cosines & 2,416 & \ensuremath{9.7\cdot10^{-16}} & \ensuremath{2.5\cdot10^{-7}}\\
-NumPy & NumPy & 86 lengths that reach every butterfly and algorithm; arrays of rows & 15,256 & \ensuremath{4.7\cdot10^{-16}} & \ensuremath{1.5\cdot10^{-7}}\\
-FFTW & FFTW 3.3.10 & lines of up to 1,048,576 points, rows, strided data, in place & 17,280 & \ensuremath{1.1\cdot10^{-15}} & \ensuremath{3.4\cdot10^{-7}}\\
+NumPy & NumPy & 86 lengths that reach every butterfly and algorithm; arrays of rows & 15,256 & \ensuremath{4.7\cdot10^{-16}} & \ensuremath{1.4\cdot10^{-7}}\\
+FFTW & FFTW 3.3.10 & lines of up to 1,048,576 points, rows, strided data, in place & 20,520 & \ensuremath{1.1\cdot10^{-15}} & \ensuremath{3.4\cdot10^{-7}}\\
 life cycle & -- & every allocation fails once; plans are moved; transforms at the end of threads and of the program & 12,278 & -- & --\\
-unusual uses & -- & one line alone and among others; two copies of the header, and files with different options, in one program & 47,238 & -- & --\\
+unusual uses & -- & one line alone and among others; two copies of the header, and files with different options, in one program & 47,236 & -- & --\\
 \bottomrule
 \end{tabular}

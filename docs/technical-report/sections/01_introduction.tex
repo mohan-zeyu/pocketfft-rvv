@@ -4,67 +4,72 @@
 
 \subsection{Who calls pocketfft on RISC-V}
 
-pocketfft is a library for fast Fourier transforms (FFT): one C++ header by Martin Reinecke and Peter Bell, without
-dependencies, under the BSD licence~\cite{pocketfft}. It transforms lines of any length, complex and real, along any axes of an array, and it
-has cosine and sine transforms. NumPy, SciPy up to version 1.17, PyTorch and the image library ITK each carry a copy of
-it. PyTorch prefers Intel's MKL where it exists. It does not exist for RISC-V, so there every call of \code{torch.fft}
+pocketfft is a library for fast Fourier transforms (FFT): one C++ header by Martin Reinecke and
+Peter Bell, without dependencies, under the BSD licence~\cite{pocketfft}. It transforms lines of any
+length, complex and real, along any axes of an array, and it has cosine and sine transforms. NumPy,
+SciPy up to version 1.17, PyTorch and the image library ITK each carry a copy of it. PyTorch prefers
+Intel's MKL where it exists. It does not exist for RISC-V, so there every call of \code{torch.fft}
 ends in pocketfft.
 
-None of these programs calls a bare kernel. \figref{fig:callers} shows what one call does. A \emph{plan} holds everything
-that depends only on the length of a transform, above all tables of sines and cosines. NumPy and PyTorch make a new plan
-in every call and throw it away afterwards; for lines of up to 64 points, making the plan takes \planShareLow{} to
-\planShareHigh{} of a NumPy call, even with the engine of this report. PyTorch hands over a tensor with all its axes, mostly in single precision, and its lines often lie side by
-side in memory. SciPy keeps 16 plans and also calls the cosine and sine transforms. ITK transforms images with several
-threads that share a plan.
+None of these programs calls a bare kernel. \figref{fig:callers} shows what one call does. A
+\emph{plan} holds everything that depends only on the length of a transform, above all tables of
+sines and cosines. NumPy and PyTorch make a new plan in every call and throw it away afterwards; for
+lines of up to 64 points, making the plan takes \planShareLow{} to \planShareHigh{} of a NumPy call,
+even with the engine of this report. PyTorch hands over a tensor with all its axes, mostly in single
+precision, and its lines often lie side by side in memory. SciPy keeps 16 plans and also calls the
+cosine and sine transforms. ITK transforms images with several threads that share a plan.
 
 \begin{figure}[!htbp]\centering
 \diagram{callers}
-\caption{What the callers do decides what has to be fast: plans, lines side by side in memory, cosine transforms, and
-work with several threads. All four projects reach the engine (blue) through hooks in their copy of the header; nothing
-changes in their own code.}\label{fig:callers}
+\caption{What the callers do decides what has to be fast: plans, lines side by side in memory,
+cosine transforms, and work with several threads. All four projects reach the engine (blue) through
+hooks in their copy of the header; nothing changes in their own code.}\label{fig:callers}
 \end{figure}
 
 \subsection{What was missing}
 
-The copies in NumPy, SciPy and PyTorch have no vector code for RISC-V. The newest pocketfft, which ITK has, can transform
-several lines at once with the generic vectors of the compiler~\cite{pr31}. This helps arrays only; a single line stays
-scalar. It needs a program that is compiled for the vector extension as a whole, and it works with vectors of 256 bits,
-whatever the processor has.
+The copies in NumPy, SciPy and PyTorch have no vector code for RISC-V. The newest pocketfft, which
+ITK has, can transform several lines at once with the generic vectors of the compiler~\cite{pr31}.
+This helps arrays only; a single line stays scalar. It needs a program that is compiled for the
+vector extension as a whole, and it works with vectors of 256 bits, whatever the processor has.
 
-Other FFT libraries have vector code for RISC-V, but the four projects do not call them: three proposals for FFTW, each
-with fixed register lengths and none of them merged~\cite{fftwrvv}; PFFFT, which always works with four
-lanes~\cite{pffft}; and juFFTe, a Fortran library~\cite{juffte}.
+Other FFT libraries have vector code for RISC-V, but the four projects do not call them: three
+proposals for FFTW, each with fixed register lengths and none of them merged~\cite{fftwrvv}; PFFFT,
+which always works with four lanes~\cite{pffft}; and juFFTe, a Fortran library~\cite{juffte}.
 
 \subsection{Goals}
 
 \begin{itemize}
-\item \textbf{Whole calls are fast.} What counts is a call of \code{numpy.fft}, \code{torch.fft} or \code{scipy.fft}
-  with its plan, its copies and its memory traffic.
-\item \textbf{One program for every processor.} Vector registers of any length from 128 bits on, and processors without
-  vectors; no build option.
-\item \textbf{Nothing changes for anyone else.} The interface stays. On other architectures the preprocessor produces
-  upstream's text.
+\item \textbf{Whole calls are fast.} What counts is a call of \code{numpy.fft}, \code{torch.fft} or
+  \code{scipy.fft} with its plan, its copies and its memory traffic.
+\item \textbf{One program for every processor.} Vector registers of any length from 128 bits on, and
+  processors without vectors; no build option.
+\item \textbf{Nothing changes for anyone else.} The interface stays. On other architectures the
+  preprocessor produces upstream's text.
 \item \textbf{The accuracy of the scalar code, or better.}
-\item \textbf{Code that others can maintain.} Every butterfly is written once, in C++11 with intrinsics instead of
-  assembly, and nothing is tuned for a single core.
+\item \textbf{Code that others can maintain.} Every butterfly is written once, in C++11 with
+  intrinsics instead of assembly, and nothing is tuned for a single core.
 \end{itemize}
 
-The engine does not cover \code{long double}, for which there are no vector instructions, and it does not use the draft
-version 0.7.1 of the vector extension, which some older chips have. Both get the scalar code.
+The engine does not cover \code{long double}, for which there are no vector instructions, and it
+does not use the draft version 0.7.1 of the vector extension, which some older chips have. Both get
+the scalar code.
 
 \subsection{What is delivered}
 
 \begin{rules}{In the repository}
 \small
 \begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.3cm}X@{}}
-Engine & \file{pocketfft\_rvv.h} and the files in \file{pocketfft\_rvv/}, \engineLines{} lines; the hooks in
-  \file{pocketfft\_hdronly.h}, \hookLines{} lines. \file{dist/} has both in a single header, and the hooks as a patch\\
-PyTorch & \file{pytorch/}: an extension that gives the engine to a PyTorch that is installed already\\
-Checks & \file{tests/}: against NumPy, FFTW and the scalar code; the FFT tests of NumPy, SciPy and PyTorch on Ubuntu's
-  packages\\
-Measurements & \file{bench/} and \file{plugins/}: the calls, the cost model, a timing simulation, and a program that
-  measures on a board\\
-Evidence & \file{results/}: the measurements; every number, plot and generated table of this report is made from
-  them\\
+Engine & \file{pocketfft\_rvv.h} and the files in \file{pocketfft\_rvv/}, \engineLines{} lines; the
+  hooks in \file{pocketfft\_hdronly.h}, \hookLines{} lines. \file{dist/} has both in a single
+  header, and the hooks as a patch\\
+PyTorch & \file{pytorch/}: an extension that gives the engine to a PyTorch that is installed
+  already\\
+Checks & \file{tests/} and \file{scripts/}: against NumPy, FFTW and the scalar code; the FFT tests
+  of NumPy, SciPy and PyTorch with Ubuntu's packages\\
+Measurements & \file{bench/} and \file{plugins/}: the calls, the cost model, a timing simulation,
+  and a program that measures on a board\\
+Evidence & \file{results/}: the measurements; every number, plot and generated table of this report
+  is made from them\\
 \end{tabularx}
 \end{rules}

@@ -2,26 +2,34 @@
 % Copyright (C) 2026 the pocketfft-rvv authors
 \section{How it was developed}\label{sec:development}
 
-The first engine, in versions 1.0 and 1.1, was made in November 2026. It vectorized every pass of a line with segment loads and stores, and it was
-tuned by counting instructions, the only measure that an emulator offers by itself. By this measure it was a success. For the calls of
-\code{numpy.fft}, it executed \oldInstructionsLow{} to \oldInstructionsHigh{} times fewer instructions than the scalar code.
+The first engine, in versions 1.0 and 1.1, was made in November 2026. It vectorized every pass of a
+line with segment loads and stores, and it was tuned by counting instructions, the only measure that
+an emulator offers by itself. By this measure it was a success. For the calls of \code{numpy.fft},
+it executed \oldInstructionsLow{} to \oldInstructionsHigh{} times fewer instructions than the scalar
+code.
 
-Then the costs of the instructions were attached. Version 1.1 turned out to need \oldCyclesLow{} to \oldCyclesHigh{} times as many
-cycles as the scalar code for these calls (\figref{fig:history}). The count had hidden three things: a segment load costs more than the
-two loads that it replaces, a plan costs as much as a short transform, and a cache miss costs more than any instruction.
+Then the costs of the instructions were attached. Version 1.1 turned out to need \oldCyclesLow{} to
+\oldCyclesHigh{} times as many cycles as the scalar code for these calls (\figref{fig:history}). The
+count had hidden three things: a segment load can cost more than the two loads that it replaces,
+making a plan takes about as long as a short transform, and waiting for memory is not an
+instruction.
 
 \begin{figure}[!htbp]\centering
 \plot{previous_version}
-\caption{Fewer instructions are not fewer cycles: version 1.1 executed fewer instructions than the scalar code, but needed more cycles.
-Geometric means over \callsNumpy{} calls of \code{numpy.fft}, relative to the scalar code.}\label{fig:history}
+\caption{Fewer instructions are not fewer cycles: version 1.1 executed fewer instructions than the
+scalar code, but needed more cycles. Geometric means over \callsNumpy{} calls of \code{numpy.fft},
+relative to the scalar code.}\label{fig:history}
 \src{\file{results/previous\_version.csv}, \file{results/cycles.csv}}
 \end{figure}
 
-So the engine was designed anew in December, for the calls that programs make and with the cost model as a guide: separate arrays
-between the passes, lines in lock step, long lines as a matrix, and plans that are calculated with vectors. Reviewers who had not
-written the code then tried to prove it wrong. What they found, for instance rounding errors in long sums and wrong results in programs
-that mix files with different options, became tests. The projects' own tests came last and found one more flaw: one of NumPy's tests
-transforms the same numbers in two memory orders, and one of the sums differed in its last bit.
+So the engine was designed anew in December, for the calls that programs make and with the cost
+model as a guide: separate arrays between the passes, lines in lock step, long lines as a matrix,
+and plans that are calculated with vectors. Reviewers who had not written the code then tried to
+prove it wrong. What they found, for instance rounding errors in long sums and wrong results in
+programs that mix files with different options, became tests. The projects' own tests came last and
+found one more flaw: one of NumPy's tests transforms the same numbers in two memory orders, and one
+of the sums differed in its last bit.
 
-Three rules remain from this. Measure what programs call, not a kernel. Attach a cost to every instruction and to every cache miss. And
-let the users' own tests run before anything is called finished.
+Three rules remain from this. Measure what programs call, not a kernel. Attach a cost to every
+instruction and to every cache miss. And let the users' own tests run before anything is called
+finished.

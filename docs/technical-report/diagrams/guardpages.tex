@@ -3,10 +3,13 @@
 %
 % tests/guard_malloc.cpp: every block of the heap lies between two inaccessible pages.
 \begin{tikzpicture}[x=1cm,y=1cm,
-  page/.style={badbox,rounded corners=0pt,minimum height=0.55cm,minimum width=1.45cm,inner sep=0pt,font=\smallsans},
+  page/.style={badbox,rounded corners=0pt,minimum height=0.55cm,minimum width=1.45cm,
+    inner sep=0pt,font=\smallsans},
   block/.style={newbox,rounded corners=0pt,minimum height=0.55cm,inner sep=0pt,font=\smallsans},
   slack/.style={box,rounded corners=0pt,minimum height=0.55cm,inner sep=0pt,font=\smallsans}]
-\foreach \x/\title in {0/{(a) Block at the end of its pages},8.6/{(b) Block at the start of its pages}}
+\foreach \x/\title in {
+    0/(a) Block at the end of its pages,
+    8.6/(b) Block at the start of its pages}
   \node[panel] at (\x,0.75) {\title};
 \node[page,anchor=west] (a1) at (0,0) {inaccessible};
 \node[slack,minimum width=1.3cm,right=0pt of a1] (a2) {unused};

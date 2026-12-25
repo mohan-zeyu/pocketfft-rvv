@@ -89,11 +89,14 @@ def summary_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None
     n["engineVersion"] = results.engine_version()
     n["gccVersion"] = results.compiler_version("gcc")
     n["clangVersion"] = results.compiler_version("clang")
-    numpy = [m for g in ("numpy line", "numpy array") for m in cycles.means(cycles.group(g))]
-    n.span("numpy", numpy)
-    n.span("torch", cycles.means(cycles.group("torch")))
-    n.span("scipy", cycles.means(cycles.group("scipy")))
-    say.check("In the mean, every group is faster on all four cores.", min(numpy) > 1)
+    means = {group: cycles.means(cycles.group(group)) for group in results.GROUPS}
+    n.span("numpy", means["numpy line"] + means["numpy array"])
+    n.span("torch", means["torch"])
+    n.span("scipy", means["scipy"])
+    say.check(
+        "In the mean, every group is faster on all four cores.",
+        min(m for group in means.values() for m in group) > 1,
+    )
 
     typical = [cycles.ratio(c, core) for _, c in results.TYPICAL_CALLS for core in CORES]
     n.span("typical", typical)
@@ -208,6 +211,11 @@ def verification_numbers(n: Numbers, say: Statements) -> None:
         others = [e[code] for (kind, _, _), e in errors.items() if kind != "constant"]
         n["constant" + name] = f"{max(constant):.1f}"
         n["other" + name] = f"{max(others):.1f}"
+    draft = results.check_arrays("draft")
+    say.check(
+        "On a processor with the draft version of V the scalar code runs.",
+        draft.cases > 0 and not draft.failed,
+    )
     say.check(
         "The scalar code's error for constant lines is much larger than the engine's.",
         float(n["constantScalar"]) > 4 * float(n["constantEngine"]),
@@ -290,7 +298,7 @@ def performance_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> 
     single_line_numbers(n, say, cycles)
     array_numbers(n, say, cycles)
     share_numbers(n, cycles)
-    memory_numbers(n, say)
+    memory_numbers(n, say, cycles)
     compiler_numbers(n, say, cycles)
     slower_numbers(n, say, cycles)
 
@@ -383,8 +391,13 @@ def share_numbers(n: Numbers, cycles: results.Cycles) -> None:
     n.span("arithmeticShare", [share(*x, "varith") for x in cases], percent)
 
 
-def memory_numbers(n: Numbers, say: Statements) -> None:
+def memory_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:
     simulation = results.Simulation()
+    n["shortInOrder"] = f"{simulation.ratio(results.IN_ORDER, '1,1024'):.1f}"
+    n["shortOutOfOrder"] = f"{simulation.ratio(results.OUT_OF_ORDER, '1,1024'):.1f}"
+    short_line = Call("numpy-fft", "double", "1,1024", "1")
+    for core, name in (("x60", "Xsixty"), ("c920v2", "Cnine")):
+        n["short" + name] = f"{cycles.ratio(short_line, core):.1f}"
     lines, columns = ("1,65536", "1,262144"), "1024,256"
     shown = [
         (machine, shape)
@@ -528,10 +541,7 @@ def cores_table() -> str:
 
 def checks_table() -> str:
     """What was compared with what, in how many cases, and the largest errors."""
-    arrays, lines, life, uses, draft = map(
-        results.check_arrays, ("arrays", "lines", "life", "uses", "draft")
-    )
-    no_error = results.Check(uses.cases + draft.cases, uses.failed + draft.failed, 0, 0)
+    arrays, lines, life, uses = map(results.check_arrays, ("arrays", "lines", "life", "uses"))
     entries = (
         (
             "arrays",
@@ -570,7 +580,7 @@ def checks_table() -> str:
             "--",
             "one line alone and among others; two copies of the header, and files with different "
             "options, in one program",
-            no_error,
+            uses,
         ),
     )
     body = []

@@ -2,7 +2,8 @@
 % Copyright (C) 2026 the pocketfft-rvv authors
 \section{Building and testing}\label{sec:building}
 
-With the packages \code{g++-14-riscv64-linux-gnu}, \code{clang-19}, \code{qemu-user} and \code{python3-numpy} of Ubuntu 24.04:
+With the packages \code{g++-14-riscv64-linux-gnu}, \code{clang-19}, \code{qemu-user} and
+\code{python3-numpy} of Ubuntu 24.04:
 \begin{lstlisting}
 make check        # the checks that run on every change, in some minutes
 make check-all    # all checks of this report, in some hours
@@ -13,31 +14,38 @@ make report       # this report from results/
 
 \section{Where the numbers come from}\label{sec:sources}
 
-Every measured number in this report comes from a file in the repository (\tabref{tab:sources}), and a script puts it into the
-text. The same script checks statements such as ``on every core'' against the files.
+Every measured number in this report comes from a file in the repository (\tabref{tab:sources}), and
+a script puts it into the text. The same script checks statements such as ``on every core'' against
+the files.
 
 \begin{table}[!htbp]\centering\small
 \caption{The files behind the figures, tables and numbers. Those without a directory are in
 \file{results/}.}\label{tab:sources}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.9cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{tabular}{@{}L{5.9cm}L{5.6cm}L{4.1cm}@{}}
 \toprule
 file & content & used in\\
 \midrule
 \file{cycles.csv} & estimated cycles, instructions and memory traffic of \callsTotal{} calls &
-  Figures~\ref{fig:typical}, \ref{fig:calls}--\ref{fig:where}, \ref{fig:slower} and~\ref{fig:history}, \tabref{tab:compilers}\\
+  Figures~\ref{fig:typical}, \ref{fig:calls}--\ref{fig:where}, \ref{fig:slower}
+  and~\ref{fig:history}, \tabref{tab:compilers}\\
 \file{previous\_version.csv} & the same of version 1.1, as means & \figref{fig:history}\\
 \file{plugins/costs/*.tsv} & published costs of vector instructions & \figref{fig:costs}\\
 \file{plugins/rvvcost.py} & assumptions about the four cores & \tabref{tab:cores}\\
-\file{gem5.csv}, \file{gem5\_matrix.csv}, \file{gem5\_width.csv} & timing simulation; widths of strips and groups & \figref{fig:memory}, Sections~\ref{sec:long} and~\ref{sec:memory}\\
-\file{check\_arrays.csv}, \file{check\_numpy.csv}, \file{check\_rows.csv}, \file{check\_fftw.csv} & cases and largest errors of the checks & \tabref{tab:checks}\\
-\file{check\_rounding.csv}, \file{scipy\_distro\_float.csv} & rounding errors & \figref{fig:rounding}\\
+\file{gem5.csv}, \file{gem5\_matrix.csv}, \file{gem5\_width.csv} & timing simulation; widths of
+  strips and groups & \figref{fig:memory}, Sections~\ref{sec:long} and~\ref{sec:memory}\\
+\file{check\_arrays.csv}, \file{check\_numpy.csv}, \file{check\_rows.csv}, \file{check\_fftw.csv} &
+  cases and largest errors of the checks & \tabref{tab:checks}\\
+\file{check\_rounding.csv}, \file{scipy\_distro\_float.csv} & rounding errors &
+  \figref{fig:rounding}\\
 \file{*\_distro\_tests.csv}, \file{torch\_distro\_ops.csv} & the projects' own tests &
   \tabref{tab:projects}\\
 \file{mistakes.csv} & versions with one wrong line & \secref{sec:mistakes}\\
 \file{torch\_distro\_cycles.csv} & calls from Python in Ubuntu's PyTorch & \figref{fig:pytorch}\\
-\file{instructions.csv}, \file{numpy\_distro\_counts.csv} & executed instructions & Sections~\ref{sec:method} and~\ref{sec:ubuntu}\\
-\file{numpy\_distro\_builds.csv}, \file{code\_size.csv} & size of modules, and time to compile them &
-  \secref{sec:size}\\
+\file{instructions.csv}, \file{numpy\_distro\_counts.csv} & executed instructions &
+  Sections~\ref{sec:method} and~\ref{sec:ubuntu}\\
+\file{numpy\_distro\_builds.csv}, \file{code\_size.csv} & size of modules, and time to compile them
+  & \secref{sec:size}\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -45,13 +53,14 @@ file & content & used in\\
 \section{Files of the engine}\label{sec:files}
 
 \begin{table}[!htbp]\centering\small
-\caption{The engine, in the order in which a program reads its files. All but the first are in \file{pocketfft\_rvv/}. The texts
-are the first lines of the files themselves.}\label{tab:files}
+\caption{The engine, in the order in which a program reads its files. All but the first are in
+\file{pocketfft\_rvv/}. The texts are the first lines of the files themselves.}\label{tab:files}
 \tabin{files}
 \end{table}
 
 \begin{thebibliography}{99}\small\setlength{\itemsep}{0pt}
-\bibitem{pocketfft} M. Reinecke: pocketfft for C++, branch \code{cpp}. \url{https://github.com/mreineck/pocketfft}
+\bibitem{pocketfft} M. Reinecke: pocketfft for C++, branch \code{cpp}.
+  \url{https://github.com/mreineck/pocketfft}
 \bibitem{pr31} Enable RISC-V Vector auto-vectorization. pocketfft, pull request 31, 2026.
   \url{https://github.com/mreineck/pocketfft/pull/31}
 \bibitem{fftwrvv} FFTW, pull requests 279, 377 and 408. \url{https://github.com/FFTW/fftw3/pulls}
@@ -60,11 +69,13 @@ are the first lines of the files themselves.}\label{tab:files}
 \bibitem{rvvbench} rvv-bench: measured throughput of RISC-V Vector instructions.
   \url{https://camel-cdr.github.io/rvv-bench-results/}
 \bibitem{vanloan} C. Van Loan: Computational Frameworks for the Fast Fourier Transform. SIAM, 1992.
-\bibitem{bailey} D. H. Bailey: FFTs in external or hierarchical memory. The Journal of Supercomputing 4, 23--35, 1990.
-\bibitem{rader} C. M. Rader: Discrete Fourier transforms when the number of data samples is prime. Proceedings of the IEEE 56,
-  1107--1108, 1968.
-\bibitem{bluestein} L. I. Bluestein: A linear filtering approach to the computation of discrete Fourier transform. IEEE Transactions
-  on Audio and Electroacoustics 18, 451--455, 1970.
-\bibitem{seibel} Seibel et al.: comparison of vectorized Stockham kernels on RISC-V processors. arXiv:2612.15532, 2026.
+\bibitem{bailey} D. H. Bailey: FFTs in external or hierarchical memory. The Journal of
+  Supercomputing 4, 23--35, 1990.
+\bibitem{rader} C. M. Rader: Discrete Fourier transforms when the number of data samples is prime.
+  Proceedings of the IEEE 56, 1107--1108, 1968.
+\bibitem{bluestein} L. I. Bluestein: A linear filtering approach to the computation of discrete
+  Fourier transform. IEEE Transactions on Audio and Electroacoustics 18, 451--455, 1970.
+\bibitem{seibel} Seibel et al.: comparison of vectorized Stockham kernels on RISC-V processors.
+  arXiv:2612.15532, 2026.
 \bibitem{gem5} J. Lowe-Power et al.: The gem5 simulator: version 20.0+. arXiv:2007.03152, 2020.
 \end{thebibliography}

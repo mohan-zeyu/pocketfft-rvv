@@ -25,14 +25,21 @@
   \node[num,fill=\fillcolour] (X\e) at (\e,-4.75) {$X_{\e}$};}
 % butterfly 1 of three, then butterfly 1 of four
 \node[bf] (b1) at (6,-1.02) {radix 4, butterfly 1 (of 0, 1, 2)};
-\foreach \e in {1,4,7,10} \draw[wire] (x\e.south) -- ($(b1.north west)!{(\e+0.5)/12}!(b1.north east)$);
-\foreach \e in {4,5,6,7} \draw[wire,->] ($(b1.south west)!{(\e-3.2)/4.6}!(b1.south east)$) -- (yo\e.north);
+\foreach \e in {1,4,7,10} \draw[wire] (x\e.south)
+  -- ($(b1.north west)!{(\e+0.5)/12}!(b1.north east)$);
+\foreach \e in {4,5,6,7} \draw[wire,->] ($(b1.south west)!{(\e-3.2)/4.6}!(b1.south east)$)
+  -- (yo\e.north);
 \node[bf] (b2) at (6,-3.4) {radix 3, butterfly 1 (of 0, 1, 2, 3)};
-\foreach \e in {1,5,9} \draw[wire] (yi\e.south) -- ($(b2.north west)!{(\e+0.5)/12}!(b2.north east)$);
-\foreach \e in {1,5,9} \draw[wire,->] ($(b2.south west)!{(\e+0.5)/12}!(b2.south east)$) -- (X\e.north);
+\foreach \e in {1,5,9} \draw[wire] (yi\e.south)
+  -- ($(b2.north west)!{(\e+0.5)/12}!(b2.north east)$);
+\foreach \e in {1,5,9} \draw[wire,->] ($(b2.south west)!{(\e+0.5)/12}!(b2.south east)$)
+  -- (X\e.north);
 % what a vector sees
-\foreach \y/\text in {0.24/{one register holds\\three neighbours},-1.99/{stored four\\elements apart},
-  -2.62/{one register holds\\four neighbours},-4.51/{stored as four\\neighbours}}
+\foreach \y/\text in {
+    0.24/one register holds\\three neighbours,
+    -1.99/stored four\\elements apart,
+    -2.62/one register holds\\four neighbours,
+    -4.51/stored as four\\neighbours}
   \node[lab,anchor=west,align=left] at (12.15,\y) {\text};
 \node[lab,anchor=east] at (-0.12,0.24) {input};
 \node[lab,anchor=east] at (-0.12,-2.13) {scratch\\memory};
