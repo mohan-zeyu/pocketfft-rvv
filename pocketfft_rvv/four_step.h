@@ -32,6 +32,29 @@ inline size_t rows_of_matrix(
   return std::max(without, rows_of_matrix(factors, q + 1, with, used + 1));
   }
 
+// Writes a packed row of a matrix as a column of its transpose: lane l, times exp(-i*(x + y[l]))
+// for a sign of 1 or exp(i*(x + y[l])) for a sign of -1, goes to re and im, both l*stride bytes
+// further on. The angles are given by their cosines and sines.
+template<typename T0>
+POCKETFFT_RVV_TARGET void transpose_row(const T0 *packed, T0 *re, T0 *im, ptrdiff_t stride,
+    const T0 *cos_y, const T0 *sin_y, T0 cos_x, T0 sin_x, T0 sign, size_t lanes)
+  {
+  using R = vector_ops<T0, 1>;
+  using vec = typename R::vec;
+  for (size_t l = 0, vl; l < lanes; l += vl)
+    {
+    vl = R::setvl(lanes - l);
+    vec a = R::load(packed + 2 * l, vl), b = R::load(packed + 2 * l + vl, vl);
+    const vec cy = R::load(cos_y + l, vl), sy = R::load(sin_y + l, vl);
+    // c = cos(x + y), s = sign * sin(x + y)
+    const vec c = R::fms(R::mul(cy, cos_x, vl), sy, sin_x, vl);
+    const vec s = R::fma(R::mul(sy, sign * cos_x, vl), cy, sign * sin_x, vl);
+    multiply_conj<R>(a, b, c, s, a, b, vl);
+    R::store_strided(bytes_after_v<T0>(re, ptrdiff_t(l) * stride), stride, a, vl);
+    R::store_strided(bytes_after_v<T0>(im, ptrdiff_t(l) * stride), stride, b, vl);
+    }
+  }
+
 template<typename T0>
 class four_step_plan
   {

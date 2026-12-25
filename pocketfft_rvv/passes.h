@@ -8,23 +8,19 @@
 // consecutive and have the same factors. Lanes along i are l1 or more elements apart and have
 // factors of their own; they are for a small l1, as in the first pass, where it is 1.
 
-// Choices at compile time, as arguments
-using yes = std::true_type;
-using no = std::false_type;
-
 // Whether so many lanes fit one register. Then a loop over them uses one, because the price of a
 // group of registers does not depend on the number of its active lanes.
 template<typename T0>
-POCKETFFT_RVV_INLINE bool one_register(size_t lanes)
+POCKETFFT_RVV_INLINE bool fits_one_register(size_t lanes)
   {
   return lanes <= vector_ops<T0, 1>::vlmax();
   }
 
 // The same for lanes with twiddle factors of their own, which are done chunk by chunk
 template<typename T0>
-POCKETFFT_RVV_INLINE bool one_register_tw(size_t lanes)
+POCKETFFT_RVV_INLINE bool chunk_fits_one_register(size_t lanes)
   {
-  return one_register<T0>(min_size(lanes, size_t(twiddle_chunk<T0>())));
+  return fits_one_register<T0>(min_size(lanes, size_t(twiddle_chunk<T0>())));
   }
 
 // Twiddle factors for several vectors of lanes: loaded, or left in the table for radix_any, which
@@ -115,7 +111,7 @@ template<typename T0, typename Butterfly>
 POCKETFFT_RVV_TARGET void pass_middle(const Butterfly butterfly, size_t ido, size_t l1,
     const T0 *in_re, const T0 *in_im, T0 *out_re, T0 *out_im, const twiddle_table<T0> twiddles)
   {
-  if ((Butterfly::lmul == 1) || one_register<T0>(l1))
+  if ((Butterfly::lmul == 1) || fits_one_register<T0>(l1))
     pass_middle_with<vector_ops<T0, 1>>(butterfly, ido, l1, in_re, in_im, out_re, out_im, twiddles);
   else
     pass_middle_with<vector_ops<T0, Butterfly::lmul>>(
@@ -139,7 +135,7 @@ template<typename T0, typename Butterfly>
 POCKETFFT_RVV_TARGET void pass_middle_strided(const Butterfly butterfly, size_t ido, size_t l1,
     const T0 *in_re, const T0 *in_im, T0 *out_re, T0 *out_im, const twiddle_table<T0> twiddles)
   {
-  if ((Butterfly::lmul == 1) || one_register_tw<T0>(ido))
+  if ((Butterfly::lmul == 1) || chunk_fits_one_register<T0>(ido))
     pass_middle_strided_with<vector_ops<T0, 1>>(
         butterfly, ido, l1, in_re, in_im, out_re, out_im, twiddles);
   else
@@ -147,12 +143,12 @@ POCKETFFT_RVV_TARGET void pass_middle_strided(const Butterfly butterfly, size_t 
         butterfly, ido, l1, in_re, in_im, out_re, out_im, twiddles);
   }
 
-// The last pass, whose ido is 1. Swap: exchange real and imaginary parts; Scale: multiply by fct
-template<typename T0, typename Butterfly, typename Swap, typename Scale>
-POCKETFFT_RVV_TARGET void pass_last(const Butterfly butterfly, Swap, Scale, size_t l1,
-    const T0 *in_re, const T0 *in_im, T0 *out, T0 fct)
+// The last pass, whose ido is 1. swap: exchange real and imaginary parts; scale: multiply by fct
+template<bool swap, bool scale, typename T0, typename Butterfly>
+POCKETFFT_RVV_TARGET void pass_last(
+    const Butterfly butterfly, size_t l1, const T0 *in_re, const T0 *in_im, T0 *out, T0 fct)
   {
   using R = vector_ops<T0, 1>;
   run_lanes<R>(butterfly, l1, in_split<R>{in_re, in_im, ptrdiff_t(l1)},
-      out_interleaved<R, Swap::value, Scale::value>{out, ptrdiff_t(2 * l1), fct}, twiddle_none());
+      out_interleaved<R, swap, scale>{out, ptrdiff_t(2 * l1), fct}, twiddle_none());
   }

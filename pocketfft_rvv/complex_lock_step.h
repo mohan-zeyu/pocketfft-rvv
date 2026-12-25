@@ -70,14 +70,14 @@ struct lock_step_transform
   void from_interleaved(const T0 *in, ptrdiff_t row_distance, T0 *packed) const
     {
     const ptrdiff_t leg_distance = ptrdiff_t(passes[0].ido) * row_distance;
-    first_pass(rows_interleaved<T0>{in, leg_distance, row_distance, 0}, packed);
+    first_pass(rows_interleaved_in<T0>{in, leg_distance, row_distance, 0}, packed);
     }
 
   // The whole transform if there is only one pass: from interleaved numbers to interleaved numbers,
   // without packed rows in between
   inline __attribute__((always_inline)) void in_one_pass(const T0 *in, ptrdiff_t row_distance) const
     {
-    const rows_interleaved<T0> source{in, row_distance, row_distance, 0};
+    const rows_interleaved_in<T0> source{in, row_distance, row_distance, 0};
     pass_to_interleaved(passes[0], 1, source, interleaved_rows(0, 0, 1));
     }
 
@@ -213,7 +213,7 @@ struct lock_step_transform
   // The rows for interleaved results, if output j of the butterfly for block b is the element
   // first + b*step + j*leg_step of the spectrum. Element k > 0 goes to row k or, in the backward
   // transform, to row n-k.
-  rows_out<T0, true> interleaved_rows(size_t first, size_t step, size_t leg_step) const
+  rows_interleaved_out<T0, true> interleaved_rows(size_t first, size_t step, size_t leg_step) const
     {
     const size_t first_row = fwd ? first : passes.length() - first;
     const ptrdiff_t next_element = fwd ? target.row_distance : -target.row_distance;
@@ -226,19 +226,19 @@ struct lock_step_transform
   // The last pass to these rows; it multiplies only if the factor is not 1.
   template<typename Source>
   inline __attribute__((always_inline)) void pass_to_interleaved(const complex_pass<T0> &pass,
-      size_t blocks, const Source &source, const rows_out<T0, true> &result) const
+      size_t blocks, const Source &source, const rows_interleaved_out<T0, true> &result) const
     {
     if (result.fct != T0(1))
       run_pass(pass, blocks, 1, source, result);
     else
       run_pass(pass, blocks, 1, source,
-          rows_out<T0, false>{result.first, result.others, result.leg_distance, result.row_distance,
-              result.block_distance, result.fct});
+          rows_interleaved_out<T0, false>{result.first, result.others, result.leg_distance,
+              result.row_distance, result.block_distance, result.fct});
     }
 
   // The same from packed rows. This one is a call, because last_pass() needs it in three places.
   void packed_to_interleaved(const complex_pass<T0> &pass, size_t blocks,
-      const rows_packed<const T0> &source, const rows_out<T0, true> &result) const
+      const rows_packed<const T0> &source, const rows_interleaved_out<T0, true> &result) const
     {
     pass_to_interleaved(pass, blocks, source, result);
     }

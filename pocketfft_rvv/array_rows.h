@@ -52,6 +52,46 @@ POCKETFFT_RVV_INLINE void store_packed(
 // functions
 //   get<R>(lane, re, im, vl)  and  put<R>(lane, re, im, vl).
 
+// A row of interleaved numbers whose lanes are `stride` bytes apart. With a stride of 0, all lanes
+// read the same number. put() and get() are for vl lanes from `lane` on.
+template<typename T0>
+struct complex_row
+  {
+  T0 *p;
+  ptrdiff_t stride;
+
+  template<typename R>
+  POCKETFFT_RVV_INLINE void put(size_t lane, typename R::vec a, typename R::vec b, size_t vl) const
+    {
+    if (consecutive())
+      {
+      R::store_interleaved(p + 2 * lane, a, b, vl);
+      return;
+      }
+    T0 *const target = bytes_after_v<T0>(p, ptrdiff_t(lane) * stride);
+    R::store_strided(target, stride, a, vl);
+    R::store_strided(target + 1, stride, b, vl);
+    }
+  template<typename R>
+  POCKETFFT_RVV_INLINE void get(
+      size_t lane, typename R::vec &a, typename R::vec &b, size_t vl) const
+    {
+    if (consecutive())
+      {
+      const auto parts = R::load_interleaved(p + 2 * lane, vl);
+      a = R::get0(parts);
+      b = R::get1(parts);
+      return;
+      }
+    const T0 *const source = bytes_after_v<T0>(p, ptrdiff_t(lane) * stride);
+    a = R::load_strided(source, stride, vl);
+    b = R::load_strided(source + 1, stride, vl);
+    }
+
+  private:
+  POCKETFFT_RVV_INLINE bool consecutive() const { return stride == ptrdiff_t(2 * sizeof(T0)); }
+  };
+
 // A function object that returns row k of an array of interleaved complex numbers. Strides are in
 // bytes: from one element of a line to the next, and from line to line.
 template<typename T0>
@@ -110,6 +150,22 @@ POCKETFFT_RVV_TARGET void read_complex_row(const Row row, T0 *z, size_t lanes, T
     typename R::vec re, im;
     row.template get<R>(l, re, im, vl);
     store_packed<R>(z, l, R::mul(re, fct_re, vl), R::mul(im, fct_im, vl), vl);
+    }
+  }
+
+// Writes a packed row, its real parts times fct_re and its imaginary parts times fct_im, to a row
+// of other memory: an object with put() like complex_row.
+template<typename T0, typename Row>
+POCKETFFT_RVV_TARGET void write_complex_row(
+    const Row target, const T0 *packed, size_t lanes, T0 fct_re, T0 fct_im)
+  {
+  using R = vector_ops<T0, 1>;
+  for (size_t lane = 0, vl; lane < lanes; lane += vl)
+    {
+    vl = R::setvl(lanes - lane);
+    const T0 *const re = packed + 2 * lane, *const im = re + vl;
+    target.template put<R>(
+        lane, R::mul(R::load(re, vl), fct_re, vl), R::mul(R::load(im, vl), fct_im, vl), vl);
     }
   }
 

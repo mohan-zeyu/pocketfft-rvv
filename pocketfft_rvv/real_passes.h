@@ -107,7 +107,7 @@ struct real_radix_any
     // calculates the same pair twice.
     for (size_t k1 = 1; k1 <= h; k1 += 2)
       {
-      const size_t k2 = min_size(k1 + 1, h);
+      const size_t k2 = k1 < h ? k1 + 1 : k1;
       size_t jk1 = k1, jk2 = k2;  // j*k1 and j*k2 modulo ip
       vec p = R::load(pairs, vl), q = R::load(pairs + vl, vl);
       vec u1 = R::fma(a, p, roots[2 * jk1], vl), v1 = R::mul(q, roots[2 * jk1 + 1], vl);
@@ -356,7 +356,7 @@ struct real_line_pass
   static POCKETFFT_RVV_TARGET void run(
       const Butterfly butterfly, size_t m, const twiddle_table<T0> twiddles, X *x, Z *re, Z *im)
     {
-    if (one_register_tw<T0>(m))
+    if (chunk_fits_one_register<T0>(m))
       run_with<vector_ops<T0, 1>>(butterfly, m, twiddles, x, re, im);
     else
       run_with<vector_ops<T0, 2>>(butterfly, m, twiddles, x, re, im);

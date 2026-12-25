@@ -48,7 +48,7 @@ struct radices
 
 // The lanes that a loop over `count` elements pays for in a pass with radix ip. A group of
 // registers costs the same however few of its lanes are active. The small radices use groups of two
-// registers where one is not enough, see one_register().
+// registers where one is not enough, see fits_one_register().
 inline size_t paid_lanes(size_t ip, size_t count, size_t register_lanes)
   {
   const size_t lmul = (ip <= radix4::ip) && (count > register_lanes) ? radix4::lmul : 1;

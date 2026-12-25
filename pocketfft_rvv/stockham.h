@@ -90,13 +90,13 @@ void stockham_to_interleaved(const complex_passes<T0> &passes, line_source<T0> l
   const complex_pass<T0> &pass(passes.last());
   T0 *const scratch = buffers.for_butterflies();
   if (!fwd)
-    POCKETFFT_RVV_FOR_RADIX(pass.ip, pass.any_radix(scratch), pass_last, yes(), yes(), pass.l1,
+    POCKETFFT_RVV_FOR_RADIX(pass.ip, pass.any_radix(scratch), (pass_last<true, true>), pass.l1,
         line.re, line.im, out, fct);
   else if (fct != T0(1))
-    POCKETFFT_RVV_FOR_RADIX(pass.ip, pass.any_radix(scratch), pass_last, no(), yes(), pass.l1,
+    POCKETFFT_RVV_FOR_RADIX(pass.ip, pass.any_radix(scratch), (pass_last<false, true>), pass.l1,
         line.re, line.im, out, fct);
   else
-    POCKETFFT_RVV_FOR_RADIX(pass.ip, pass.any_radix(scratch), pass_last, no(), no(), pass.l1,
+    POCKETFFT_RVV_FOR_RADIX(pass.ip, pass.any_radix(scratch), (pass_last<false, false>), pass.l1,
         line.re, line.im, out, fct);
   }
 

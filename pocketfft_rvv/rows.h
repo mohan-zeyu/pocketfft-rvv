@@ -64,7 +64,7 @@ struct rows_split
 
 // Rows of interleaved numbers that a transform reads
 template<typename T0>
-struct rows_interleaved
+struct rows_interleaved_in
   {
   const T0 *first;
   ptrdiff_t leg_distance, row_distance, block_distance;
@@ -95,7 +95,7 @@ struct out_first_apart
     }
   };
 template<typename T0, bool scale>
-struct rows_out
+struct rows_interleaved_out
   {
   T0 *first, *others;
   ptrdiff_t leg_distance, row_distance, block_distance;
@@ -145,86 +145,5 @@ POCKETFFT_RVV_TARGET void rows_pass(const Butterfly butterfly, size_t blocks, si
       rows_butterfly<R>(butterfly, from, from_block + ptrdiff_t(i) * from.row_distance, to,
           to_block + ptrdiff_t(i) * to.row_distance, lanes,
           load_twiddles(butterfly, twiddles.at(i)));
-    }
-  }
-
-// ---- rows of other memory ----
-
-// A row of interleaved numbers whose lanes are `stride` bytes apart. With a stride of 0, all lanes
-// read the same number. put() and get() are for vl lanes from `lane` on.
-template<typename T0>
-struct complex_row
-  {
-  T0 *p;
-  ptrdiff_t stride;
-
-  template<typename R>
-  POCKETFFT_RVV_INLINE void put(size_t lane, typename R::vec a, typename R::vec b, size_t vl) const
-    {
-    if (consecutive())
-      {
-      R::store_interleaved(p + 2 * lane, a, b, vl);
-      return;
-      }
-    T0 *const target = bytes_after_v<T0>(p, ptrdiff_t(lane) * stride);
-    R::store_strided(target, stride, a, vl);
-    R::store_strided(target + 1, stride, b, vl);
-    }
-  template<typename R>
-  POCKETFFT_RVV_INLINE void get(
-      size_t lane, typename R::vec &a, typename R::vec &b, size_t vl) const
-    {
-    if (consecutive())
-      {
-      const auto parts = R::load_interleaved(p + 2 * lane, vl);
-      a = R::get0(parts);
-      b = R::get1(parts);
-      return;
-      }
-    const T0 *const source = bytes_after_v<T0>(p, ptrdiff_t(lane) * stride);
-    a = R::load_strided(source, stride, vl);
-    b = R::load_strided(source + 1, stride, vl);
-    }
-
-  private:
-  POCKETFFT_RVV_INLINE bool consecutive() const { return stride == ptrdiff_t(2 * sizeof(T0)); }
-  };
-
-// Writes a packed row, its real parts times fct_re and its imaginary parts times fct_im, to a row
-// of other memory: an object with put() like complex_row.
-template<typename T0, typename Row>
-POCKETFFT_RVV_TARGET void write_complex_row(
-    const Row target, const T0 *packed, size_t lanes, T0 fct_re, T0 fct_im)
-  {
-  using R = vector_ops<T0, 1>;
-  for (size_t lane = 0, vl; lane < lanes; lane += vl)
-    {
-    vl = R::setvl(lanes - lane);
-    const T0 *const re = packed + 2 * lane, *const im = re + vl;
-    target.template put<R>(
-        lane, R::mul(R::load(re, vl), fct_re, vl), R::mul(R::load(im, vl), fct_im, vl), vl);
-    }
-  }
-
-// Writes a packed row of a matrix as a column of its transpose: lane l, times exp(-i*(x + y[l]))
-// for a sign of 1 or exp(i*(x + y[l])) for a sign of -1, goes to re and im, both l*stride bytes
-// further on. The angles are given by their cosines and sines.
-template<typename T0>
-POCKETFFT_RVV_TARGET void transpose_row(const T0 *packed, T0 *re, T0 *im, ptrdiff_t stride,
-    const T0 *cos_y, const T0 *sin_y, T0 cos_x, T0 sin_x, T0 sign, size_t lanes)
-  {
-  using R = vector_ops<T0, 1>;
-  using vec = typename R::vec;
-  for (size_t l = 0, vl; l < lanes; l += vl)
-    {
-    vl = R::setvl(lanes - l);
-    vec a = R::load(packed + 2 * l, vl), b = R::load(packed + 2 * l + vl, vl);
-    const vec cy = R::load(cos_y + l, vl), sy = R::load(sin_y + l, vl);
-    // c = cos(x + y), s = sign * sin(x + y)
-    const vec c = R::fms(R::mul(cy, cos_x, vl), sy, sin_x, vl);
-    const vec s = R::fma(R::mul(sy, sign * cos_x, vl), cy, sign * sin_x, vl);
-    multiply_conj<R>(a, b, c, s, a, b, vl);
-    R::store_strided(bytes_after_v<T0>(re, ptrdiff_t(l) * stride), stride, a, vl);
-    R::store_strided(bytes_after_v<T0>(im, ptrdiff_t(l) * stride), stride, b, vl);
     }
   }
