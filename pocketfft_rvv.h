@@ -55,6 +55,8 @@ namespace rvv
 #include "pocketfft_rvv/bluestein.h"
 #include "pocketfft_rvv/prime.h"
 #include "pocketfft_rvv/complex_line.h"
+#include "pocketfft_rvv/made_on_first_use.h"
+#include "pocketfft_rvv/complex_transform.h"
 #include "pocketfft_rvv/array_rows.h"
 #include "pocketfft_rvv/real_even.h"
 #include "pocketfft_rvv/real_odd.h"

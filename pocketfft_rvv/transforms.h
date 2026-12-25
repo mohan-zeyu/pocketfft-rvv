@@ -1,48 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (C) 2026 the pocketfft-rvv authors
 //
-// Part of pocketfft_rvv.h: what the classes pocketfft_c and pocketfft_r use.
+// Part of pocketfft_rvv.h: what the class pocketfft_r uses.
 
-// ---- plans for the classes pocketfft_c and pocketfft_r ----
-
-template<typename P>
-class made_on_first_use  // built by the first thread that needs it
-  {
-  private:
-  mutable std::atomic<P *> p;
-
-  public:
-  made_on_first_use() : p(nullptr) {}
-  made_on_first_use(made_on_first_use &&o) noexcept : p(o.p.exchange(nullptr)) {}
-  made_on_first_use &operator=(made_on_first_use &&o) noexcept
-    {
-    delete p.exchange(o.p.exchange(nullptr));
-    return *this;
-    }
-  ~made_on_first_use() { delete p.load(); }
-  template<typename Make>
-  const P &get(const Make &make) const
-    {
-    P *q = p.load(std::memory_order_acquire);
-    if (q == nullptr)
-      {
-      std::unique_ptr<P> f(make());
-      if (p.compare_exchange_strong(q, f.get(), std::memory_order_acq_rel)) q = f.release();
-      }
-    return *q;
-    }
-  };
-// The general templates are for types without an RVV version, such as long double.
-template<typename T0>
-struct complex_transform
-  {
-  explicit complex_transform(size_t) {}
-  bool available() const { return false; }
-  template<typename T>
-  void exec(cmplx<T> *, T0, bool) const
-    {
-    }
-  };
+// The general template is for types without an RVV version, such as long double.
 template<typename T0>
 struct real_transform
   {
@@ -53,39 +14,6 @@ struct real_transform
     {
     }
   };
-template<typename T0>
-class complex_transform_fp
-  {
-  private:
-  size_t n;
-  complex_line_plan<T0> one;
-  made_on_first_use<complex_plan<T0>> many;
-
-  public:
-  explicit complex_transform_fp(size_t len) : n(len), one(enabled() ? n : 0) {}
-  bool available() const { return !one.empty(); }  // false: use scalar code
-  const complex_line_plan<T0> &line_plan() const { return one; }
-  // lines side by side; null: do them one by one
-  const complex_plan<T0> *rows_plan() const
-    {
-    if (one.rows_plan()) return one.rows_plan();
-    return radices(n).top > tuning::max_lock_step_factor()
-        ? nullptr
-        : &many.get([this]() { return new complex_plan<T0>(n, 1, true); });
-    }
-  void exec(cmplx<T0> *c, T0 fct, bool fwd) const
-    {
-    if (n == 1)
-      {
-      c->r *= fct;
-      c->i *= fct;
-      return;
-      }
-    scratch_memory<T0> s;
-    one.transform({&c->r, nullptr, nullptr}, &c->r, fct, fwd, s.get(one.scratch_size()));
-    }
-  };
-
 // Lines one after the other must be transposed for passes in lock step, and the longer they are the
 // better they fill vectors themselves: from how many lines of n real numbers on does lock step pay?
 // 0: never
@@ -345,16 +273,6 @@ class real_transform_fp
     }
   };
 
-template<>
-struct complex_transform<double> : complex_transform_fp<double>
-  {
-  using complex_transform_fp<double>::complex_transform_fp;
-  };
-template<>
-struct complex_transform<float> : complex_transform_fp<float>
-  {
-  using complex_transform_fp<float>::complex_transform_fp;
-  };
 template<>
 struct real_transform<double> : real_transform_fp<double>
   {
