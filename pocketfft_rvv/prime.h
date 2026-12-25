@@ -111,8 +111,9 @@ class prime_plan
   // y: re parts at yr + k*ys, im parts at yi + k*ys; may be x
   void transform(line_source<T0> x, T0 *yr, T0 *yi, ptrdiff_t ys, T0 fct, bool fwd, T0 *s) const
     {
-    const ptrdiff_t xs = x.p != nullptr ? 2 : 1;
-    const T0 *const xr = x.p != nullptr ? x.p : x.r, *const xi = x.p != nullptr ? x.p + 1 : x.i;
+    const ptrdiff_t xs = x.interleaved != nullptr ? 2 : 1;
+    const T0 *const xr = x.interleaved != nullptr ? x.interleaved : x.re;
+    const T0 *const xi = x.interleaved != nullptr ? x.interleaved + 1 : x.im;
     const T0 r0 = xr[0], i0 = xi[0];
     T0 r = r0, i = i0, *const q = s + 4 * m;
     for (size_t j = 0; j < m;)

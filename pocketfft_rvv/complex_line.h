@@ -14,7 +14,7 @@ class complex_line_plan
     bool sums;
     size_t conv;
     };  // the sums of a prime length, a convolution of length conv, or else passes
-  complex_plan<T0> mix;
+  mixed_radix_plan<T0> mix;
   prime_plan<T0> prime;
   std::unique_ptr<bluestein_plan<T0>> blue;  // one of them is not empty
   size_t d;
@@ -22,12 +22,11 @@ class complex_line_plan
   static way best(size_t n)
     {
     const radices f(n);
-    if ((f.top != 0) && (f.cnt == 1) && (n <= tuning::max_prime_complex())) return {true, 0};
-    return {false,
-        f.top == 0 ? 0 : bluestein_plan<T0>::conv_length(n, complex_plan<T0>::line_cost(n, f))};
+    if ((f.top != 0) && (f.count == 1) && (n <= tuning::max_prime_complex())) return {true, 0};
+    return {false, f.top == 0 ? 0 : bluestein_plan<T0>::conv_length(n, passes_cost<T0>(f))};
     }
   complex_line_plan(size_t n, way w)
-      : mix((w.sums || (w.conv != 0)) ? 0 : n),
+      : mix((w.sums || (w.conv != 0)) ? mixed_radix_plan<T0>() : mixed_radix_plan<T0>(radices(n))),
         prime(w.sums ? n : 0),
         blue(w.conv != 0 ? new bluestein_plan<T0>(n, w.conv) : nullptr),
         d(blue ? blue->im_distance() : scratch_distance<T0>(n))
@@ -43,14 +42,14 @@ class complex_line_plan
   // the plan for lines side by side, if this one has it
   const complex_plan<T0> *rows_plan() const
     {
-    return (blue || !prime.empty() || !mix.can_transform_rows()) ? nullptr : &mix;
+    return (blue || !prime.empty()) ? nullptr : mix.rows_plan();
     }
   size_t im_distance() const { return d; }
   size_t scratch_size() const
     {
     return blue          ? blue->scratch_size()
         : !prime.empty() ? 2 * d + prime.scratch_size()
-                         : 4 * d + mix.line_scratch();
+                         : mix.scratch_size();
     }
   // y set: the result times fct goes there. Otherwise it stays in scratch memory, without the
   // factor: re parts at the returned address, im parts im_distance() elements further on. The input
@@ -68,8 +67,8 @@ class complex_line_plan
       prime.transform(x, s, s + d, 1, T0(1), fwd, s + 2 * d);
       return s;
       }
-    T0 *const b[2] = {s, s + 2 * d};
-    const int r = mix.transform_line(x, x.r == s, y, fct, fwd, b, d, s + 4 * d);
-    return r < 0 ? nullptr : b[r];
+    if (y == nullptr) return mix.transform_to_scratch(x, fwd, s);
+    mix.transform(x, y, fct, fwd, s);
+    return nullptr;
     }
   };

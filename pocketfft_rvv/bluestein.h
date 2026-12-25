@@ -69,8 +69,8 @@ template<typename T0>
 class bluestein_plan
   {
   private:
-  size_t n, d;
-  complex_plan<T0> p;
+  size_t n, n2, d;
+  mixed_radix_plan<T0> p;
   arr<T0> bk,
       bkf;  // b[k], 0 <= k < n; transform of the extended b, divided by n2; both in split format
 
@@ -89,8 +89,8 @@ class bluestein_plan
       size_t len = 16 * f;
       while (len < 2 * n - 1)
         len *= 2;
-      const double c = 2 * complex_plan<T0>::line_cost(len) +
-          tuning::convolution_product_cost() * double(len + n);
+      const double c =
+          2 * passes_cost<T0>(radices(len)) + tuning::convolution_product_cost() * double(len + n);
       if (c < limit)
         {
         best = len;
@@ -99,10 +99,9 @@ class bluestein_plan
       }
     return best;
     }
-  bluestein_plan(size_t length, size_t conv) : n(length), d(0), p(conv)
+  bluestein_plan(size_t length, size_t conv) : n(length), n2(conv), d(0), p(radices(conv))
     {
-    const size_t n2 = p.length();
-    d = scratch_distance<T0>(n2);
+    d = p.im_distance();
     arr<T0> w(4 * n);
     scratch_memory<T0> mem;
     T0 *const s = mem.get(scratch_size());
@@ -130,9 +129,7 @@ class bluestein_plan
         s[d + n2 - k] = s[d + k];
         }
       }
-    T0 *const b[2] = {s, s + 2 * d};
-    const T0 *f =
-        b[p.transform_line({nullptr, b[0], b[0] + d}, 1, nullptr, T0(1), true, b, d, s + 4 * d)];
+    const T0 *f = p.transform_to_scratch({nullptr, s, s + d}, true, s);
     for (size_t k = 0; k < n2; ++k)
       {
       bkf[k] = f[k];
@@ -140,35 +137,35 @@ class bluestein_plan
       }
     }
   size_t im_distance() const { return d; }
-  size_t scratch_size() const { return 4 * d + p.line_scratch(); }
+  size_t scratch_size() const { return p.scratch_size(); }
   const T0 *transform(line_source<T0> x, T0 *y, T0 fct, bool fwd, T0 *s) const
     {
     using R = vector_ops<T0, 1>;
     using In = const T0 *;
     using Out = T0 *;
-    const size_t n2 = p.length();
-    T0 *const b[2] = {s, s + 2 * d}, *tmp = s + 4 * d;
     T0 *const w = s;
     const lanes_split<R, Out> a{w, w + d};
-    if (x.p == nullptr)
-      multiply_chirp(
-          yes(), lanes_split<R, In>{fwd ? x.r : x.i, fwd ? x.i : x.r}, a, bk.data(), n, n, T0(1));
+    if (x.interleaved == nullptr)
+      multiply_chirp(yes(), lanes_split<R, In>{fwd ? x.re : x.im, fwd ? x.im : x.re}, a, bk.data(),
+          n, n, T0(1));
     else if (fwd)
-      multiply_chirp(yes(), lanes_interleaved<R, false, In>{x.p}, a, bk.data(), n, n, T0(1));
+      multiply_chirp(
+          yes(), lanes_interleaved<R, false, In>{x.interleaved}, a, bk.data(), n, n, T0(1));
     else
-      multiply_chirp(yes(), lanes_interleaved<R, true, In>{x.p}, a, bk.data(), n, n, T0(1));
+      multiply_chirp(
+          yes(), lanes_interleaved<R, true, In>{x.interleaved}, a, bk.data(), n, n, T0(1));
     for (size_t k = n; k < n2; ++k)
       w[k] = w[d + k] = T0(0);
-    int r = p.transform_line({nullptr, w, w + d}, 1, nullptr, T0(1), true, b, d, tmp);
-    const lanes_split<R, Out> f{b[r], b[r] + d};
-    multiply_chirp(no(), lanes_split<R, In>{b[r], b[r] + d}, f, bkf.data(), d, n2, T0(1));
-    r = p.transform_line({nullptr, b[r], b[r] + d}, r ^ 1, nullptr, T0(1), false, b, d, tmp);
-    const lanes_split<R, In> z{b[r], b[r] + d};
+    T0 *r = p.transform_to_scratch({nullptr, w, w + d}, true, s);
+    const lanes_split<R, Out> f{r, r + d};
+    multiply_chirp(no(), lanes_split<R, In>{r, r + d}, f, bkf.data(), d, n2, T0(1));
+    r = p.transform_to_scratch({nullptr, r, r + d}, false, s);
+    const lanes_split<R, In> z{r, r + d};
     if (y == nullptr)
       {
-      const lanes_split<R, Out> o{b[r] + (fwd ? 0 : d), b[r] + (fwd ? d : 0)};
+      const lanes_split<R, Out> o{r + (fwd ? 0 : d), r + (fwd ? d : 0)};
       multiply_chirp(yes(), z, o, bk.data(), n, n, T0(1));
-      return b[r];
+      return r;
       }
     if (fwd)
       multiply_chirp(yes(), z, lanes_interleaved<R, false, Out>{y}, bk.data(), n, n, fct);
