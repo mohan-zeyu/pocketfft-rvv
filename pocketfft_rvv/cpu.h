@@ -15,21 +15,24 @@ POCKETFFT_RVV_TARGET inline bool has_ratified_v()
   return vtype >= 0;
   }
 
-// Whether the engine is to be used; found out once. pocketfft_hdronly.h asks this before it calls
-// anything else in this namespace, so a program compiled without V is safe on a CPU without V.
-// The environment variable POCKETFFT_DISABLE_RVV, with any value, selects the scalar code.
-inline bool enabled()
-  {
-  static const bool yes = []()
+// Whether this process may use the engine. The environment variable POCKETFFT_DISABLE_RVV, with any
+// value, selects the scalar code.
+inline bool can_use_v()
   {
 #if defined(__linux__)
-    if (std::getenv("POCKETFFT_DISABLE_RVV")) return false;
-    // V is bit 'V' - 'A' of AT_HWCAP. The kernel sets it if this process may use vectors.
-    const unsigned long v_bit = 1UL << ('V' - 'A');
-    return ((getauxval(AT_HWCAP) & v_bit) != 0) && has_ratified_v();
+  if (std::getenv("POCKETFFT_DISABLE_RVV")) return false;
+  // V is bit 'V' - 'A' of AT_HWCAP. The kernel sets it if this process may use vectors.
+  const unsigned long v_bit = 1UL << ('V' - 'A');
+  return ((getauxval(AT_HWCAP) & v_bit) != 0) && has_ratified_v();
 #else
-    return true;  // compiled with V, see config.h: the program needs a CPU with V anyway
+  return true;  // compiled with V, see config.h: the program needs a CPU with V anyway
 #endif
-  }();
+  }
+
+// The same, found out only once. pocketfft_hdronly.h asks this before it calls anything else in
+// this namespace, so a program compiled without V is safe on a CPU without V.
+inline bool enabled()
+  {
+  static const bool yes = can_use_v();
   return yes;
   }
