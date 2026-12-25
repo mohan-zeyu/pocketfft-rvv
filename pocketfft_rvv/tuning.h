@@ -11,7 +11,8 @@
 
 // Bytes of a row that a strip of columns fills when a long line is transformed as a matrix, and
 // that a group of columns of an array with many rows fills. For experiments they can be set on the
-// command line, to a multiple of 256 and for all files of a program alike.
+// command line, for all files of a program alike: the first one to a power of two from 256 on, the
+// second one to a multiple of 256.
 #ifndef POCKETFFT_RVV_STRIP_BYTES
 #  define POCKETFFT_RVV_STRIP_BYTES 512
 #endif
@@ -61,9 +62,11 @@ constexpr size_t max_strip_rows_bytes() { return size_t(1) << 16; }
 constexpr size_t max_prime_complex() { return 180; }
 constexpr size_t max_prime_real() { return 249; }
 
-// Cycles per element of the shortest possible convolution for 2^lg <= n < 2^(lg+1) elements: a
-// lower limit, which saves the search for a good length in most cases; and what the three
-// multiplications cost in addition to the two transforms.
+// What a convolution for n elements costs, in cycles for as many elements as a register holds.
+// First a lower bound for 2^lg <= n < 2^(lg+1): if even this is too much, the search for the best
+// length is left out. It has to fit butterfly_cost(). There radix 4 is the cheapest one with 6.5/2
+// cycles per factor of 2, which is 13 for the two transforms of 2n elements; 38 is the least that
+// comes in addition, at n = 16. Then the three multiplications besides the two transforms.
 inline double min_convolution_cost(size_t lg) { return double(38 + 13 * lg); }
 constexpr double convolution_product_cost() { return 8; }
 
