@@ -86,6 +86,9 @@ EXPERIMENTS = {
     "the name of a check is wrong": Experiment(
         arguments=("array",), status=2, message="unknown check array"
     ),
+    "one run by its name, which others contain": Experiment(
+        arguments=("--quick", "--only", "nd_check clang-whole VLEN 256"), status=0, message="1 run,"
+    ),
     "there is no such run": Experiment(
         arguments=("--only", "no such run"), message="nothing to check"
     ),

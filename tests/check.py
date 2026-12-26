@@ -22,7 +22,7 @@ class Options:
 
     quick: bool = False
     native: bool = False
-    only: str = ""  # tasks whose label contains this text
+    only: str = ""  # tasks whose label contains this text, or the one with this label
     cases: int | None = None  # random arrays in each situation
     seed: int = 1
 
@@ -65,4 +65,6 @@ class Check:
 
 
 def only_wanted(tasks: dict[str, Task], options: Options) -> dict[str, Task]:
+    if options.only in tasks:  # although others may contain this label
+        return {options.only: tasks[options.only]}
     return {label: task for label, task in tasks.items() if options.only in label}
