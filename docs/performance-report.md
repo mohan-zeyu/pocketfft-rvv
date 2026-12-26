@@ -128,7 +128,7 @@ PyTorch's numbers are `float32` here, SciPy's `float64` if nothing else is said.
   tensor and back. The engine transforms many of them together, and reads and writes them where they
   lie.
 * **An installed PyTorch** need not be built again: [pytorch/](../pytorch/README.md) has an
-  extension for it. Six typical calls from Python with Ubuntu's PyTorch 2.6.0 are 1.4 to 13.1 times
+  extension for it. Six typical calls from Python with Ubuntu's PyTorch 2.6.0 are 1.5 to 13.5 times
   as fast with the extension. `torch.stft` gains least. There, most of the remaining time is
   PyTorch's own work around the transform: it cuts the signal into frames and applies the window.
 * **SciPy** keeps 16 plans, so making them does not count. SciPy 1.18 changed to another FFT
@@ -173,9 +173,9 @@ for example 128 rows of 400 `float` numbers on the C920v2, by 8 %.
 **Size.** The engine is large. It has its passes several times: for both types of numbers, for one
 line and for rows, and for each way to read and write them. NumPy's FFT module in Ubuntu 25.04 grows
 from 286 KB to 962 KB, 3.4 times, if it is compiled with the engine. A module with the same
-transforms takes 34 s instead of 12 s to compile (GCC 14, `-O2`, choice at run time). There is no
+transforms takes 41 s instead of 13 s to compile (GCC 14, `-O2`, choice at run time). There is no
 switch for a smaller engine; `POCKETFFT_NO_RVV` leaves all of it out. With clang 19 and V for the
-whole file, the machine code grows from 543 KB to 826 KB.
+whole file, the machine code grows from 543 KB to 824 KB.
 
 ## 5. Long lines and columns, and compilers
 

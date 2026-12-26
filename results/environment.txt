@@ -6,8 +6,15 @@ riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0
 Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2)
 qemu-riscv64 version 11.1.3
 Python 3.13.18, Linux 6.18.44-fc-v5705
-made: check_rounding.csv check_rows.csv cycles.csv
+made: architectures.csv check_rounding.csv check_rows.csv code_size.csv cycles.csv instructions.csv
+
+2026-12-26, commit 137bb70
+riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0
+Ubuntu clang version 19.1.1 (1ubuntu1~24.04.2)
+qemu-riscv64 version 11.1.3
+Python 3.13.18, Linux 6.18.44-fc-v5705
+made: torch_distro_cycles.csv
 
 2026-12-24 to 2026-12-26, before this file existed; the commits are in the history of each file
 GCC 14.2, clang 19.1, QEMU 11.1.3
-made: architectures.csv check_arrays.csv check_fftw.csv check_numpy.csv code_size.csv gem5.csv gem5_matrix.csv gem5_width.csv instructions.csv mistakes.csv numpy_distro_builds.csv numpy_distro_counts.csv numpy_distro_tests.csv previous_version.csv scipy_distro_float.csv scipy_distro_tests.csv torch_distro_cycles.csv torch_distro_ops.csv torch_distro_tests.csv
+made: check_arrays.csv check_fftw.csv check_numpy.csv gem5.csv gem5_matrix.csv gem5_width.csv mistakes.csv numpy_distro_builds.csv numpy_distro_counts.csv numpy_distro_tests.csv previous_version.csv scipy_distro_float.csv scipy_distro_tests.csv torch_distro_ops.csv torch_distro_tests.csv

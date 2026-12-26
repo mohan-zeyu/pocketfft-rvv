@@ -1,49 +1,49 @@
 call,kernels,core,cycles,instructions,dram_bytes
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,x60,107656,125122,59
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,x60,28022,26691,223
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,c920v2,60294,125364,63
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,c920v2,24120,34668,226
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,x100,57443,125340,60
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,x100,19589,26782,255
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,p870,43761,125357,60
-"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,p870,15059,34637,223
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,x60,2012852,2324023,425162
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,x60,563579,400159,418262
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,c920v2,1130217,2324715,20589
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,c920v2,525262,655799,41203
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,x100,1078799,2324780,20589
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,x100,429751,400197,20621
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,p870,824324,2325006,20595
-"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,p870,370963,655712,20614
-"`torch.stft(x, 400, 160)`, 80,000 samples",distro,x60,12807079,15742330,5480333
-"`torch.stft(x, 400, 160)`, 80,000 samples",engine,x60,7163184,8247120,5476429
-"`torch.stft(x, 400, 160)`, 80,000 samples",distro,c920v2,7686401,15783842,3649651
-"`torch.stft(x, 400, 160)`, 80,000 samples",engine,c920v2,5318193,9246860,3568090
-"`torch.stft(x, 400, 160)`, 80,000 samples",distro,x100,7190836,15741998,249395
-"`torch.stft(x, 400, 160)`, 80,000 samples",engine,x100,4669069,8247375,252838
-"`torch.stft(x, 400, 160)`, 80,000 samples",distro,p870,5107304,15741761,3648192
-"`torch.stft(x, 400, 160)`, 80,000 samples",engine,p870,3345880,9246705,3668390
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,x60,7763787,8662600,5829672
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,x60,1539379,1127018,2854232
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,c920v2,4200679,8730694,379432
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,c920v2,1640508,2011676,724112
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,x100,4028404,8675083,272
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,x100,1217696,1126982,46832
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,p870,3150573,8675081,377688
-"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,p870,1064666,2011946,802184
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,x60,38104505,46982398,6767840
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,x60,2904365,2533452,6773136
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,c920v2,23789396,46982696,4846312
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,c920v2,3060859,4112729,4854952
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,x100,22174236,46982721,2729304
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,x100,2169952,2533349,2072768
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,p870,15140242,46982636,4827504
-"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,p870,2145299,4112461,4837664
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,x60,33069588,38648230,12879456
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,x60,6201585,4800256,12949136
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,c920v2,19074473,38648074,12896640
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,c920v2,6685115,8586109,12906480
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,x100,18123725,38648093,10741264
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,x100,4767892,4800161,11323280
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,p870,13229793,38648537,12895680
-"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,p870,4214563,8585865,12925168
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,x60,107086,124450,57
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,x60,27235,25677,56
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,c920v2,59864,124519,57
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,c920v2,23655,33695,55
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,x100,57011,124429,88
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,x100,19138,25763,53
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",distro,p870,43503,124521,56
+"`torch.fft.fft(x)`, 1,024 points, `complex64`",engine,p870,14796,33687,56
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,x60,2022824,2339955,14480
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,x60,551518,384201,13990
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,c920v2,1137091,2339948,0
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,c920v2,517524,639848,0
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,x100,1078211,2323730,0
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,x100,422571,384077,6
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",distro,p870,822823,2319056,0
+"`torch.fft.rfft(x)`, 128 x 400, `float32`",engine,p870,366563,639797,0
+"`torch.stft(x, 400, 160)`, 80,000 samples",distro,x60,12847011,15805062,5478400
+"`torch.stft(x, 400, 160)`, 80,000 samples",engine,x60,7118328,8187669,5476006
+"`torch.stft(x, 400, 160)`, 80,000 samples",distro,c920v2,7685808,15782747,2489459
+"`torch.stft(x, 400, 160)`, 80,000 samples",engine,c920v2,5289774,9188191,2635789
+"`torch.stft(x, 400, 160)`, 80,000 samples",distro,x100,7207649,15785775,51
+"`torch.stft(x, 400, 160)`, 80,000 samples",engine,x100,4642380,8187345,205
+"`torch.stft(x, 400, 160)`, 80,000 samples",distro,p870,5123226,15807668,2773030
+"`torch.stft(x, 400, 160)`, 80,000 samples",engine,p870,3329718,9188166,2627712
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,x60,7802900,8729534,5396424
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,x60,1527731,1112494,2488488
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,c920v2,4199976,8729272,16
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,c920v2,1634202,1997593,72
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,x100,4049110,8729552,0
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,x100,1211656,1112315,16
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",distro,p870,3162811,8729193,32
+"`torch.fft.fft2(x)`, 256 x 256, `complex64`",engine,p870,1060398,1997559,104
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,x60,38103747,46981466,6765232
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,x60,2832781,2417844,6770760
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,c920v2,23788806,46981545,3304800
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,c920v2,3008258,3996978,3460112
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,x100,22173590,46981363,856
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,x100,2125196,2417902,369184
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",distro,p870,15139853,46981321,2957160
+"`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384",engine,p870,2115932,3996974,3520456
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,x60,33070399,38649379,12913120
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,x60,6157722,4736826,12960048
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,c920v2,19074940,38649174,12911472
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,c920v2,6653020,8520232,12932352
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,x100,18124190,38649298,10503168
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,x100,4740464,4736817,11368384
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",distro,p870,13229956,38649244,12910496
+"`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64",engine,p870,4196592,8520222,12935936

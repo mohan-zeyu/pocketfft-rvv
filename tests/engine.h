@@ -36,6 +36,17 @@ template<typename T>
   return 1;
   }
 
+// The shortest line of complex numbers that the engine transforms as a matrix if it is alone
+template<typename T>
+[[maybe_unused]] std::size_t shortest_long_line()
+  {
+#ifdef POCKETFFT_RVV
+  return pocketfft::detail::rvv::tuning::long_line_bytes() / (2 * sizeof(T));
+#else
+  return 1024;
+#endif
+  }
+
   }  // namespace
 
   }  // namespace test

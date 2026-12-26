@@ -1,9 +1,9 @@
 compiler,build,level,code,bytes,cpu_seconds
-GCC,gcc-dispatch,-O2,scalar,288214,12.4
-GCC,gcc-dispatch,-O2,engine,776466,33.6
-GCC,gcc-dispatch,-O3,scalar,315539,12.3
-GCC,gcc-dispatch,-O3,engine,850493,36.4
-clang,clang-whole,-O2,scalar,543345,10.6
-clang,clang-whole,-O2,engine,826225,16.7
-clang,clang-whole,-O3,scalar,552767,13.5
-clang,clang-whole,-O3,engine,845047,19.2
+GCC,gcc-dispatch,-O2,scalar,288141,13.2
+GCC,gcc-dispatch,-O2,engine,772781,41.4
+GCC,gcc-dispatch,-O3,scalar,315436,15.5
+GCC,gcc-dispatch,-O3,engine,914967,47.0
+clang,clang-whole,-O2,scalar,543369,12.7
+clang,clang-whole,-O2,engine,824073,21.2
+clang,clang-whole,-O3,scalar,552851,13.3
+clang,clang-whole,-O3,engine,848341,21.5

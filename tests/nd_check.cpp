@@ -324,6 +324,9 @@ void check_plain_transforms()
     // several groups of columns of different width, the last one narrow
     for (const size_t n : sizes{100, 300, 600})
       check_plain_transform<T>(what, {n, 131}, 0, 1, 1);
+    // several long columns in lock step, which cannot use the plan of a long line that is alone
+    const size_t n = shortest_long_line<T>() * (what == kind::c2c ? 1 : 2);
+    check_plain_transform<T>(what, {n, lanes<T>()}, 0, 1, 1);
     }
   }
 

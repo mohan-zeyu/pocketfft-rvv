@@ -136,7 +136,7 @@ changes.
 * The code is complete and checked in emulators, and with the FFT tests of NumPy, SciPy and PyTorch.
   It has not run on a RISC-V processor, and it has not been offered to upstream.
 * The engine is large. NumPy's FFT module grows from 286 KB to 962 KB, 3.4 times. A module with the
-  same transforms takes 34 s instead of 12 s to compile (GCC 14, `-O2`). There is no switch for a
+  same transforms takes 41 s instead of 13 s to compile (GCC 14, `-O2`). There is no switch for a
   smaller engine.
 * Lines of 3 to 15 points for which a plan exists take up to 39 % more cycles than with scalar code,
   by the estimate. A few narrow arrays are slower, too.

@@ -109,6 +109,14 @@ new = 'return largest_any * lanes_per_register<T0>();'
 checks = ["guard pages, arrays"]
 
 [[mistake]]
+name = "matrix-for-several-lines"
+file = "pocketfft_rvv/complex_plan.h"
+what = "several long lines in lock step get the plan of a single one, which is a matrix without passes"
+old = 'return matrix ? nullptr : &passes;'
+new = 'return &passes;'
+checks = ["arrays"]
+
+[[mistake]]
 name = "line-in-its-own-buffer"
 file = "pocketfft_rvv/stockham.h"
 what = "a line whose real and imaginary parts are exchanged is overwritten by its first pass"
