@@ -9,7 +9,7 @@
 //
 // There are two ways to compile it, and pocketfft_rvv/config.h chooses:
 //  - The file is compiled with V (-march=rv64gcv, or a profile that contains it). Needs GCC 14 or
-//    clang 17. Such a program needs a CPU with V in any case.
+//    clang 18. Such a program needs a CPU with V in any case.
 //  - The file is compiled without V (-march=rv64gc, what most Linux distributions use). The
 //    functions in this namespace then carry target("arch=+v"), and pocketfft_hdronly.h enters them
 //    only if enabled() finds V at run time. So one program runs on CPUs with and without V. Needs

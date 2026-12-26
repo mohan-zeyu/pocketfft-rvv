@@ -24,7 +24,7 @@ is compiled:
 | compiled for | compiler | result |
 |:---|:---|:---|
 | RISC-V without V, such as `-march=rv64gc` | GCC 14, clang 19 or newer, for Linux | the engine if the kernel reports V, otherwise scalar code; decided at run time |
-| RISC-V with V, such as `-march=rv64gcv` or a profile that contains it | GCC 14, clang 17 or newer | the engine; the program needs a processor with V |
+| RISC-V with V, such as `-march=rv64gcv` or a profile that contains it | GCC 14, clang 18 or newer | the engine; the program needs a processor with V |
 | RISC-V, older compilers | | upstream's code |
 | other architectures | | upstream's code |
 

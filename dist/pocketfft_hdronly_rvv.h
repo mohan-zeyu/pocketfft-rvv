@@ -147,9 +147,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #if defined(__riscv) && !defined(POCKETFFT_NO_RVV) && !defined(POCKETFFT_NO_VECTORS)
 #  if defined(__riscv_vector)
 // The whole file is compiled with V. Zve32x and the like, the subsets of V for embedded cores,
-// define __riscv_vector as well; they are not enough.
+// define __riscv_vector as well; they are not enough. clang 17 announces version 0.12 of the
+// intrinsics, too, but lacks those that make a pair of vectors.
 #    if defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000) && \
-        defined(__riscv_v_elen_fp) && (__riscv_v_elen_fp >= 64)
+        defined(__riscv_v_elen_fp) && (__riscv_v_elen_fp >= 64) &&        \
+        (!defined(__clang__) || (__clang_major__ >= 18))
 #      define POCKETFFT_RVV 1
 #      define POCKETFFT_RVV_MODE _static
 #      define POCKETFFT_RVV_TARGET
@@ -2844,7 +2846,7 @@ template<typename T0> class fftblue
 //
 // There are two ways to compile it, and pocketfft_rvv/config.h chooses:
 //  - The file is compiled with V (-march=rv64gcv, or a profile that contains it). Needs GCC 14 or
-//    clang 17. Such a program needs a CPU with V in any case.
+//    clang 18. Such a program needs a CPU with V in any case.
 //  - The file is compiled without V (-march=rv64gc, what most Linux distributions use). The
 //    functions in this namespace then carry target("arch=+v"), and pocketfft_hdronly.h enters them
 //    only if enabled() finds V at run time. So one program runs on CPUs with and without V. Needs

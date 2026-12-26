@@ -160,8 +160,9 @@ the right version. The checks find the other 104. The list is in `results/mistak
 
 * **A RISC-V processor.** QEMU executes the instructions as the standard describes them. It does not
   show mistakes of a processor, nor what its weaker order of memory accesses does to threads.
-* **Other compilers.** clang 17 and 18 should compile the engine if the whole program has V; only a
-  small example was tried with clang 18. GCC 15 and newer were not tried.
+* **Other compilers.** clang 18 accepts the engine if the whole program has V, but only a small
+  example was run with it. With clang 17 the header is upstream's code. GCC 15 and newer were not
+  tried.
 * **ITK.** Its FFT filters were not run.
 * **Lines of more than 1,048,576 points**, and registers of more than 1,024 bits.
 * **Other systems** than Linux, and 32-bit RISC-V.

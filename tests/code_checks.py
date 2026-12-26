@@ -143,10 +143,16 @@ class Compilers(Check):
     WARNINGS = (*programs.WARNINGS, "-Wpedantic")
     FORMS = ("pocketfft_hdronly.h", "dist/pocketfft_hdronly_rvv.h")
 
-    # Compilers that can make vector functions in a file without V, for a choice at run time, and
-    # others, which have the engine only with V. The others are tried if they are installed.
+    # Which builds of a compiler have the engine: without V, for a choice at run time, and with V.
+    # Where a compiler does not know enough of V, the header has to be upstream's code. The older
+    # compilers are tried if they are installed.
     REQUIRED = ("gcc", "clang")
-    OLDER = ("clang++-17", "clang++-18")
+    HAS_ENGINE = (
+        *(("gcc", "dispatch", True), ("gcc", "whole", True)),
+        *(("clang", "dispatch", True), ("clang", "whole", True)),
+        *(("clang++-18", "dispatch", False), ("clang++-18", "whole", True)),
+        *(("clang++-17", "dispatch", False), ("clang++-17", "whole", False)),
+    )
 
     def require(self, options: Options) -> None:
         for compiler in self.REQUIRED:
@@ -154,18 +160,17 @@ class Compilers(Check):
 
     def tasks(self, options: Options) -> dict[str, Task]:
         tasks: dict[str, Task] = {}
-        for compiler in (*self.REQUIRED, *self.OLDER):
-            if compiler in self.OLDER and not shutil.which(compiler):
+        for compiler, mode, has_engine in self.HAS_ENGINE:
+            if compiler not in self.REQUIRED and not shutil.which(compiler):
                 tasks[compiler] = lambda: Outcome(left_out="not installed")
                 continue
-            for mode, has_engine in (("dispatch", compiler in self.REQUIRED), ("whole", True)):
-                build = f"{compiler}-{mode}"
-                for standard in ("c++11", "c++17", "c++20"):
-                    task = partial(self.compile, build, standard, self.FORMS[0], has_engine)
-                    tasks[f"{build} {standard}"] = task
-                # the text is the same, so one standard is enough
-                task = partial(self.compile, build, "c++11", self.FORMS[1], has_engine)
-                tasks[f"{build} c++11 dist"] = task
+            build = f"{compiler}-{mode}"
+            for standard in ("c++11", "c++17", "c++20"):
+                task = partial(self.compile, build, standard, self.FORMS[0], has_engine)
+                tasks[f"{build} {standard}"] = task
+            # the text is the same, so one standard is enough
+            task = partial(self.compile, build, "c++11", self.FORMS[1], has_engine)
+            tasks[f"{build} c++11 dist"] = task
         return only_wanted(tasks, options)
 
     def compile(self, build: str, standard: str, header: str, has_engine: bool) -> Outcome:

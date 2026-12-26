@@ -36,9 +36,11 @@
 #if defined(__riscv) && !defined(POCKETFFT_NO_RVV) && !defined(POCKETFFT_NO_VECTORS)
 #  if defined(__riscv_vector)
 // The whole file is compiled with V. Zve32x and the like, the subsets of V for embedded cores,
-// define __riscv_vector as well; they are not enough.
+// define __riscv_vector as well; they are not enough. clang 17 announces version 0.12 of the
+// intrinsics, too, but lacks those that make a pair of vectors.
 #    if defined(__riscv_v_intrinsic) && (__riscv_v_intrinsic >= 12000) && \
-        defined(__riscv_v_elen_fp) && (__riscv_v_elen_fp >= 64)
+        defined(__riscv_v_elen_fp) && (__riscv_v_elen_fp >= 64) &&        \
+        (!defined(__clang__) || (__clang_major__ >= 18))
 #      define POCKETFFT_RVV 1
 #      define POCKETFFT_RVV_MODE _static
 #      define POCKETFFT_RVV_TARGET

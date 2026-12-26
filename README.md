@@ -77,7 +77,7 @@ qemu-riscv64 -cpu rv64,v=true,vext_spec=v1.0,vlen=256 ./example
 With `-cpu rv64,v=false`, a processor without vectors, the same program prints the same numbers. It
 then runs the scalar code.
 
-**Requirements.** GCC 14 or clang 19, or newer; clang 17 is enough for a program that is compiled
+**Requirements.** GCC 14 or clang 19, or newer; clang 18 is enough for a program that is compiled
 with V. Older compilers get upstream's code. No option is needed, but GCC 14 cannot compile the
 header with `-flto`. A program that is compiled without V chooses at run time, on Linux.
 
