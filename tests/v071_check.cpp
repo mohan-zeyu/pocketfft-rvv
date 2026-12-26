@@ -109,7 +109,8 @@ int main()
     want[k] = element(x, k);
 
   results found;
-  found.check(emulated_instructions > 0, "no vector instruction: this file does not test anything");
+  found.check(
+      emulated_instructions == 2, "not exactly the two instructions that ask for the version of V");
   found.check(
       !pocketfft::detail::rvv::enabled(), "the engine takes this processor for one with V 1.0");
   found.check_error<double>(relative_rms_error(reinterpret_cast<const double *>(y.data()),
