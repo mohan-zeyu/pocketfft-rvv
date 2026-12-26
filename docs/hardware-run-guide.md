@@ -1,110 +1,142 @@
 # Measuring on a RISC-V board
 
-All speeds in this repository are estimates. This is how to replace them with measurements.
+All speeds in this repository are estimates. This guide replaces them by measurements. It is for
+somebody who has a board with vectors and wants to know how fast an FFT is on it.
 
-## 1. Which board
+## 1. What you need
 
-| processor | boards | VLEN | why |
+**A processor with RVV 1.0**:
+
+| processor | boards | register | what makes it interesting |
 |:---|:---|---:|:---|
-| SpacemiT X60 (K1, M1) | Banana Pi BPI-F3, Milk-V Jupiter, Orange Pi RV2, Muse Pi | 256 | cheap, in order: closest to the cost model |
-| SpacemiT X100 (K3) | K3 Pico-ITX, Milk-V Jupiter 2 and others | 256 | out of order; segment accesses cost most here |
-| T-Head C920v2 (SG2044) | servers | 128 | out of order, 128 bits: the case with the smallest gains in the estimates |
+| SpacemiT X60 (K1, M1) | Banana Pi BPI-F3, Milk-V Jupiter, Orange Pi RV2 | 256 bits | works in order, closest to the cost model |
+| SpacemiT X100 (K3) | K3 Pico-ITX, Milk-V Jupiter 2 | 256 bits | works out of order; segment loads cost most here |
+| XuanTie C920v2 (SG2044) | servers | 128 bits | works out of order, short registers; the smallest gains |
 
-Not usable: C906, C910 and the first C920 (Allwinner D1, TH1520, SG2042). They have V 0.7.1, a different instruction set. The header notices that, also if the vendor's kernel reports V all the same, and uses upstream's code.
+The C906, C910 and the first C920 (Allwinner D1, TH1520, SG2042) have the draft V 0.7.1. The engine
+recognizes them and leaves the work to the scalar code.
 
-## 2. Is V there?
+**Linux 6.5 or later.** This shows whether programs may use vectors:
 
-```sh
-grep -m1 isa /proc/cpuinfo; cat /proc/sys/abi/riscv_v_default_allow
+```bash
+grep -m1 isa /proc/cpuinfo
+cat /proc/sys/abi/riscv_v_default_allow
 ```
 
-The first line has to contain a `v` among the single letters, the second one has to be 1. Linux 6.5 or later is needed. On a K3, choose one of the X100 cores (`--cpu`
-below): the A100 ones have vectors of 1024 bits and other speeds.
+The first line must contain a `v` among the single letters, the second one must be 1.
 
-## 3. Correct first
+**A compiler, Python and NumPy.** GCC 14 or clang 19; one of them is enough:
 
-```sh
-sudo apt-get install g++-14 clang-19 python3-numpy git patch
+```bash
+sudo apt-get install g++-14 clang-19 python3-numpy git
 ```
 
-```sh
-RV_GXX=g++-14 RV_CLANGXX=clang++-19 python3 scripts/check_numpy.py --native --quick
+## 2. First check that the results are right
+
+```bash
+tests/run.py --native --quick numpy arrays
 ```
 
-Random arrays against upstream's code, which needs no NumPy:
+This compares with NumPy, and with the scalar code for arrays of random shape. If the engine is not
+used, section 5 has the usual reasons.
 
-```sh
-mkdir -p build && g++-14 -O2 -I. -DND_REFERENCE -DPOCKETFFT_NAMESPACE=pocketfft_ref -DPOCKETFFT_NO_RVV -DPOCKETFFT_NO_VECTORS -c tests/nd_check.cpp -o build/ref.o
-```
+## 3. Measure
 
-```sh
-g++-14 -O2 -I. tests/nd_check.cpp build/ref.o -pthread -o build/nd_check && build/nd_check 1000 1
-```
+Fix the clock, stop other work, and start one command. It takes about a quarter of an hour:
 
-## 4. Then fast
-
-Use a clone with the full history, because the second round is compiled from commit `6b12aae` (without it, the script leaves the second round out). Fix the clock and keep the machine idle:
-
-```sh
+```bash
 echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor
+python3 bench/board.py --core x60 --cpu 2
 ```
 
-```sh
-RV_GXX=g++-14 RV_CLANGXX=clang++-19 python3 bench/board.py --core x60 --cpu 2
+It makes all calls of the [performance report](performance-report.md) with upstream's scalar code
+and with the engine, five times each in turn. For each call it prints the time, the ratio of the two
+versions, and the ratio that was estimated for the core. The results are in
+`build/results/board.csv`, a description of the machine is in `board.txt` beside it. `--only
+numpy-fft` measures only one kind of call, and `--help` explains the rest.
+
+## 4. What to look at first
+
+1. **`numpy-fft double 1,1024`** is one line of 1,024 points, which stays in the L1 cache. If its
+   ratio is far from the estimate, all others are doubtful, too.
+2. **`numpy-fft double 1,65536` and `plan-c2c double 262144`** are long lines. The estimate has no
+   time for cache misses. The engine moves fewer bytes through the main memory. On the X60 this
+   ratio is about the same as that of the cycles, so the measured ratio should be near the estimate.
+   On the other cores the bytes differ more than the cycles, so the measured ratio should be larger.
+   If it is clearly smaller than this, the matrix algorithm begins too early for the core.
+3. **`numpy-fft double 1024,64` and `1024,256`** are columns. The scalar code visits a cache line
+   once for every column in it. In the simulation, the ratio of `1024,256` is larger than the one
+   estimated for the X60.
+4. **`numpy-fft double 8,8`, `16,16` and `1000,8`** are short rows, which NumPy hands over in one
+   call from 8 rows on. One after the other, N rows of 8 points would take t1 + (N-1)(t4-t1)/3,
+   where t1 and t4 are the times of `1,8` and `4,8`. If the one call takes longer, 8 is too small
+   for `VLEN<T>::val`.
+5. **`torch-r2c float 4,14,14,384`** has the largest gain in the estimates.
+
+Some numbers of the engine wait for a board. They are in `pocketfft_rvv/tuning.h`:
+
+* From which length on should a line be transformed as a matrix (`long_line_bytes`)?
+* How wide should a strip of such a matrix be? 512 bytes are up to 1.4 times as fast as 256 in the
+  simulation of a core that prefetches, and slower on one that does not.
+* How wide should a group of columns be? The engine takes 512 bytes for more than 256 rows and 256
+  bytes for fewer. For fewer, the simulated cores disagree.
+* Up to which length should rows be transformed in lock step (`max_real_length`, `max_dct_length`)?
+
+Two macros set the widths of 512 bytes for a build. This compares them with 256 bytes, for long
+lines and for columns:
+
+```bash
+mkdir -p build
+for bytes in 256 512; do
+  g++-14 -O3 -I. -DPOCKETFFT_RVV_STRIP_BYTES=$bytes -DPOCKETFFT_RVV_GROUP_BYTES=$bytes \
+    bench/calls.cpp -o build/calls_$bytes
+  for call in "1,65536 1" "1,262144 1" "512,512 0" "1024,256 0"; do
+    echo "$bytes bytes, $call: $(build/calls_$bytes numpy-fft double $call 200 time | head -1)"
+  done
+done
 ```
 
-This makes all calls of the performance report with three programs per compiler (scalar, second round, this version) and, with clang only, two more (upstream's code with the compiler's own vectors, which question 5 below needs, and NumPy's single lines with 16 plans kept), each five times in turn, and prints the measured ratios beside the estimated ones.
-It writes `results/board.csv` (nanoseconds, fastest and median) and `results/board.txt` (kernel, compilers, processor). `--only numpy-fft` restricts it.
+## 5. How to read and report the results
 
-Watch the temperature: boards without a fan slow down after a minute, and the last calls then look slower than the first ones.
+* Report medians and ratios, not the best run. Say which board, core, kernel and compiler it was;
+  `board.txt` has most of that.
+* A ratio below the estimate can come from latencies, which the model does not know, or from memory
+  that limits both versions.
+* Results from a board are welcome as an issue or a pull request, also if they contradict the
+  estimates.
 
-The effect in a program that people use, PyTorch as Debian and Ubuntu ship it, once without and once with the engine:
+**When the engine is not used:**
 
-```sh
-sudo apt-get install g++-14 python3-torch libtorch-dev && pytorch/build.sh fft_plugin.so
+* `POCKETFFT_DISABLE_RVV` is set. Any value switches the engine off, also `0`. Unset the variable.
+* The kernel does not allow vectors for the process, see section 1.
+* The processor has the draft V 0.7.1, or the compiler is too old.
+
+**When the numbers jump:**
+
+* Boards without a fan get slower after a minute. Watch the temperature, and compare the first calls
+  with a second run.
+* Some processors have several kinds of cores. The K3 has X100 cores and others with registers of
+  1,024 bits. Choose one with `--cpu`.
+
+## 6. In NumPy and PyTorch
+
+**PyTorch**, as Debian and Ubuntu ship it (packages `python3-torch` and `libtorch-dev`), gets the
+engine through the extension in [pytorch/](../pytorch/README.md). This builds it and measures one
+call without it and with it, on one thread:
+
+```bash
+pytorch/build.sh
+python3 -m timeit -s "import torch; torch.set_num_threads(1); x = torch.randn(4, 14, 14, 384)" \
+  "torch.fft.rfft2(x, dim=(1, 2))"
+python3 -m timeit -s "import torch; torch.set_num_threads(1); x = torch.randn(4, 14, 14, 384);
+torch.ops.load_library('./fft_plugin.so')" "torch.fft.rfft2(x, dim=(1, 2))"
 ```
 
-```sh
-python3 -m timeit -s "import torch; x = torch.randn(4, 14, 14, 384)" "torch.fft.rfft2(x, dim=(1, 2))"
+**NumPy** needs its FFT module compiled again ([integration.md](integration.md), section 4). Then
+the switch compares both versions:
+
+```bash
+python3 -m timeit -s "import numpy; x = numpy.ones(1024) + 0j" "numpy.fft.fft(x)"
+POCKETFFT_DISABLE_RVV=1 python3 -m timeit -s "import numpy; x = numpy.ones(1024) + 0j" \
+  "numpy.fft.fft(x)"
 ```
-
-```sh
-python3 -m timeit -s "import torch; torch.ops.load_library('./fft_plugin.so'); x = torch.randn(4, 14, 14, 384)" "torch.fft.rfft2(x, dim=(1, 2))"
-```
-
-`torch.set_num_threads(1)` in the first argument leaves the effect of several threads out. `scripts/torch_calls.py` has more calls; their estimates are in `docs/numpy-distro.md`, section 8.
-
-## 5. Questions that only a board can answer
-
-1. **How much is the change of the memory format worth?** The estimate for this change alone is 10 to 25 % for long complex lines on the X60 and X100; a published measurement of the same idea says 0 (`docs/design.md`, section 12). `plan-c2c` of 1024 to 4096
-   points against the second round contains it together with the other changes to the passes: estimated 1.5 to 1.7 times. A measured ratio that is lower by about that share would suggest that the format gains nothing there.
-2. **How much do lock step and the matrix algorithm gain?** They reduce cache misses, which the estimate counts but does not charge. The ratios for columns (`1024,64` and `1024,256`, axis 0) should be better than estimated. For lines of 65,536 points and more see question 7.
-3. **Where does lock step end?** The limits (`docs/design.md`, section 5) come from the model. If short rows are slower than single lines somewhere, or few columns slower than one after the other, `longest_real()`, `longest_dct()`, `line_pair::lock_step()` and, for complex rows, the last argument of `line_pair` in `c2c_lines()` are the places to change.
-4. **Is `VLEN<T>::val` = 8 right?** From that many rows on, NumPy makes one call for all rows instead of using one plan line by line. Take t1 = `numpy-fft` of `1,8` and t4 = `4,8`: N rows one by one take t1 + (N-1)(t4-t1)/3. The one call for `8,8` should not take much more,
-   and those for `16,16` (with `1,16` and `4,16`) and `1000,8` should take less. The estimates: 0.93 to 1.24, 0.93 to 1.04 and 0.33 to 0.56 times.
-5. **Is upstream's code compiled with V (`compiler`) slower than the engine everywhere?**
-6. **How wide should a group of columns be?** Groups fill 256 bytes of a row for up to 256 rows, and 512 bytes for more, because they do not fit an L1 cache of 64 KiB then anyway (`docs/design.md`, section 5). In the timing simulation
-   256 x 256 points gain from 512 bytes on an in-order core and lose on out-of-order ones, and columns of 1,024 rows and more gain although their scratch memory then does not fit a small L2 cache (`results/gem5_width.csv`). The second result
-   needs a prefetcher, and it may be different when all cores share the cache. The commands are below.
-7. **How good is the prefetcher?** `numpy-fft` of `1,65536` and `plan-c2c` of `262144`, now and in the second round (both are in `results/board.csv`), and the first one on all cores at the same time, below (`docs/performance-report.md`, section 8). If the second round wins on one core, the matrix algorithm begins too early there: the limit is `is_long()`. The strips of the
-   matrix are 512 bytes wide, which is right for cores that prefetch and too wide for those that do not; the commands below compare them with 256 bytes.
-
-For question 7, all cores at the same time, with the programs that `bench/board.py` leaves behind (on a K3, only the X100 cores):
-
-```sh
-for p in round2 now; do for c in $(seq 0 $(($(nproc) - 1))); do (taskset -c $c build/cycles/calls_$p numpy-fft double 1,65536 1 500 time | head -1 | sed "s/^/$p, processor $c: /") & done; wait; done
-```
-
-For questions 6 and 7, nanoseconds per call for columns (`0`) and for long lines (`1`), with groups and strips of 256 and of 512 bytes:
-
-```sh
-patch -p1 < bench/gem5/wider.patch
-for w in 1 2; do g++-14 -O3 -std=c++17 -march=rv64gcv_zba_zbb_zbs -I. -DPFR_STRIP=$w -DPFR_GROUP=$((256*w)) bench/calls.cpp -o build/width$w; done
-patch -R -p1 < bench/gem5/wider.patch
-```
-
-```sh
-for s in "128,128 0" "256,256 0" "512,512 0" "1024,256 0" "2048,128 0" "1,16384 1" "1,65536 1" "1,262144 1" "1,1048576 1"; do for w in 1 2; do echo "$s, $((256*w)) bytes: $(build/width$w numpy-fft double $s 200 time | head -1)"; done; done
-```
-
-With performance counters (`perf stat -e cycles,instructions,cache-misses`), the instructions per call, from the difference of two runs with different numbers of repetitions, can be compared with the column `instructions` of `results/cycles.csv`.
