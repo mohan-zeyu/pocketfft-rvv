@@ -104,7 +104,7 @@ two rules for the files of one program. Those that set `POCKETFFT_THREAD_MAP` or
 
 ## 6. What callers can do themselves
 
-* **Keep plans.** Up to 64 points, an estimated 30 % to 61 % of a call of NumPy is the plan.
+* **Keep plans.** Up to 64 points, an estimated 28 % to 58 % of a call of NumPy is the plan.
   `-DPOCKETFFT_CACHE_SIZE=16` in the build of NumPy or PyTorch keeps 16 of them. Upstream's cache
   has weaknesses, though. All threads share it, so a process made by `fork()` waits forever if
   another thread held its lock at that moment. A program that ends while a thread transforms can

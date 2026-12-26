@@ -141,7 +141,7 @@ answers the question whether a compiler could do this work alone. If clang compi
 for V, it uses vectors, and pocketfft transforms several lines at once. This code still takes
 \compilerLow{} to \compilerHigh{} times as many cycles as the engine in the mean. On the C920v2 it
 needs fewer cycles than the engine in \compilerAhead{} of \callsTotal{} calls, up to
-\compilerAheadBy{} fewer, and on the X60 in \compilerAheadInOrder{} calls with at most 8 points.
+\compilerAheadBy{} fewer, and on the X60 only for a line of a single point.
 
 \begin{table}[!htbp]\centering\small
 \caption{The gain over the scalar code is about the same with both compilers, and the engine is also
@@ -177,13 +177,13 @@ plan exists already, the scalar code is faster by up to \slowerCycles{} cycles i
 (\figref{fig:slower}). A call of NumPy, which makes a plan, gains already at 8 points. Arrays of
 eight very short rows gain little or lose a little, because the call of the public function costs
 more than these transforms. Odd lengths gain least on cores with registers of 128 bits; there a real
-line of 225 points takes \slowerOdd{} longer.
+line of 225 points gains nothing. No line of more than 15 points is slower.
 
 \begin{figure}[!htbp]\centering
 \plot{slower_calls}
 \caption{\slowerAll{} of \callsTotal{} calls take more cycles than the scalar code on at least one
-core: transforms of a few points, one real line of 225 points, and small arrays of very short lines,
-of odd lines, or of only three columns. Compiler: clang~\clangVersion.}\label{fig:slower}
+core: transforms of a few points, and small arrays of very short lines, of odd lines, or of only
+three columns. Compiler: clang~\clangVersion.}\label{fig:slower}
 \src{\file{results/cycles.csv}}
 \end{figure}
 

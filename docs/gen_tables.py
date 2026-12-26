@@ -640,8 +640,9 @@ def performance_numpy() -> Iterator[Claim]:
 
     columns = as_good("numpy-fft double 1024,64 0", "numpy-fft double 64,1024 1")
     yield "gain more than rows of the same length", columns
-    prime = as_good("numpy-fft double 1,251 1", "numpy-fft double 1,256 1")
-    yield "such as 251 gain as much as powers of two", prime
+    prime, power = "numpy-fft double 1,251 1", "numpy-fft double 1,256 1"
+    about = all(gain(prime, core) >= 0.98 * gain(power, core) for core in CORES)
+    yield "such as 251 gain about as much as powers of two, or more", about
     single = [gain("numpy-fft float 64,1024 1", core) for core in CORES]
     yield f"gains more: {span(single)} for 64 x 1,024"
 

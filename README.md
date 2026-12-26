@@ -13,12 +13,12 @@ How many times as fast as upstream's scalar code, estimated for four cores:
 <!-- gen:speed -->
 | call | X60 | C920v2 | X100 | P870 |
 | :--- | ---: | ---: | ---: | ---: |
-| `numpy.fft.fft`, 1,024 points | 2.3 | 1.3 | 1.6 | 1.5 |
+| `numpy.fft.fft`, 1,024 points | 2.3 | 1.4 | 1.6 | 1.5 |
 | `numpy.fft.fft`, 1,024 x 64, axis 0 | 3.1 | 1.6 | 2.0 | 1.6 |
 | `numpy.fft.rfft`, 32 x 2,048 | 2.7 | 1.5 | 1.8 | 1.5 |
 | `torch.fft.rfft`, 128 x 400 | 3.8 | 2.2 | 2.5 | 2.3 |
-| `torch.fft.rfft2`, 4 x 32 x 64 x 64 | 6.0 | 3.2 | 4.1 | 3.5 |
-| `scipy.fft.dctn`, type 2, 256 x 256 | 2.6 | 1.5 | 1.9 | 1.6 |
+| `torch.fft.rfft2`, 4 x 32 x 64 x 64 | 6.1 | 3.2 | 4.1 | 3.5 |
+| `scipy.fft.dctn`, type 2, 256 x 256 | 2.7 | 1.5 | 1.9 | 1.6 |
 <!-- /gen -->
 
 SpacemiT X60 and X100 have vector registers of 256 bits, XuanTie C920v2 and SiFive P870 of 128 bits;
@@ -138,7 +138,7 @@ changes.
 * The engine is large. NumPy's FFT module grows from 286 KB to 962 KB, 3.4 times. A module with the
   same transforms takes 34 s instead of 12 s to compile (GCC 14, `-O2`). There is no switch for a
   smaller engine.
-* Lines of 3 to 15 points for which a plan exists take up to 45 % more cycles than with scalar code,
+* Lines of 3 to 15 points for which a plan exists take up to 39 % more cycles than with scalar code,
   by the estimate. A few narrow arrays are slower, too.
 * `long double` uses upstream's scalar code.
 * With registers of 512 bits and more the results are right, but nobody knows whether the engine is

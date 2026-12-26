@@ -43,7 +43,7 @@ pass.
 | check | what it calculates | compared with | cases | error, `double` | error, `float` |
 | :--- | :--- | :--- | ---: | ---: | ---: |
 | `numpy` | one line, lengths for every butterfly | NumPy | 15,136 | 4.7e-16 | 1.4e-7 |
-| `rows` | many lines in one call | NumPy | 120 | 2.9e-16 |  |
+| `rows` | many lines in one call | NumPy | 480 | 4.7e-16 | 1.7e-7 |
 | `fftw` | lines up to 1,048,576 points, rows | FFTW 3.3.10 | 20,520 | 1.1e-15 | 3.4e-7 |
 | `arrays` | random shapes and layouts | scalar code | 28,868 | 7.6e-16 | 2.4e-7 |
 | `arrays` | single long lines | scalar code | 2,416 | 9.7e-16 | 2.5e-7 |
@@ -96,8 +96,8 @@ in `long double`, which has 128 bits on RISC-V.
 <!-- gen:rounding -->
 | input | `double`, engine | `double`, scalar code | `float`, engine | `float`, scalar code |
 | :--- | ---: | ---: | ---: | ---: |
-| random numbers | 2.0 | 2.2 | 2.0 | 1.9 |
-| similar numbers | 2.5 | 2.8 | 2.0 | 3.1 |
+| random numbers | 2.1 | 2.3 | 1.9 | 1.9 |
+| similar numbers | 2.0 | 3.0 | 2.0 | 3.3 |
 | equal numbers | 3.0 | 18.0 | 2.9 | 18.5 |
 | one number, the others zero | 2.2 | 2.6 | 2.1 | 2.1 |
 <!-- /gen -->

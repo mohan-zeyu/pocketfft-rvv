@@ -1,385 +1,385 @@
 build,cpu,code,type,lines,transform,input,worst_eps,n
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,constant,2.13,3987
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,impulse,1.94,251
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,random,2.04,514
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,similar,1.85,251
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,constant,2.13,3987
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,impulse,1.94,251
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,random,2.03,514
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,similar,1.85,514
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,constant,3.02,1203
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,impulse,2.01,466
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,random,2.00,458
-gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,similar,2.50,239
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,constant,1.80,3987
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,impulse,1.83,458
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,random,1.96,482
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,similar,1.46,382
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,constant,1.92,466
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,impulse,2.21,446
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,random,1.96,482
-gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,similar,1.93,362
-gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,constant,1.80,3987
-gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,impulse,1.95,466
-gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,random,1.90,514
-gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,similar,1.51,502
-gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,constant,2.13,3987
-gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,impulse,1.94,251
-gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,random,2.04,514
-gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,similar,1.85,251
-gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,constant,2.13,3987
-gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,impulse,1.94,251
-gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,random,2.03,514
-gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,similar,1.85,514
-gcc-dispatch,VLEN 128,engine,double,one line,c2r,constant,3.02,1203
-gcc-dispatch,VLEN 128,engine,double,one line,c2r,impulse,2.01,466
-gcc-dispatch,VLEN 128,engine,double,one line,c2r,random,2.00,458
-gcc-dispatch,VLEN 128,engine,double,one line,c2r,similar,2.50,239
-gcc-dispatch,VLEN 128,engine,double,one line,dct 2,constant,1.80,3987
-gcc-dispatch,VLEN 128,engine,double,one line,dct 2,impulse,1.83,458
-gcc-dispatch,VLEN 128,engine,double,one line,dct 2,random,1.96,482
-gcc-dispatch,VLEN 128,engine,double,one line,dct 2,similar,1.46,382
-gcc-dispatch,VLEN 128,engine,double,one line,dct 3,constant,1.92,466
-gcc-dispatch,VLEN 128,engine,double,one line,dct 3,impulse,2.21,446
-gcc-dispatch,VLEN 128,engine,double,one line,dct 3,random,1.96,482
-gcc-dispatch,VLEN 128,engine,double,one line,dct 3,similar,1.93,362
-gcc-dispatch,VLEN 128,engine,double,one line,r2c,constant,1.80,3987
-gcc-dispatch,VLEN 128,engine,double,one line,r2c,impulse,1.95,466
-gcc-dispatch,VLEN 128,engine,double,one line,r2c,random,1.90,514
-gcc-dispatch,VLEN 128,engine,double,one line,r2c,similar,1.51,502
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,constant,2.11,137
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,impulse,2.05,274
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,random,1.80,502
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,similar,2.01,257
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,constant,2.11,137
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,impulse,2.05,274
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,random,1.82,274
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,similar,1.76,257
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,constant,2.85,5401
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,impulse,2.05,502
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,random,1.77,458
-gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,similar,1.94,223
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,constant,2.54,2305
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,impulse,1.68,502
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,random,1.87,233
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,similar,1.46,257
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,constant,1.75,466
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,impulse,1.68,458
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,random,1.96,241
-gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,similar,1.76,422
-gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,constant,2.54,2305
-gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,impulse,1.67,502
-gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,random,2.05,241
-gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,similar,1.52,394
-gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,constant,2.12,127
-gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,impulse,2.05,274
-gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,random,1.80,502
-gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,similar,2.01,257
-gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,constant,2.12,127
-gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,impulse,2.05,274
-gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,random,1.82,274
-gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,similar,1.76,257
-gcc-dispatch,VLEN 128,engine,float,one line,c2r,constant,2.85,5401
-gcc-dispatch,VLEN 128,engine,float,one line,c2r,impulse,2.05,502
-gcc-dispatch,VLEN 128,engine,float,one line,c2r,random,1.77,458
-gcc-dispatch,VLEN 128,engine,float,one line,c2r,similar,1.94,223
-gcc-dispatch,VLEN 128,engine,float,one line,dct 2,constant,2.54,2305
-gcc-dispatch,VLEN 128,engine,float,one line,dct 2,impulse,1.68,502
-gcc-dispatch,VLEN 128,engine,float,one line,dct 2,random,1.87,233
-gcc-dispatch,VLEN 128,engine,float,one line,dct 2,similar,1.46,257
-gcc-dispatch,VLEN 128,engine,float,one line,dct 3,constant,1.75,466
-gcc-dispatch,VLEN 128,engine,float,one line,dct 3,impulse,1.68,458
-gcc-dispatch,VLEN 128,engine,float,one line,dct 3,random,1.96,241
-gcc-dispatch,VLEN 128,engine,float,one line,dct 3,similar,1.76,422
-gcc-dispatch,VLEN 128,engine,float,one line,r2c,constant,2.54,2305
-gcc-dispatch,VLEN 128,engine,float,one line,r2c,impulse,1.67,502
-gcc-dispatch,VLEN 128,engine,float,one line,r2c,random,2.05,241
-gcc-dispatch,VLEN 128,engine,float,one line,r2c,similar,1.52,394
 gcc-dispatch,VLEN 256,engine,double,16 lines,c2c backward,constant,2.13,3987
 gcc-dispatch,VLEN 256,engine,double,16 lines,c2c backward,impulse,1.95,394
-gcc-dispatch,VLEN 256,engine,double,16 lines,c2c backward,random,2.04,514
-gcc-dispatch,VLEN 256,engine,double,16 lines,c2c backward,similar,1.85,251
+gcc-dispatch,VLEN 256,engine,double,16 lines,c2c backward,random,2.05,514
+gcc-dispatch,VLEN 256,engine,double,16 lines,c2c backward,similar,1.85,382
 gcc-dispatch,VLEN 256,engine,double,16 lines,c2c forward,constant,2.13,3987
 gcc-dispatch,VLEN 256,engine,double,16 lines,c2c forward,impulse,1.95,394
-gcc-dispatch,VLEN 256,engine,double,16 lines,c2c forward,random,2.03,514
-gcc-dispatch,VLEN 256,engine,double,16 lines,c2c forward,similar,1.85,514
+gcc-dispatch,VLEN 256,engine,double,16 lines,c2c forward,random,1.95,514
+gcc-dispatch,VLEN 256,engine,double,16 lines,c2c forward,similar,2.04,514
 gcc-dispatch,VLEN 256,engine,double,16 lines,c2r,constant,3.02,1203
 gcc-dispatch,VLEN 256,engine,double,16 lines,c2r,impulse,2.01,466
-gcc-dispatch,VLEN 256,engine,double,16 lines,c2r,random,2.00,458
-gcc-dispatch,VLEN 256,engine,double,16 lines,c2r,similar,2.50,239
+gcc-dispatch,VLEN 256,engine,double,16 lines,c2r,random,1.88,478
+gcc-dispatch,VLEN 256,engine,double,16 lines,c2r,similar,1.94,151
 gcc-dispatch,VLEN 256,engine,double,16 lines,dct 2,constant,1.80,3987
 gcc-dispatch,VLEN 256,engine,double,16 lines,dct 2,impulse,1.83,458
-gcc-dispatch,VLEN 256,engine,double,16 lines,dct 2,random,1.96,482
-gcc-dispatch,VLEN 256,engine,double,16 lines,dct 2,similar,1.46,382
+gcc-dispatch,VLEN 256,engine,double,16 lines,dct 2,random,2.04,233
+gcc-dispatch,VLEN 256,engine,double,16 lines,dct 2,similar,1.67,514
 gcc-dispatch,VLEN 256,engine,double,16 lines,dct 3,constant,1.92,466
 gcc-dispatch,VLEN 256,engine,double,16 lines,dct 3,impulse,2.21,446
-gcc-dispatch,VLEN 256,engine,double,16 lines,dct 3,random,1.96,482
-gcc-dispatch,VLEN 256,engine,double,16 lines,dct 3,similar,1.93,362
+gcc-dispatch,VLEN 256,engine,double,16 lines,dct 3,random,1.97,233
+gcc-dispatch,VLEN 256,engine,double,16 lines,dct 3,similar,1.93,502
 gcc-dispatch,VLEN 256,engine,double,16 lines,r2c,constant,1.80,3987
 gcc-dispatch,VLEN 256,engine,double,16 lines,r2c,impulse,1.95,466
-gcc-dispatch,VLEN 256,engine,double,16 lines,r2c,random,1.90,514
-gcc-dispatch,VLEN 256,engine,double,16 lines,r2c,similar,1.51,502
+gcc-dispatch,VLEN 256,engine,double,16 lines,r2c,random,1.99,191
+gcc-dispatch,VLEN 256,engine,double,16 lines,r2c,similar,1.68,514
 gcc-dispatch,VLEN 256,engine,double,one line,c2c backward,constant,2.13,3987
 gcc-dispatch,VLEN 256,engine,double,one line,c2c backward,impulse,2.07,206
-gcc-dispatch,VLEN 256,engine,double,one line,c2c backward,random,2.04,514
-gcc-dispatch,VLEN 256,engine,double,one line,c2c backward,similar,1.85,251
+gcc-dispatch,VLEN 256,engine,double,one line,c2c backward,random,2.05,514
+gcc-dispatch,VLEN 256,engine,double,one line,c2c backward,similar,1.85,382
 gcc-dispatch,VLEN 256,engine,double,one line,c2c forward,constant,2.13,3987
 gcc-dispatch,VLEN 256,engine,double,one line,c2c forward,impulse,2.07,206
-gcc-dispatch,VLEN 256,engine,double,one line,c2c forward,random,2.04,142
-gcc-dispatch,VLEN 256,engine,double,one line,c2c forward,similar,1.85,514
+gcc-dispatch,VLEN 256,engine,double,one line,c2c forward,random,2.08,142
+gcc-dispatch,VLEN 256,engine,double,one line,c2c forward,similar,2.04,514
 gcc-dispatch,VLEN 256,engine,double,one line,c2r,constant,3.02,1203
 gcc-dispatch,VLEN 256,engine,double,one line,c2r,impulse,2.01,466
-gcc-dispatch,VLEN 256,engine,double,one line,c2r,random,2.00,458
-gcc-dispatch,VLEN 256,engine,double,one line,c2r,similar,2.50,239
+gcc-dispatch,VLEN 256,engine,double,one line,c2r,random,1.88,478
+gcc-dispatch,VLEN 256,engine,double,one line,c2r,similar,1.94,151
 gcc-dispatch,VLEN 256,engine,double,one line,dct 2,constant,1.80,3987
 gcc-dispatch,VLEN 256,engine,double,one line,dct 2,impulse,1.83,458
-gcc-dispatch,VLEN 256,engine,double,one line,dct 2,random,1.96,482
-gcc-dispatch,VLEN 256,engine,double,one line,dct 2,similar,1.46,382
+gcc-dispatch,VLEN 256,engine,double,one line,dct 2,random,2.04,233
+gcc-dispatch,VLEN 256,engine,double,one line,dct 2,similar,1.67,514
 gcc-dispatch,VLEN 256,engine,double,one line,dct 3,constant,1.92,466
 gcc-dispatch,VLEN 256,engine,double,one line,dct 3,impulse,2.21,446
-gcc-dispatch,VLEN 256,engine,double,one line,dct 3,random,1.96,482
-gcc-dispatch,VLEN 256,engine,double,one line,dct 3,similar,1.93,362
+gcc-dispatch,VLEN 256,engine,double,one line,dct 3,random,1.97,233
+gcc-dispatch,VLEN 256,engine,double,one line,dct 3,similar,1.93,502
 gcc-dispatch,VLEN 256,engine,double,one line,r2c,constant,1.80,3987
 gcc-dispatch,VLEN 256,engine,double,one line,r2c,impulse,1.95,466
-gcc-dispatch,VLEN 256,engine,double,one line,r2c,random,1.90,514
-gcc-dispatch,VLEN 256,engine,double,one line,r2c,similar,1.51,502
+gcc-dispatch,VLEN 256,engine,double,one line,r2c,random,1.99,191
+gcc-dispatch,VLEN 256,engine,double,one line,r2c,similar,1.68,514
 gcc-dispatch,VLEN 256,engine,float,16 lines,c2c backward,constant,2.11,137
 gcc-dispatch,VLEN 256,engine,float,16 lines,c2c backward,impulse,2.05,274
-gcc-dispatch,VLEN 256,engine,float,16 lines,c2c backward,random,1.80,502
-gcc-dispatch,VLEN 256,engine,float,16 lines,c2c backward,similar,2.01,257
+gcc-dispatch,VLEN 256,engine,float,16 lines,c2c backward,random,1.82,278
+gcc-dispatch,VLEN 256,engine,float,16 lines,c2c backward,similar,1.74,278
 gcc-dispatch,VLEN 256,engine,float,16 lines,c2c forward,constant,2.11,137
 gcc-dispatch,VLEN 256,engine,float,16 lines,c2c forward,impulse,2.05,274
-gcc-dispatch,VLEN 256,engine,float,16 lines,c2c forward,random,1.82,274
-gcc-dispatch,VLEN 256,engine,float,16 lines,c2c forward,similar,1.76,257
+gcc-dispatch,VLEN 256,engine,float,16 lines,c2c forward,random,1.83,274
+gcc-dispatch,VLEN 256,engine,float,16 lines,c2c forward,similar,1.75,274
 gcc-dispatch,VLEN 256,engine,float,16 lines,c2r,constant,2.85,5401
 gcc-dispatch,VLEN 256,engine,float,16 lines,c2r,impulse,2.05,502
-gcc-dispatch,VLEN 256,engine,float,16 lines,c2r,random,1.77,458
-gcc-dispatch,VLEN 256,engine,float,16 lines,c2r,similar,1.94,223
+gcc-dispatch,VLEN 256,engine,float,16 lines,c2r,random,1.80,514
+gcc-dispatch,VLEN 256,engine,float,16 lines,c2r,similar,1.84,514
 gcc-dispatch,VLEN 256,engine,float,16 lines,dct 2,constant,2.54,2305
 gcc-dispatch,VLEN 256,engine,float,16 lines,dct 2,impulse,1.68,502
-gcc-dispatch,VLEN 256,engine,float,16 lines,dct 2,random,1.87,233
-gcc-dispatch,VLEN 256,engine,float,16 lines,dct 2,similar,1.46,257
+gcc-dispatch,VLEN 256,engine,float,16 lines,dct 2,random,1.93,239
+gcc-dispatch,VLEN 256,engine,float,16 lines,dct 2,similar,1.20,127
 gcc-dispatch,VLEN 256,engine,float,16 lines,dct 3,constant,1.75,466
 gcc-dispatch,VLEN 256,engine,float,16 lines,dct 3,impulse,1.68,458
-gcc-dispatch,VLEN 256,engine,float,16 lines,dct 3,random,1.96,241
-gcc-dispatch,VLEN 256,engine,float,16 lines,dct 3,similar,1.76,422
+gcc-dispatch,VLEN 256,engine,float,16 lines,dct 3,random,1.81,233
+gcc-dispatch,VLEN 256,engine,float,16 lines,dct 3,similar,1.97,422
 gcc-dispatch,VLEN 256,engine,float,16 lines,r2c,constant,2.54,2305
 gcc-dispatch,VLEN 256,engine,float,16 lines,r2c,impulse,1.67,502
-gcc-dispatch,VLEN 256,engine,float,16 lines,r2c,random,2.05,241
-gcc-dispatch,VLEN 256,engine,float,16 lines,r2c,similar,1.52,394
+gcc-dispatch,VLEN 256,engine,float,16 lines,r2c,random,1.76,514
+gcc-dispatch,VLEN 256,engine,float,16 lines,r2c,similar,1.40,502
 gcc-dispatch,VLEN 256,engine,float,one line,c2c backward,constant,2.12,127
 gcc-dispatch,VLEN 256,engine,float,one line,c2c backward,impulse,2.05,274
-gcc-dispatch,VLEN 256,engine,float,one line,c2c backward,random,1.80,502
-gcc-dispatch,VLEN 256,engine,float,one line,c2c backward,similar,2.01,257
+gcc-dispatch,VLEN 256,engine,float,one line,c2c backward,random,1.82,278
+gcc-dispatch,VLEN 256,engine,float,one line,c2c backward,similar,1.74,278
 gcc-dispatch,VLEN 256,engine,float,one line,c2c forward,constant,2.12,127
 gcc-dispatch,VLEN 256,engine,float,one line,c2c forward,impulse,2.05,274
-gcc-dispatch,VLEN 256,engine,float,one line,c2c forward,random,1.82,274
-gcc-dispatch,VLEN 256,engine,float,one line,c2c forward,similar,1.76,257
+gcc-dispatch,VLEN 256,engine,float,one line,c2c forward,random,1.83,274
+gcc-dispatch,VLEN 256,engine,float,one line,c2c forward,similar,1.75,274
 gcc-dispatch,VLEN 256,engine,float,one line,c2r,constant,2.85,5401
 gcc-dispatch,VLEN 256,engine,float,one line,c2r,impulse,2.05,502
-gcc-dispatch,VLEN 256,engine,float,one line,c2r,random,1.77,458
-gcc-dispatch,VLEN 256,engine,float,one line,c2r,similar,1.94,223
+gcc-dispatch,VLEN 256,engine,float,one line,c2r,random,1.80,514
+gcc-dispatch,VLEN 256,engine,float,one line,c2r,similar,1.84,514
 gcc-dispatch,VLEN 256,engine,float,one line,dct 2,constant,2.54,2305
 gcc-dispatch,VLEN 256,engine,float,one line,dct 2,impulse,1.68,502
-gcc-dispatch,VLEN 256,engine,float,one line,dct 2,random,1.87,233
-gcc-dispatch,VLEN 256,engine,float,one line,dct 2,similar,1.46,257
+gcc-dispatch,VLEN 256,engine,float,one line,dct 2,random,1.93,239
+gcc-dispatch,VLEN 256,engine,float,one line,dct 2,similar,1.21,71
 gcc-dispatch,VLEN 256,engine,float,one line,dct 3,constant,1.75,466
 gcc-dispatch,VLEN 256,engine,float,one line,dct 3,impulse,1.68,458
-gcc-dispatch,VLEN 256,engine,float,one line,dct 3,random,1.96,241
-gcc-dispatch,VLEN 256,engine,float,one line,dct 3,similar,1.76,422
+gcc-dispatch,VLEN 256,engine,float,one line,dct 3,random,1.81,233
+gcc-dispatch,VLEN 256,engine,float,one line,dct 3,similar,1.97,422
 gcc-dispatch,VLEN 256,engine,float,one line,r2c,constant,2.54,2305
 gcc-dispatch,VLEN 256,engine,float,one line,r2c,impulse,1.67,502
-gcc-dispatch,VLEN 256,engine,float,one line,r2c,random,2.05,241
-gcc-dispatch,VLEN 256,engine,float,one line,r2c,similar,1.52,394
+gcc-dispatch,VLEN 256,engine,float,one line,r2c,random,1.76,514
+gcc-dispatch,VLEN 256,engine,float,one line,r2c,similar,1.40,502
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,constant,2.13,3987
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,impulse,1.94,251
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,random,2.05,514
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c backward,similar,1.85,382
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,constant,2.13,3987
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,impulse,1.94,251
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,random,1.95,514
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2c forward,similar,2.04,514
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,constant,3.02,1203
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,impulse,2.01,466
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,random,1.88,478
+gcc-dispatch,VLEN 128,engine,double,16 lines,c2r,similar,1.94,151
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,constant,1.80,3987
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,impulse,1.83,458
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,random,2.04,233
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 2,similar,1.67,514
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,constant,1.92,466
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,impulse,2.21,446
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,random,1.97,233
+gcc-dispatch,VLEN 128,engine,double,16 lines,dct 3,similar,1.93,502
+gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,constant,1.80,3987
+gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,impulse,1.95,466
+gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,random,1.99,191
+gcc-dispatch,VLEN 128,engine,double,16 lines,r2c,similar,1.68,514
+gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,constant,2.13,3987
+gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,impulse,1.94,251
+gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,random,2.05,514
+gcc-dispatch,VLEN 128,engine,double,one line,c2c backward,similar,1.85,382
+gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,constant,2.13,3987
+gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,impulse,1.94,251
+gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,random,1.95,514
+gcc-dispatch,VLEN 128,engine,double,one line,c2c forward,similar,2.04,514
+gcc-dispatch,VLEN 128,engine,double,one line,c2r,constant,3.02,1203
+gcc-dispatch,VLEN 128,engine,double,one line,c2r,impulse,2.01,466
+gcc-dispatch,VLEN 128,engine,double,one line,c2r,random,1.88,478
+gcc-dispatch,VLEN 128,engine,double,one line,c2r,similar,1.94,151
+gcc-dispatch,VLEN 128,engine,double,one line,dct 2,constant,1.80,3987
+gcc-dispatch,VLEN 128,engine,double,one line,dct 2,impulse,1.83,458
+gcc-dispatch,VLEN 128,engine,double,one line,dct 2,random,2.04,233
+gcc-dispatch,VLEN 128,engine,double,one line,dct 2,similar,1.67,514
+gcc-dispatch,VLEN 128,engine,double,one line,dct 3,constant,1.92,466
+gcc-dispatch,VLEN 128,engine,double,one line,dct 3,impulse,2.21,446
+gcc-dispatch,VLEN 128,engine,double,one line,dct 3,random,1.97,233
+gcc-dispatch,VLEN 128,engine,double,one line,dct 3,similar,1.93,502
+gcc-dispatch,VLEN 128,engine,double,one line,r2c,constant,1.80,3987
+gcc-dispatch,VLEN 128,engine,double,one line,r2c,impulse,1.95,466
+gcc-dispatch,VLEN 128,engine,double,one line,r2c,random,1.99,191
+gcc-dispatch,VLEN 128,engine,double,one line,r2c,similar,1.68,514
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,constant,2.11,137
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,impulse,2.05,274
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,random,1.82,278
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c backward,similar,1.74,278
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,constant,2.11,137
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,impulse,2.05,274
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,random,1.83,274
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2c forward,similar,1.75,274
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,constant,2.85,5401
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,impulse,2.05,502
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,random,1.80,514
+gcc-dispatch,VLEN 128,engine,float,16 lines,c2r,similar,1.84,514
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,constant,2.54,2305
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,impulse,1.68,502
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,random,1.93,239
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 2,similar,1.20,127
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,constant,1.75,466
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,impulse,1.68,458
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,random,1.81,233
+gcc-dispatch,VLEN 128,engine,float,16 lines,dct 3,similar,1.97,422
+gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,constant,2.54,2305
+gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,impulse,1.67,502
+gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,random,1.76,514
+gcc-dispatch,VLEN 128,engine,float,16 lines,r2c,similar,1.40,502
+gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,constant,2.12,127
+gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,impulse,2.05,274
+gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,random,1.82,278
+gcc-dispatch,VLEN 128,engine,float,one line,c2c backward,similar,1.74,278
+gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,constant,2.12,127
+gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,impulse,2.05,274
+gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,random,1.83,274
+gcc-dispatch,VLEN 128,engine,float,one line,c2c forward,similar,1.75,274
+gcc-dispatch,VLEN 128,engine,float,one line,c2r,constant,2.85,5401
+gcc-dispatch,VLEN 128,engine,float,one line,c2r,impulse,2.05,502
+gcc-dispatch,VLEN 128,engine,float,one line,c2r,random,1.80,514
+gcc-dispatch,VLEN 128,engine,float,one line,c2r,similar,1.84,514
+gcc-dispatch,VLEN 128,engine,float,one line,dct 2,constant,2.54,2305
+gcc-dispatch,VLEN 128,engine,float,one line,dct 2,impulse,1.68,502
+gcc-dispatch,VLEN 128,engine,float,one line,dct 2,random,1.93,239
+gcc-dispatch,VLEN 128,engine,float,one line,dct 2,similar,1.21,71
+gcc-dispatch,VLEN 128,engine,float,one line,dct 3,constant,1.75,466
+gcc-dispatch,VLEN 128,engine,float,one line,dct 3,impulse,1.68,458
+gcc-dispatch,VLEN 128,engine,float,one line,dct 3,random,1.81,233
+gcc-dispatch,VLEN 128,engine,float,one line,dct 3,similar,1.97,422
+gcc-dispatch,VLEN 128,engine,float,one line,r2c,constant,2.54,2305
+gcc-dispatch,VLEN 128,engine,float,one line,r2c,impulse,1.67,502
+gcc-dispatch,VLEN 128,engine,float,one line,r2c,random,1.76,514
+gcc-dispatch,VLEN 128,engine,float,one line,r2c,similar,1.40,502
 clang-whole,VLEN 512,engine,double,16 lines,c2c backward,constant,2.13,3987
 clang-whole,VLEN 512,engine,double,16 lines,c2c backward,impulse,1.95,394
-clang-whole,VLEN 512,engine,double,16 lines,c2c backward,random,2.04,514
-clang-whole,VLEN 512,engine,double,16 lines,c2c backward,similar,1.85,251
+clang-whole,VLEN 512,engine,double,16 lines,c2c backward,random,2.05,514
+clang-whole,VLEN 512,engine,double,16 lines,c2c backward,similar,1.85,382
 clang-whole,VLEN 512,engine,double,16 lines,c2c forward,constant,2.13,3987
 clang-whole,VLEN 512,engine,double,16 lines,c2c forward,impulse,1.95,394
-clang-whole,VLEN 512,engine,double,16 lines,c2c forward,random,2.03,514
-clang-whole,VLEN 512,engine,double,16 lines,c2c forward,similar,1.85,514
+clang-whole,VLEN 512,engine,double,16 lines,c2c forward,random,1.95,514
+clang-whole,VLEN 512,engine,double,16 lines,c2c forward,similar,2.04,514
 clang-whole,VLEN 512,engine,double,16 lines,c2r,constant,3.02,1203
 clang-whole,VLEN 512,engine,double,16 lines,c2r,impulse,2.01,466
-clang-whole,VLEN 512,engine,double,16 lines,c2r,random,2.00,458
-clang-whole,VLEN 512,engine,double,16 lines,c2r,similar,2.50,239
+clang-whole,VLEN 512,engine,double,16 lines,c2r,random,1.88,478
+clang-whole,VLEN 512,engine,double,16 lines,c2r,similar,1.94,151
 clang-whole,VLEN 512,engine,double,16 lines,dct 2,constant,1.80,3987
 clang-whole,VLEN 512,engine,double,16 lines,dct 2,impulse,1.83,458
-clang-whole,VLEN 512,engine,double,16 lines,dct 2,random,1.96,482
-clang-whole,VLEN 512,engine,double,16 lines,dct 2,similar,1.46,382
+clang-whole,VLEN 512,engine,double,16 lines,dct 2,random,2.04,233
+clang-whole,VLEN 512,engine,double,16 lines,dct 2,similar,1.67,514
 clang-whole,VLEN 512,engine,double,16 lines,dct 3,constant,1.92,466
 clang-whole,VLEN 512,engine,double,16 lines,dct 3,impulse,2.21,446
-clang-whole,VLEN 512,engine,double,16 lines,dct 3,random,1.96,482
-clang-whole,VLEN 512,engine,double,16 lines,dct 3,similar,1.93,362
+clang-whole,VLEN 512,engine,double,16 lines,dct 3,random,1.97,233
+clang-whole,VLEN 512,engine,double,16 lines,dct 3,similar,1.93,502
 clang-whole,VLEN 512,engine,double,16 lines,r2c,constant,1.80,3987
 clang-whole,VLEN 512,engine,double,16 lines,r2c,impulse,1.95,466
-clang-whole,VLEN 512,engine,double,16 lines,r2c,random,1.90,514
-clang-whole,VLEN 512,engine,double,16 lines,r2c,similar,1.51,502
+clang-whole,VLEN 512,engine,double,16 lines,r2c,random,1.99,191
+clang-whole,VLEN 512,engine,double,16 lines,r2c,similar,1.68,514
 clang-whole,VLEN 512,engine,double,one line,c2c backward,constant,2.13,3987
 clang-whole,VLEN 512,engine,double,one line,c2c backward,impulse,2.07,206
-clang-whole,VLEN 512,engine,double,one line,c2c backward,random,2.04,514
-clang-whole,VLEN 512,engine,double,one line,c2c backward,similar,1.85,251
+clang-whole,VLEN 512,engine,double,one line,c2c backward,random,2.05,514
+clang-whole,VLEN 512,engine,double,one line,c2c backward,similar,1.91,134
 clang-whole,VLEN 512,engine,double,one line,c2c forward,constant,2.13,3987
 clang-whole,VLEN 512,engine,double,one line,c2c forward,impulse,2.07,206
-clang-whole,VLEN 512,engine,double,one line,c2c forward,random,2.04,142
-clang-whole,VLEN 512,engine,double,one line,c2c forward,similar,1.85,514
+clang-whole,VLEN 512,engine,double,one line,c2c forward,random,2.08,142
+clang-whole,VLEN 512,engine,double,one line,c2c forward,similar,2.04,514
 clang-whole,VLEN 512,engine,double,one line,c2r,constant,3.02,1203
 clang-whole,VLEN 512,engine,double,one line,c2r,impulse,2.01,466
-clang-whole,VLEN 512,engine,double,one line,c2r,random,2.00,458
-clang-whole,VLEN 512,engine,double,one line,c2r,similar,2.50,239
+clang-whole,VLEN 512,engine,double,one line,c2r,random,1.88,478
+clang-whole,VLEN 512,engine,double,one line,c2r,similar,1.94,151
 clang-whole,VLEN 512,engine,double,one line,dct 2,constant,1.80,3987
 clang-whole,VLEN 512,engine,double,one line,dct 2,impulse,1.83,458
-clang-whole,VLEN 512,engine,double,one line,dct 2,random,1.96,482
-clang-whole,VLEN 512,engine,double,one line,dct 2,similar,1.46,382
+clang-whole,VLEN 512,engine,double,one line,dct 2,random,2.04,233
+clang-whole,VLEN 512,engine,double,one line,dct 2,similar,1.67,514
 clang-whole,VLEN 512,engine,double,one line,dct 3,constant,1.92,466
 clang-whole,VLEN 512,engine,double,one line,dct 3,impulse,2.21,446
-clang-whole,VLEN 512,engine,double,one line,dct 3,random,1.96,482
-clang-whole,VLEN 512,engine,double,one line,dct 3,similar,1.93,362
+clang-whole,VLEN 512,engine,double,one line,dct 3,random,1.97,233
+clang-whole,VLEN 512,engine,double,one line,dct 3,similar,1.93,502
 clang-whole,VLEN 512,engine,double,one line,r2c,constant,1.80,3987
 clang-whole,VLEN 512,engine,double,one line,r2c,impulse,1.95,466
-clang-whole,VLEN 512,engine,double,one line,r2c,random,1.90,514
-clang-whole,VLEN 512,engine,double,one line,r2c,similar,1.51,502
+clang-whole,VLEN 512,engine,double,one line,r2c,random,1.99,191
+clang-whole,VLEN 512,engine,double,one line,r2c,similar,1.68,514
 clang-whole,VLEN 512,engine,float,16 lines,c2c backward,constant,2.11,137
-clang-whole,VLEN 512,engine,float,16 lines,c2c backward,impulse,1.86,502
-clang-whole,VLEN 512,engine,float,16 lines,c2c backward,random,1.87,229
-clang-whole,VLEN 512,engine,float,16 lines,c2c backward,similar,1.75,211
+clang-whole,VLEN 512,engine,float,16 lines,c2c backward,impulse,1.86,229
+clang-whole,VLEN 512,engine,float,16 lines,c2c backward,random,1.80,229
+clang-whole,VLEN 512,engine,float,16 lines,c2c backward,similar,1.80,227
 clang-whole,VLEN 512,engine,float,16 lines,c2c forward,constant,2.11,137
-clang-whole,VLEN 512,engine,float,16 lines,c2c forward,impulse,1.86,502
-clang-whole,VLEN 512,engine,float,16 lines,c2c forward,random,1.81,514
-clang-whole,VLEN 512,engine,float,16 lines,c2c forward,similar,1.77,229
+clang-whole,VLEN 512,engine,float,16 lines,c2c forward,impulse,1.86,229
+clang-whole,VLEN 512,engine,float,16 lines,c2c forward,random,1.82,229
+clang-whole,VLEN 512,engine,float,16 lines,c2c forward,similar,1.77,227
 clang-whole,VLEN 512,engine,float,16 lines,c2r,constant,2.85,5401
 clang-whole,VLEN 512,engine,float,16 lines,c2r,impulse,2.14,398
-clang-whole,VLEN 512,engine,float,16 lines,c2r,random,1.78,458
-clang-whole,VLEN 512,engine,float,16 lines,c2r,similar,1.94,223
+clang-whole,VLEN 512,engine,float,16 lines,c2r,random,1.81,398
+clang-whole,VLEN 512,engine,float,16 lines,c2r,similar,1.74,227
 clang-whole,VLEN 512,engine,float,16 lines,dct 2,constant,2.54,2305
 clang-whole,VLEN 512,engine,float,16 lines,dct 2,impulse,1.68,502
-clang-whole,VLEN 512,engine,float,16 lines,dct 2,random,1.91,466
-clang-whole,VLEN 512,engine,float,16 lines,dct 2,similar,1.64,478
+clang-whole,VLEN 512,engine,float,16 lines,dct 2,random,1.93,239
+clang-whole,VLEN 512,engine,float,16 lines,dct 2,similar,1.47,398
 clang-whole,VLEN 512,engine,float,16 lines,dct 3,constant,1.80,458
 clang-whole,VLEN 512,engine,float,16 lines,dct 3,impulse,1.68,478
-clang-whole,VLEN 512,engine,float,16 lines,dct 3,random,1.96,241
-clang-whole,VLEN 512,engine,float,16 lines,dct 3,similar,1.86,458
+clang-whole,VLEN 512,engine,float,16 lines,dct 3,random,1.89,466
+clang-whole,VLEN 512,engine,float,16 lines,dct 3,similar,1.88,446
 clang-whole,VLEN 512,engine,float,16 lines,r2c,constant,2.54,2305
 clang-whole,VLEN 512,engine,float,16 lines,r2c,impulse,1.67,502
-clang-whole,VLEN 512,engine,float,16 lines,r2c,random,2.05,241
-clang-whole,VLEN 512,engine,float,16 lines,r2c,similar,1.50,422
+clang-whole,VLEN 512,engine,float,16 lines,r2c,random,1.73,478
+clang-whole,VLEN 512,engine,float,16 lines,r2c,similar,1.66,394
 clang-whole,VLEN 512,engine,float,one line,c2c backward,constant,2.12,127
-clang-whole,VLEN 512,engine,float,one line,c2c backward,impulse,1.86,502
-clang-whole,VLEN 512,engine,float,one line,c2c backward,random,1.87,229
-clang-whole,VLEN 512,engine,float,one line,c2c backward,similar,1.82,226
+clang-whole,VLEN 512,engine,float,one line,c2c backward,impulse,1.86,229
+clang-whole,VLEN 512,engine,float,one line,c2c backward,random,1.85,214
+clang-whole,VLEN 512,engine,float,one line,c2c backward,similar,1.80,227
 clang-whole,VLEN 512,engine,float,one line,c2c forward,constant,2.12,127
-clang-whole,VLEN 512,engine,float,one line,c2c forward,impulse,1.86,502
-clang-whole,VLEN 512,engine,float,one line,c2c forward,random,1.81,514
-clang-whole,VLEN 512,engine,float,one line,c2c forward,similar,1.77,229
+clang-whole,VLEN 512,engine,float,one line,c2c forward,impulse,1.86,229
+clang-whole,VLEN 512,engine,float,one line,c2c forward,random,1.82,229
+clang-whole,VLEN 512,engine,float,one line,c2c forward,similar,1.77,227
 clang-whole,VLEN 512,engine,float,one line,c2r,constant,2.85,5401
 clang-whole,VLEN 512,engine,float,one line,c2r,impulse,2.14,398
-clang-whole,VLEN 512,engine,float,one line,c2r,random,1.78,458
-clang-whole,VLEN 512,engine,float,one line,c2r,similar,1.94,223
+clang-whole,VLEN 512,engine,float,one line,c2r,random,1.81,398
+clang-whole,VLEN 512,engine,float,one line,c2r,similar,1.74,227
 clang-whole,VLEN 512,engine,float,one line,dct 2,constant,2.54,2305
 clang-whole,VLEN 512,engine,float,one line,dct 2,impulse,1.68,502
-clang-whole,VLEN 512,engine,float,one line,dct 2,random,1.91,466
-clang-whole,VLEN 512,engine,float,one line,dct 2,similar,1.64,478
+clang-whole,VLEN 512,engine,float,one line,dct 2,random,1.93,239
+clang-whole,VLEN 512,engine,float,one line,dct 2,similar,1.47,398
 clang-whole,VLEN 512,engine,float,one line,dct 3,constant,1.80,458
 clang-whole,VLEN 512,engine,float,one line,dct 3,impulse,1.68,478
-clang-whole,VLEN 512,engine,float,one line,dct 3,random,1.96,241
-clang-whole,VLEN 512,engine,float,one line,dct 3,similar,1.86,458
+clang-whole,VLEN 512,engine,float,one line,dct 3,random,1.89,466
+clang-whole,VLEN 512,engine,float,one line,dct 3,similar,1.88,446
 clang-whole,VLEN 512,engine,float,one line,r2c,constant,2.54,2305
 clang-whole,VLEN 512,engine,float,one line,r2c,impulse,1.67,502
-clang-whole,VLEN 512,engine,float,one line,r2c,random,2.05,241
-clang-whole,VLEN 512,engine,float,one line,r2c,similar,1.50,422
+clang-whole,VLEN 512,engine,float,one line,r2c,random,1.73,478
+clang-whole,VLEN 512,engine,float,one line,r2c,similar,1.66,394
 gcc-scalar,no V,scalar,double,16 lines,c2c backward,constant,5.29,302
 gcc-scalar,no V,scalar,double,16 lines,c2c backward,impulse,2.43,326
-gcc-scalar,no V,scalar,double,16 lines,c2c backward,random,2.17,454
-gcc-scalar,no V,scalar,double,16 lines,c2c backward,similar,2.13,346
+gcc-scalar,no V,scalar,double,16 lines,c2c backward,random,2.30,149
+gcc-scalar,no V,scalar,double,16 lines,c2c backward,similar,2.00,211
 gcc-scalar,no V,scalar,double,16 lines,c2c forward,constant,5.29,302
 gcc-scalar,no V,scalar,double,16 lines,c2c forward,impulse,2.62,326
-gcc-scalar,no V,scalar,double,16 lines,c2c forward,random,2.25,454
-gcc-scalar,no V,scalar,double,16 lines,c2c forward,similar,2.38,214
+gcc-scalar,no V,scalar,double,16 lines,c2c forward,random,2.16,454
+gcc-scalar,no V,scalar,double,16 lines,c2c forward,similar,2.10,314
 gcc-scalar,no V,scalar,double,16 lines,c2r,constant,17.96,3987
 gcc-scalar,no V,scalar,double,16 lines,c2r,impulse,1.53,211
-gcc-scalar,no V,scalar,double,16 lines,c2r,random,1.64,211
-gcc-scalar,no V,scalar,double,16 lines,c2r,similar,2.52,454
+gcc-scalar,no V,scalar,double,16 lines,c2r,random,1.59,502
+gcc-scalar,no V,scalar,double,16 lines,c2r,similar,2.63,454
 gcc-scalar,no V,scalar,double,16 lines,dct 2,constant,17.94,3987
 gcc-scalar,no V,scalar,double,16 lines,dct 2,impulse,1.49,257
-gcc-scalar,no V,scalar,double,16 lines,dct 2,random,1.77,211
-gcc-scalar,no V,scalar,double,16 lines,dct 2,similar,2.61,131
+gcc-scalar,no V,scalar,double,16 lines,dct 2,random,1.60,502
+gcc-scalar,no V,scalar,double,16 lines,dct 2,similar,3.01,151
 gcc-scalar,no V,scalar,double,16 lines,dct 3,constant,3.01,241
 gcc-scalar,no V,scalar,double,16 lines,dct 3,impulse,2.38,199
-gcc-scalar,no V,scalar,double,16 lines,dct 3,random,2.06,233
-gcc-scalar,no V,scalar,double,16 lines,dct 3,similar,2.81,167
+gcc-scalar,no V,scalar,double,16 lines,dct 3,random,2.09,502
+gcc-scalar,no V,scalar,double,16 lines,dct 3,similar,2.60,193
 gcc-scalar,no V,scalar,double,16 lines,r2c,constant,10.40,514
 gcc-scalar,no V,scalar,double,16 lines,r2c,impulse,1.96,211
-gcc-scalar,no V,scalar,double,16 lines,r2c,random,1.98,239
-gcc-scalar,no V,scalar,double,16 lines,r2c,similar,2.39,173
+gcc-scalar,no V,scalar,double,16 lines,r2c,random,2.13,502
+gcc-scalar,no V,scalar,double,16 lines,r2c,similar,2.74,163
 gcc-scalar,no V,scalar,double,one line,c2c backward,constant,5.29,302
 gcc-scalar,no V,scalar,double,one line,c2c backward,impulse,2.43,326
-gcc-scalar,no V,scalar,double,one line,c2c backward,random,2.17,454
-gcc-scalar,no V,scalar,double,one line,c2c backward,similar,2.13,346
+gcc-scalar,no V,scalar,double,one line,c2c backward,random,2.30,149
+gcc-scalar,no V,scalar,double,one line,c2c backward,similar,2.00,211
 gcc-scalar,no V,scalar,double,one line,c2c forward,constant,5.29,302
 gcc-scalar,no V,scalar,double,one line,c2c forward,impulse,2.62,326
-gcc-scalar,no V,scalar,double,one line,c2c forward,random,2.25,454
-gcc-scalar,no V,scalar,double,one line,c2c forward,similar,2.38,214
+gcc-scalar,no V,scalar,double,one line,c2c forward,random,2.16,454
+gcc-scalar,no V,scalar,double,one line,c2c forward,similar,2.10,314
 gcc-scalar,no V,scalar,double,one line,c2r,constant,17.96,3987
 gcc-scalar,no V,scalar,double,one line,c2r,impulse,1.53,211
-gcc-scalar,no V,scalar,double,one line,c2r,random,1.64,211
-gcc-scalar,no V,scalar,double,one line,c2r,similar,2.52,454
+gcc-scalar,no V,scalar,double,one line,c2r,random,1.59,502
+gcc-scalar,no V,scalar,double,one line,c2r,similar,2.63,454
 gcc-scalar,no V,scalar,double,one line,dct 2,constant,17.94,3987
 gcc-scalar,no V,scalar,double,one line,dct 2,impulse,1.49,257
-gcc-scalar,no V,scalar,double,one line,dct 2,random,1.77,211
-gcc-scalar,no V,scalar,double,one line,dct 2,similar,2.61,131
+gcc-scalar,no V,scalar,double,one line,dct 2,random,1.60,502
+gcc-scalar,no V,scalar,double,one line,dct 2,similar,3.01,151
 gcc-scalar,no V,scalar,double,one line,dct 3,constant,3.01,241
 gcc-scalar,no V,scalar,double,one line,dct 3,impulse,2.38,199
-gcc-scalar,no V,scalar,double,one line,dct 3,random,2.06,233
-gcc-scalar,no V,scalar,double,one line,dct 3,similar,2.81,167
+gcc-scalar,no V,scalar,double,one line,dct 3,random,2.09,502
+gcc-scalar,no V,scalar,double,one line,dct 3,similar,2.60,193
 gcc-scalar,no V,scalar,double,one line,r2c,constant,10.40,514
 gcc-scalar,no V,scalar,double,one line,r2c,impulse,1.96,211
-gcc-scalar,no V,scalar,double,one line,r2c,random,1.98,239
-gcc-scalar,no V,scalar,double,one line,r2c,similar,2.39,173
+gcc-scalar,no V,scalar,double,one line,r2c,random,2.13,502
+gcc-scalar,no V,scalar,double,one line,r2c,similar,2.74,163
 gcc-scalar,no V,scalar,float,16 lines,c2c backward,constant,6.13,302
 gcc-scalar,no V,scalar,float,16 lines,c2c backward,impulse,2.09,346
-gcc-scalar,no V,scalar,float,16 lines,c2c backward,random,1.89,149
-gcc-scalar,no V,scalar,float,16 lines,c2c backward,similar,1.79,149
+gcc-scalar,no V,scalar,float,16 lines,c2c backward,random,1.82,514
+gcc-scalar,no V,scalar,float,16 lines,c2c backward,similar,1.91,149
 gcc-scalar,no V,scalar,float,16 lines,c2c forward,constant,6.13,302
-gcc-scalar,no V,scalar,float,16 lines,c2c forward,impulse,1.90,514
-gcc-scalar,no V,scalar,float,16 lines,c2c forward,random,1.88,514
-gcc-scalar,no V,scalar,float,16 lines,c2c forward,similar,2.06,514
+gcc-scalar,no V,scalar,float,16 lines,c2c forward,impulse,1.90,314
+gcc-scalar,no V,scalar,float,16 lines,c2c forward,random,1.95,149
+gcc-scalar,no V,scalar,float,16 lines,c2c forward,similar,1.94,514
 gcc-scalar,no V,scalar,float,16 lines,c2r,constant,8.67,3987
 gcc-scalar,no V,scalar,float,16 lines,c2r,impulse,1.30,191
-gcc-scalar,no V,scalar,float,16 lines,c2r,random,1.31,239
-gcc-scalar,no V,scalar,float,16 lines,c2r,similar,3.13,227
+gcc-scalar,no V,scalar,float,16 lines,c2r,random,1.28,239
+gcc-scalar,no V,scalar,float,16 lines,c2r,similar,2.50,398
 gcc-scalar,no V,scalar,float,16 lines,dct 2,constant,8.66,3987
 gcc-scalar,no V,scalar,float,16 lines,dct 2,impulse,1.25,233
 gcc-scalar,no V,scalar,float,16 lines,dct 2,random,1.38,239
-gcc-scalar,no V,scalar,float,16 lines,dct 2,similar,2.22,214
+gcc-scalar,no V,scalar,float,16 lines,dct 2,similar,3.33,197
 gcc-scalar,no V,scalar,float,16 lines,dct 3,constant,2.27,167
 gcc-scalar,no V,scalar,float,16 lines,dct 3,impulse,1.63,233
-gcc-scalar,no V,scalar,float,16 lines,dct 3,random,1.80,211
-gcc-scalar,no V,scalar,float,16 lines,dct 3,similar,2.33,482
+gcc-scalar,no V,scalar,float,16 lines,dct 3,random,1.75,478
+gcc-scalar,no V,scalar,float,16 lines,dct 3,similar,2.33,193
 gcc-scalar,no V,scalar,float,16 lines,r2c,constant,18.50,3987
 gcc-scalar,no V,scalar,float,16 lines,r2c,impulse,1.57,233
-gcc-scalar,no V,scalar,float,16 lines,r2c,random,1.71,239
-gcc-scalar,no V,scalar,float,16 lines,r2c,similar,2.38,109
+gcc-scalar,no V,scalar,float,16 lines,r2c,random,1.77,199
+gcc-scalar,no V,scalar,float,16 lines,r2c,similar,2.95,181
 gcc-scalar,no V,scalar,float,one line,c2c backward,constant,6.13,302
 gcc-scalar,no V,scalar,float,one line,c2c backward,impulse,2.09,346
-gcc-scalar,no V,scalar,float,one line,c2c backward,random,1.89,149
-gcc-scalar,no V,scalar,float,one line,c2c backward,similar,1.79,149
+gcc-scalar,no V,scalar,float,one line,c2c backward,random,1.82,514
+gcc-scalar,no V,scalar,float,one line,c2c backward,similar,1.91,149
 gcc-scalar,no V,scalar,float,one line,c2c forward,constant,6.13,302
-gcc-scalar,no V,scalar,float,one line,c2c forward,impulse,1.90,514
-gcc-scalar,no V,scalar,float,one line,c2c forward,random,1.88,514
-gcc-scalar,no V,scalar,float,one line,c2c forward,similar,2.06,514
+gcc-scalar,no V,scalar,float,one line,c2c forward,impulse,1.90,314
+gcc-scalar,no V,scalar,float,one line,c2c forward,random,1.95,149
+gcc-scalar,no V,scalar,float,one line,c2c forward,similar,1.94,514
 gcc-scalar,no V,scalar,float,one line,c2r,constant,8.67,3987
 gcc-scalar,no V,scalar,float,one line,c2r,impulse,1.30,191
-gcc-scalar,no V,scalar,float,one line,c2r,random,1.31,239
-gcc-scalar,no V,scalar,float,one line,c2r,similar,3.13,227
+gcc-scalar,no V,scalar,float,one line,c2r,random,1.28,239
+gcc-scalar,no V,scalar,float,one line,c2r,similar,2.50,398
 gcc-scalar,no V,scalar,float,one line,dct 2,constant,8.66,3987
 gcc-scalar,no V,scalar,float,one line,dct 2,impulse,1.25,233
 gcc-scalar,no V,scalar,float,one line,dct 2,random,1.38,239
-gcc-scalar,no V,scalar,float,one line,dct 2,similar,2.22,214
+gcc-scalar,no V,scalar,float,one line,dct 2,similar,3.33,197
 gcc-scalar,no V,scalar,float,one line,dct 3,constant,2.27,167
 gcc-scalar,no V,scalar,float,one line,dct 3,impulse,1.63,233
-gcc-scalar,no V,scalar,float,one line,dct 3,random,1.80,211
-gcc-scalar,no V,scalar,float,one line,dct 3,similar,2.33,482
+gcc-scalar,no V,scalar,float,one line,dct 3,random,1.75,478
+gcc-scalar,no V,scalar,float,one line,dct 3,similar,2.33,193
 gcc-scalar,no V,scalar,float,one line,r2c,constant,18.50,3987
 gcc-scalar,no V,scalar,float,one line,r2c,impulse,1.57,233
-gcc-scalar,no V,scalar,float,one line,r2c,random,1.71,239
-gcc-scalar,no V,scalar,float,one line,r2c,similar,2.38,109
+gcc-scalar,no V,scalar,float,one line,r2c,random,1.77,199
+gcc-scalar,no V,scalar,float,one line,r2c,similar,2.95,181

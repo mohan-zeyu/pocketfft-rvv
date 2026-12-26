@@ -7,15 +7,15 @@ all four cores of this estimate. The table shows how many times as fast, as geom
 <!-- gen:mean-gains -->
 | calls | X60 | C920v2 | X100 | P870 |
 | :--- | ---: | ---: | ---: | ---: |
-| `numpy.fft`, one line | 2.1 | 1.5 | 1.6 | 1.5 |
-| `numpy.fft`, arrays | 2.2 | 1.5 | 1.7 | 1.6 |
-| `torch.fft` | 4.8 | 2.8 | 3.3 | 2.9 |
-| `scipy.fft`, `scipy.fftpack` | 3.0 | 2.0 | 2.4 | 1.9 |
+| `numpy.fft`, one line | 2.2 | 1.6 | 1.7 | 1.6 |
+| `numpy.fft`, arrays | 2.2 | 1.5 | 1.8 | 1.6 |
+| `torch.fft` | 4.9 | 2.8 | 3.4 | 3.0 |
+| `scipy.fft`, `scipy.fftpack` | 3.2 | 2.0 | 2.5 | 2.0 |
 <!-- /gen -->
 
 The gain grows with the number of elements in a vector register. The X60 and the X100 have registers
 of 256 bits, the other two of 128 bits. PyTorch mostly transforms `float32`, NumPy and SciPy mostly
-`float64`. Lines of 3 to 15 points for which a plan exists take up to 45 % more cycles than with
+`float64`. Lines of 3 to 15 points for which a plan exists take up to 39 % more cycles than with
 scalar code, and a few narrow arrays are slower, too (section 4).
 
 **These numbers are estimates.** No RISC-V board was available. Section 1 says how they are made and
@@ -53,15 +53,15 @@ compiled both.
 instructions and no time for memory. Five observations help to judge the result:
 
 * **Scalar instructions.** Their costs are assumed. All cycles of the scalar code rest on them, but
-  only 32 % to 42 % of the engine's (the median on each core). If they take 20 % fewer cycles than
+  only 31 % to 40 % of the engine's (the median on each core). If they take 20 % fewer cycles than
   assumed, the means above shrink by 10 % to 16 %.
 * **Overlap.** Memory, vector and scalar units of a core can work at the same time. If they
-  overlapped perfectly, the means above would be 1.9 to 4.8 instead of 1.5 to 4.8; the ratio of a
+  overlapped perfectly, the means above would be 1.9 to 4.9 instead of 1.5 to 4.9; the ratio of a
   single call changes by up to 1.9 times.
 * **Another simulator.** A line of 1,024 points stays in the L2 cache. For this line the timing
   simulation of section 5, which knows how long a core waits for that cache, finds a gain of 3.0 on
   an in-order core and of 2.2 on an out-of-order core. The estimates for the X60 and the C920v2,
-  whose vector length and cache sizes these cores have, are 2.3 and 1.3.
+  whose vector length and cache sizes these cores have, are 2.3 and 1.4.
 * **Real chips.** This engine keeps real and imaginary parts in separate arrays between the passes.
   Seibel et al. compared this with segment loads and stores in every pass ([arXiv
   2612.15532](https://arxiv.org/abs/2612.15532), numbers read off figure 2). It was 1.04 to 1.5
@@ -78,29 +78,29 @@ near 1 says nothing. Only a board can settle that.
 <!-- gen:numpy-calls -->
 | call | X60 | C920v2 | X100 | P870 |
 | :--- | ---: | ---: | ---: | ---: |
-| `numpy.fft.fft`, 16 points | 1.6 | 1.4 | 1.4 | 1.6 |
-| `numpy.fft.fft`, 256 points | 2.1 | 1.3 | 1.5 | 1.5 |
-| `numpy.fft.fft`, 1,024 points | 2.3 | 1.3 | 1.6 | 1.5 |
+| `numpy.fft.fft`, 16 points | 1.7 | 1.5 | 1.5 | 1.7 |
+| `numpy.fft.fft`, 256 points | 2.2 | 1.3 | 1.6 | 1.5 |
+| `numpy.fft.fft`, 1,024 points | 2.3 | 1.4 | 1.6 | 1.5 |
 | `numpy.fft.fft`, 65,536 points | 2.4 | 1.3 | 1.6 | 1.4 |
-| `numpy.fft.fft`, 251 points | 2.4 | 1.4 | 1.7 | 1.6 |
-| `numpy.fft.fft`, 1,000 x 16 | 2.0 | 1.3 | 1.6 | 1.5 |
+| `numpy.fft.fft`, 251 points | 2.4 | 1.3 | 1.7 | 1.6 |
+| `numpy.fft.fft`, 1,000 x 16 | 2.1 | 1.4 | 1.6 | 1.6 |
 | `numpy.fft.fft`, 64 x 1,024 | 2.7 | 1.4 | 1.8 | 1.6 |
 | `numpy.fft.fft`, 1,024 x 64, axis 0 | 3.1 | 1.6 | 2.0 | 1.6 |
-| `numpy.fft.rfft`, 1,024 points | 2.2 | 1.4 | 1.6 | 1.4 |
-| `numpy.fft.rfft`, 1,000 x 16 | 2.9 | 2.0 | 2.5 | 2.0 |
+| `numpy.fft.rfft`, 1,024 points | 2.3 | 1.4 | 1.7 | 1.4 |
+| `numpy.fft.rfft`, 1,000 x 16 | 3.0 | 2.1 | 2.5 | 2.0 |
 | `numpy.fft.rfft`, 32 x 2,048 | 2.7 | 1.5 | 1.8 | 1.5 |
-| `numpy.fft.irfft`, 32 x 2,048 | 3.0 | 1.5 | 2.0 | 1.7 |
+| `numpy.fft.irfft`, 32 x 2,048 | 3.0 | 1.6 | 2.0 | 1.7 |
 <!-- /gen -->
 
 The numbers are `complex128` or `float64`. An array is transformed along its last axis if no other
 one is named.
 
-* **One line.** NumPy makes a plan in every call. Up to 64 points, this is 30 % to 61 % of a call
+* **One line.** NumPy makes a plan in every call. Up to 64 points, this is 28 % to 58 % of a call
   even with the engine, which calculates the tables with vectors, too.
 * **Several lines.** From 8 lines on, NumPy hands them over together, and the engine transforms
   short ones in lock step. Columns (axis 0) need no transposition for this and gain more than rows
   of the same length.
-* **Prime lengths** such as 251 gain as much as powers of two.
+* **Prime lengths** such as 251 gain about as much as powers of two, or more.
 * **Single precision** gains more: 2.4 to 4.9 for 64 x 1,024. But NumPy transforms a `complex64`
   array in double precision in the usual case ([integration.md](integration.md), section 6).
 
@@ -109,16 +109,16 @@ one is named.
 <!-- gen:torch-and-scipy-calls -->
 | call | X60 | C920v2 | X100 | P870 |
 | :--- | ---: | ---: | ---: | ---: |
-| `torch.fft.rfft`, 64 x 1,024 | 4.9 | 2.6 | 3.1 | 2.8 |
+| `torch.fft.rfft`, 64 x 1,024 | 4.9 | 2.6 | 3.2 | 2.8 |
 | `torch.fft.rfft`, 128 x 400 | 3.8 | 2.2 | 2.5 | 2.3 |
-| `torch.istft`, 256 x 400 | 4.0 | 2.1 | 2.6 | 2.5 |
-| `torch.fft.rfft2`, 4 x 32 x 64 x 64 | 6.0 | 3.2 | 4.1 | 3.5 |
-| `torch.fft.rfft2`, 4 x 14 x 14 x 384, axes 1 and 2 | 15.1 | 8.6 | 11.1 | 7.8 |
+| `torch.istft`, 256 x 400 | 4.1 | 2.1 | 2.6 | 2.5 |
+| `torch.fft.rfft2`, 4 x 32 x 64 x 64 | 6.1 | 3.2 | 4.1 | 3.5 |
+| `torch.fft.rfft2`, 4 x 14 x 14 x 384, axes 1 and 2 | 15.6 | 8.8 | 11.4 | 7.9 |
 | `torch.fft.fft2`, 256 x 256 | 5.8 | 2.9 | 3.7 | 3.4 |
-| `scipy.fft.dctn`, type 2, 256 x 256 | 2.6 | 1.5 | 1.9 | 1.6 |
+| `scipy.fft.dctn`, type 2, 256 x 256 | 2.7 | 1.5 | 1.9 | 1.6 |
 | `scipy.fft.dct`, type 4, 64 x 256 | 2.6 | 1.5 | 1.9 | 1.6 |
-| `scipy.fft.dct`, type 2, 100 x 40, `float32` | 5.4 | 3.2 | 3.9 | 3.2 |
-| `scipy.fft.dstn`, type 1, 127 x 127 | 2.2 | 1.3 | 1.6 | 1.2 |
+| `scipy.fft.dct`, type 2, 100 x 40, `float32` | 5.7 | 3.3 | 4.1 | 3.3 |
+| `scipy.fft.dstn`, type 1, 127 x 127 | 2.4 | 1.3 | 1.7 | 1.3 |
 <!-- /gen -->
 
 PyTorch's numbers are `float32` here, SciPy's `float64` if nothing else is said.
@@ -136,29 +136,27 @@ PyTorch's numbers are `float32` here, SciPy's `float64` if nothing else is said.
 
 ## 4. What is not faster, and the size of the code
 
-Of all 141 measured calls, 13 need more cycles than scalar code on at least one core (values below
+Of all 141 measured calls, 11 need more cycles than scalar code on at least one core (values below
 1):
 
 <!-- gen:slower-calls -->
 | call | X60 | C920v2 | X100 | P870 |
 | :--- | ---: | ---: | ---: | ---: |
-| `numpy.fft.fft`, 1 point | 0.82 | 0.82 | 0.80 | 0.81 |
-| `numpy.fft.fft`, 8 x 15 | 1.13 | 0.89 | 0.97 | 0.95 |
-| `numpy.fft.fft`, 100 x 1 | 1.01 | 0.88 | 0.95 | 0.94 |
-| `numpy.fft.rfft`, 8 x 12 | 1.00 | 0.94 | 0.94 | 0.98 |
-| one complex line, its plan exists, 3 points | 0.98 | 0.92 | 0.84 | 1.00 |
-| one complex line, its plan exists, 5 points | 0.95 | 0.87 | 0.75 | 0.91 |
-| one complex line, its plan exists, 8 points | 0.92 | 0.81 | 0.69 | 0.91 |
-| one complex line, its plan exists, 11 points | 1.14 | 0.96 | 0.79 | 0.89 |
-| one real line, its plan exists, 9 points | 0.91 | 0.98 | 0.85 | 1.09 |
-| one real line, its plan exists, 15 points | 0.94 | 0.90 | 0.84 | 1.01 |
-| `numpy.fft.rfft`, 225 points | 1.39 | 0.97 | 1.03 | 0.97 |
-| `torch.fft.rfft`, 225 x 2, axis 0, `float64` | 1.36 | 0.90 | 1.00 | 0.92 |
-| `torch.fft.rfft`, 100 x 3, axis 0, `float64` | 1.34 | 0.95 | 1.06 | 0.93 |
+| one complex line, its plan exists, 3 points | 1.09 | 1.02 | 0.92 | 1.12 |
+| one complex line, its plan exists, 5 points | 1.05 | 0.96 | 0.82 | 1.00 |
+| one complex line, its plan exists, 8 points | 0.98 | 0.85 | 0.72 | 0.96 |
+| one complex line, its plan exists, 11 points | 1.19 | 1.00 | 0.81 | 0.91 |
+| one real line, its plan exists, 9 points | 1.00 | 1.06 | 0.94 | 1.21 |
+| one real line, its plan exists, 15 points | 1.03 | 0.98 | 0.92 | 1.11 |
+| `numpy.fft.fft`, 1 point | 0.85 | 0.84 | 0.83 | 0.84 |
+| `numpy.fft.fft`, 8 x 15 | 1.17 | 0.92 | 1.01 | 0.99 |
+| `numpy.fft.rfft`, 8 x 12 | 1.05 | 0.98 | 0.99 | 1.04 |
+| `torch.fft.rfft`, 100 x 3, axis 0, `float64` | 1.40 | 0.99 | 1.11 | 0.97 |
+| `torch.fft.rfft`, 225 x 2, axis 0, `float64` | 1.39 | 0.91 | 1.02 | 0.94 |
 <!-- /gen -->
 
 * **Very short lines.** There is little arithmetic in a line of 3 to 15 points; most of the work is
-  around it. With a plan that exists, the engine needs at most 105 cycles more than the scalar code.
+  around it. With a plan that exists, the engine needs at most 92 cycles more than the scalar code.
   In a call of NumPy, which makes a plan, lines of 8 points are faster on all four cores.
 * **One point.** Here the plan is all that counts, and the plan of the engine is a larger object.
 * **Exactly 8 rows of a few points.** NumPy hands them to a function for arrays, which costs more
@@ -169,8 +167,8 @@ Of all 141 measured calls, 13 need more cycles than scalar code on at least one 
 
 **Upstream's code compiled with V.** If the whole program is compiled with V, clang makes vector
 code from upstream's header, too, for several lines at once. In the mean of each group, this code
-takes 1.3 to 3.1 times as many cycles as the engine (X60 and C920v2). Some calls are faster with it,
-for example 128 rows of 400 `float` numbers on the C920v2, by 9 %.
+takes 1.4 to 3.2 times as many cycles as the engine (X60 and C920v2). Some calls are faster with it,
+for example 128 rows of 400 `float` numbers on the C920v2, by 8 %.
 
 **Size.** The engine is large. It has its passes several times: for both types of numbers, for one
 line and for rows, and for each way to read and write them. NumPy's FFT module in Ubuntu 25.04 grows
@@ -215,7 +213,7 @@ point:
   right for a core is a question for a board.
 
 **Compilers.** GCC 14 and clang 19 make about equally fast code of the engine. GCC's program,
-compiled without V and with the choice at run time, needs 0.99 to 1.05 times the cycles of clang's
+compiled without V and with the choice at run time, needs 1.01 to 1.05 times the cycles of clang's
 in the mean of each group (X60 and C920v2).
 
 ## 6. x86-64 and ARM

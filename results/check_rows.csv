@@ -1,21 +1,41 @@
 build,cpu,special,code,kind,cases,failed,worst_double,worst_float
-gcc-scalar,no V,,scalar,c2c forward,6,0,8.26e-17,
-gcc-scalar,no V,,scalar,r2c,6,0,3.02e-17,
-gcc-dispatch,VLEN 128,,engine,c2c forward,6,0,2.87e-16,
-gcc-dispatch,VLEN 256,,engine,c2c forward,6,0,2.87e-16,
-gcc-dispatch,VLEN 512,,engine,c2c forward,6,0,2.87e-16,
-gcc-dispatch,VLEN 128,,engine,r2c,6,0,2.03e-16,
-gcc-dispatch,VLEN 256,,engine,r2c,6,0,2.03e-16,
-gcc-dispatch,VLEN 512,,engine,r2c,6,0,2.03e-16,
-gcc-whole,VLEN 256,,engine,c2c forward,6,0,2.87e-16,
-gcc-whole,VLEN 256,,engine,r2c,6,0,2.03e-16,
-clang-scalar,no V,,scalar,c2c forward,6,0,8.26e-17,
-clang-scalar,no V,,scalar,r2c,6,0,3.02e-17,
-clang-dispatch,VLEN 128,,engine,c2c forward,6,0,2.87e-16,
-clang-dispatch,VLEN 256,,engine,c2c forward,6,0,2.87e-16,
-clang-dispatch,VLEN 512,,engine,c2c forward,6,0,2.87e-16,
-clang-dispatch,VLEN 128,,engine,r2c,6,0,2.03e-16,
-clang-dispatch,VLEN 256,,engine,r2c,6,0,2.03e-16,
-clang-dispatch,VLEN 512,,engine,r2c,6,0,2.03e-16,
-clang-whole,VLEN 256,,engine,c2c forward,6,0,2.87e-16,
-clang-whole,VLEN 256,,engine,r2c,6,0,2.03e-16,
+gcc-scalar,no V,,scalar,c2c forward,12,0,3.84e-16,1.53e-07
+gcc-scalar,no V,,scalar,c2c backward,12,0,3.85e-16,1.71e-07
+gcc-scalar,no V,,scalar,r2c,12,0,5.02e-16,1.59e-07
+gcc-scalar,no V,,scalar,c2r,12,0,4.23e-16,1.38e-07
+gcc-dispatch,VLEN 128,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+gcc-dispatch,VLEN 128,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+gcc-dispatch,VLEN 128,,engine,r2c,12,0,4.67e-16,1.67e-07
+gcc-dispatch,VLEN 128,,engine,c2r,12,0,4.23e-16,1.47e-07
+gcc-dispatch,VLEN 256,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+gcc-dispatch,VLEN 256,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+gcc-dispatch,VLEN 256,,engine,r2c,12,0,4.67e-16,1.67e-07
+gcc-dispatch,VLEN 256,,engine,c2r,12,0,4.23e-16,1.47e-07
+gcc-dispatch,VLEN 512,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+gcc-dispatch,VLEN 512,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+gcc-dispatch,VLEN 512,,engine,r2c,12,0,4.67e-16,1.67e-07
+gcc-dispatch,VLEN 512,,engine,c2r,12,0,4.23e-16,1.47e-07
+gcc-whole,VLEN 256,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+gcc-whole,VLEN 256,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+gcc-whole,VLEN 256,,engine,r2c,12,0,4.67e-16,1.67e-07
+gcc-whole,VLEN 256,,engine,c2r,12,0,4.23e-16,1.47e-07
+clang-scalar,no V,,scalar,c2c forward,12,0,3.84e-16,1.53e-07
+clang-scalar,no V,,scalar,c2c backward,12,0,3.92e-16,1.56e-07
+clang-scalar,no V,,scalar,r2c,12,0,4.52e-16,1.61e-07
+clang-scalar,no V,,scalar,c2r,12,0,4.23e-16,1.38e-07
+clang-dispatch,VLEN 128,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+clang-dispatch,VLEN 128,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+clang-dispatch,VLEN 128,,engine,r2c,12,0,4.67e-16,1.67e-07
+clang-dispatch,VLEN 128,,engine,c2r,12,0,4.23e-16,1.47e-07
+clang-dispatch,VLEN 256,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+clang-dispatch,VLEN 256,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+clang-dispatch,VLEN 256,,engine,r2c,12,0,4.67e-16,1.67e-07
+clang-dispatch,VLEN 256,,engine,c2r,12,0,4.23e-16,1.47e-07
+clang-dispatch,VLEN 512,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+clang-dispatch,VLEN 512,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+clang-dispatch,VLEN 512,,engine,r2c,12,0,4.67e-16,1.67e-07
+clang-dispatch,VLEN 512,,engine,c2r,12,0,4.23e-16,1.47e-07
+clang-whole,VLEN 256,,engine,c2c forward,12,0,3.92e-16,1.63e-07
+clang-whole,VLEN 256,,engine,c2c backward,12,0,4.63e-16,1.6e-07
+clang-whole,VLEN 256,,engine,r2c,12,0,4.67e-16,1.67e-07
+clang-whole,VLEN 256,,engine,c2r,12,0,4.23e-16,1.47e-07

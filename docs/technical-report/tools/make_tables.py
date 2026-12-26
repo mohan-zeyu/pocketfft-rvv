@@ -464,8 +464,7 @@ def compiler_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> Non
     ahead = [r for c in cycles.calls if (r := cycles.ratio(c, "c920v2", slow="compiler")) < 0.995]
     n["compilerAhead"] = word(len(ahead))
     on_x60 = [c for c in cycles.calls if cycles.ratio(c, "x60", slow="compiler") < 0.995]
-    n["compilerAheadInOrder"] = word(len(on_x60))
-    say.check("On the X60 it is ahead only for a few points.", all(c.points <= 8 for c in on_x60))
+    say.check("On the X60 it is ahead only for one point.", [c.points for c in on_x60] == [1])
     n["compilerAheadBy"] = percent(1 - min(ahead))
 
 
@@ -515,16 +514,14 @@ def slower_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:
         n[f"slower{name}"] = count(sum(ratio < 0.995 for ratio in worst))
         n[f"slower{name}Worst"] = percent(1 / min(worst) - 1)
     odd = [cycles.ratio(Call("numpy-rfft", "double", "1,225", "1"), core) for core in CORES]
-    n["slowerOdd"] = percent(1 / min(odd) - 1)
+    short_registers = [results.core_model(core).vlen == 128 for core in CORES]
     say.check(
-        "A real line of 225 points is slower on the two cores with registers of 128 bits.",
-        [core for core, ratio in zip(CORES, odd, strict=True) if ratio < 0.995]
-        == [core for core in CORES if results.core_model(core).vlen == 128],
+        "A real line of 225 points gains nothing on the two cores with registers of 128 bits.",
+        [round(ratio, 2) == 1 for ratio in odd] == short_registers,
     )
-    one_line = [c for c in slower if c not in alone and c.lines == 1]
     say.check(
-        "It is the only call for one line of more than a few points that is slower.",
-        [c.shape for c in one_line if c.points > 16] == ["1,225"],
+        "No call for one line of more than a few points is slower.",
+        not [c for c in slower if c.lines == 1 and c.points > 16],
     )
     eight = [cycles.ratio(Call("numpy-fft", "double", "1,8", "1"), core) for core in CORES]
     say.check("A NumPy call for one line gains already at 8 points.", min(eight) > 1.3)
