@@ -41,7 +41,7 @@ check-files: ## the driver of the checks, dist/, the numbers in the documents, s
 	docs/technical-report/tools/make_tables.py --check
 	cd plugins && sha256sum --check --quiet SHA256SUMS
 
-check-all: check-files ## the complete checks (hours)
+check-all: check-files ## the complete checks (an hour)
 	scripts/fetch_fftw.py
 	$(CHECK) $(UPDATE_OPTION)
 

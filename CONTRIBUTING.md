@@ -15,7 +15,7 @@ with `--enable-plugins`. `make lint` needs clang-format 18, shellcheck and ruff 
 ```bash
 make check       # what the CI runs, in minutes
 make lint        # the style of all files of this project
-make check-all   # the complete checks, in hours
+make check-all   # the complete checks, in about an hour
 ```
 
 One check or one failed run is faster, see [tests/README.md](tests/README.md).
