@@ -313,8 +313,9 @@ void check_plain_transforms()
     for (const size_t n : sizes{1, 2, 3, 4, 5})
       for (const size_t lines : sizes{1, 6})
         check_plain_transform<T>(what, {n, lines}, 0, -0.75, 1);
-    // single lines whose passes need all of their scratch memory
-    for (const size_t n : sizes{65, 77, 99, 117, 143, 1001})
+    // single lines whose passes need all of their scratch memory, and 257, which needs a
+    // convolution of at least 513 elements: 512 are the first length that is too short
+    for (const size_t n : sizes{65, 77, 99, 117, 143, 257, 1001})
       check_plain_transform<T>(what, {1, n}, 1, 1, 1);
     // columns with fewer vectors of lines than threads, which still share them: each thread has
     // more than half a vector (upstream gives short lines fewer threads)
