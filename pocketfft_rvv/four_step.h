@@ -27,7 +27,7 @@ inline size_t rows_of_matrix(
   {
   if (q == factors.count) return (used >= 2) && (factors.count >= used + 2) ? product : 0;
   const size_t without = rows_of_matrix(factors, q + 1, product, used);
-  const size_t with = product * factors.f[q];
+  const size_t with = product * factors.radix[q];
   if (with > factors.n / with) return without;
   return std::max(without, rows_of_matrix(factors, q + 1, with, used + 1));
   }

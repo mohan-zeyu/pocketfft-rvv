@@ -11,7 +11,7 @@ struct complex_pass
   twiddle_table<T0> twiddles;  // empty in the last pass, whose ido is 1
   const T0 *roots;             // cos, sin of 2 pi j/ip if radix_any does this pass, otherwise null
 
-  // for POCKETFFT_RVV_FOR_RADIX; scratch: complex_passes::line_scratch() elements
+  // for POCKETFFT_RVV_FOR_RADIX; scratch: complex_passes::butterfly_scratch_size() elements
   radix_any<T0> any_radix(T0 *scratch) const { return {ip, roots, scratch}; }
   };
 
@@ -57,13 +57,13 @@ class complex_passes
 
   // batch: see complex_plan
   complex_passes(const radices &factors, size_t batch)
-      : n(factors.n), count(factors.count), largest_any(factors.top), passes(count)
+      : n(factors.n), count(factors.count), largest_any(factors.largest_any), passes(count)
     {
     const size_t register_lanes = lanes_per_register<T0>();
     size_t size = 0, l1 = 1;
     for (size_t q = 0; q < count; ++q)
       {
-      const size_t ip = factors.f[q], ido = n / (l1 * ip);
+      const size_t ip = factors.radix[q], ido = n / (l1 * ip);
       passes[q] = {ip, l1 * batch, ido, strided_is_cheaper<T0>(ip, l1 * batch, ido, register_lanes),
           {nullptr, ip - 1}, nullptr};
       size += twiddles_size(ip, ido) + roots_size(ip);
@@ -82,7 +82,7 @@ class complex_passes
 
   // Elements of T0 in scratch memory: for the butterflies, for the packed rows of several lines,
   // and for these rows with the butterflies behind them
-  size_t line_scratch() const { return 2 * largest_any * lanes_per_register<T0>(); }
+  size_t butterfly_scratch_size() const { return 2 * largest_any * lanes_per_register<T0>(); }
   size_t rows_size(size_t lanes) const { return 2 * n * lanes; }
-  size_t rows_scratch(size_t lanes) const { return rows_size(lanes) + line_scratch(); }
+  size_t rows_scratch(size_t lanes) const { return rows_size(lanes) + butterfly_scratch_size(); }
   };

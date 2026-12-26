@@ -15,17 +15,15 @@ struct line_source
 // Scratch memory for one line. The line goes back and forth between two buffers of 2*im_distance
 // elements, all of which may be overwritten. It has up to im_distance complex numbers: the real
 // parts are at the beginning of a buffer, the imaginary parts im_distance elements further on.
-// Behind the buffers is room for the butterflies, complex_passes::line_scratch() elements.
+// Behind the buffers is room for the butterflies, complex_passes::butterfly_scratch_size()
+// elements.
 template<typename T0>
 struct pass_buffers
   {
   T0 *scratch;
   size_t im_distance;
 
-  static size_t size(size_t im_distance, size_t line_scratch)
-    {
-    return 4 * im_distance + line_scratch;
-    }
+  static size_t size(size_t im_distance, size_t behind) { return 4 * im_distance + behind; }
   T0 *first() const { return scratch; }
   T0 *second() const { return scratch + 2 * im_distance; }
   T0 *for_butterflies() const { return scratch + 4 * im_distance; }

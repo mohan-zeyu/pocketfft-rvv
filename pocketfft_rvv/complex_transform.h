@@ -26,7 +26,7 @@ class complex_transform<T0, true>
   POCKETFFT_NOINLINE const complex_plan<T0> *make_rows_plan() const
     {
     const radices factors(n);
-    if (factors.top > tuning::max_lock_step_factor()) return nullptr;
+    if (factors.largest_any > tuning::max_lock_step_factor()) return nullptr;
     return &rows.get([&]() { return new complex_plan<T0>(factors); });
     }
 

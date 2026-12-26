@@ -146,7 +146,7 @@ class bluestein_plan
 
   // The cheapest length of the form 2^a * {1, 3, 5, 9, 15} with a >= 4, or 0 if none of them costs
   // less than the limit
-  static size_t conv_length(size_t n, double limit)
+  static size_t cheapest_convolution(size_t n, double limit)
     {
     if (limit <= min_cost(n)) return 0;  // saves the search in most cases
     size_t best = 0;

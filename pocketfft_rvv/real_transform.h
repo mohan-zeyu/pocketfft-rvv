@@ -47,19 +47,20 @@ class real_transform<T0, true>
   // other way than the convolution.
   size_t convolution_length(const radices &factors) const
     {
-    const size_t largest = factors.f[0], m = n / largest;
-    if (m == 1) return bluestein_plan<T0>::conv_length(n, std::numeric_limits<double>::max());
+    const size_t largest = factors.radix[0], m = n / largest;
+    if (m == 1)
+      return bluestein_plan<T0>::cheapest_convolution(n, std::numeric_limits<double>::max());
     const double pass = double(n) * tuning::real_pass_cost(largest);
     const double blocks = passes_cost<T0>(radices(m), (largest + 1) / 2);
-    return bluestein_plan<T0>::conv_length(n, pass + blocks);
+    return bluestein_plan<T0>::cheapest_convolution(n, pass + blocks);
     }
 
   // Makes the fastest plan for a single line of odd length.
   const real_line_plan<T0> *make_odd_line()
     {
     const radices factors(n);
-    const size_t largest = factors.f[0];
-    const bool own_butterflies = factors.top == 0;
+    const size_t largest = factors.radix[0];
+    const bool own_butterflies = factors.largest_any == 0;
     if ((largest == n) && (n <= tuning::max_prime_real()))
       {
       // If there is a butterfly for this length, a complex transform with it is faster than the
@@ -101,11 +102,11 @@ class real_transform<T0, true>
   bool with_rows_plan(const F &f) const
     {
     const radices factors(n);
-    if (factors.top > tuning::max_lock_step_factor()) return false;
+    if (factors.largest_any > tuning::max_lock_step_factor()) return false;
     if (n % 2 == 0)
       f(even.get([this]() { return new real_even_plan<T0>(n); }));
     else
-      f(odd.get([&]() { return new real_odd_plan<T0>(n, factors.f[0]); }));
+      f(odd.get([&]() { return new real_odd_plan<T0>(n, factors.radix[0]); }));
     return true;
     }
 

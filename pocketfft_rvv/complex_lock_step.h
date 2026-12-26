@@ -51,7 +51,7 @@ struct lock_step_transform
   size_t lanes;
   bool fwd;
   rows_target<T0> target;
-  T0 *butterfly_scratch;  // complex_passes::line_scratch() elements
+  T0 *butterfly_scratch;  // complex_passes::butterfly_scratch_size() elements
 
   // From the packed rows themselves, which are overwritten
   void from_scratch(T0 *packed) const { passes_from(0, packed, 0, 1); }

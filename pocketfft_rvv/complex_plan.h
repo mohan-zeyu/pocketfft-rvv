@@ -41,7 +41,7 @@ class complex_plan : public complex_passes<T0>
     }
 
   // Packed rows in scratch memory. Element k of the result is in row row_index(*this, k).row().
-  // butterfly_scratch: line_scratch() elements
+  // butterfly_scratch: butterfly_scratch_size() elements
   void transform_rows_in_place(T0 *packed, size_t lanes, bool fwd, T0 *butterfly_scratch) const
     {
     if (length() > 1)
@@ -114,7 +114,7 @@ class mixed_radix_plan
   size_t scratch_size() const
     {
     return pass_buffers<T0>::size(
-        distance, matrix ? matrix->scratch_size() : passes.line_scratch());
+        distance, matrix ? matrix->scratch_size() : passes.butterfly_scratch_size());
     }
 
   // The plan for several lines in lock step, or null if there is a matrix

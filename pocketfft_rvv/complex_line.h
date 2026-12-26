@@ -32,9 +32,10 @@ class complex_line_plan
     }
   static choice cheapest(const radices &factors)
     {
-    if (factors.top == 0) return {by_passes, 0};
+    if (factors.largest_any == 0) return {by_passes, 0};
     if ((factors.count == 1) && (factors.n <= tuning::max_prime_complex())) return {by_sums, 0};
-    return with_convolution(bluestein_plan<T0>::conv_length(factors.n, passes_cost<T0>(factors)));
+    return with_convolution(
+        bluestein_plan<T0>::cheapest_convolution(factors.n, passes_cost<T0>(factors)));
     }
 
   complex_line_plan(const radices &factors, const choice &chosen)

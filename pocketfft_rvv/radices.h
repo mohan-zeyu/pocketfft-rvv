@@ -11,15 +11,15 @@ struct radices
   static constexpr size_t max_count = 40;  // 3^40 is the largest power of 3 below 2^64
 
   size_t n, count;
-  size_t f[max_count];
-  size_t top;  // the largest radix without a butterfly of its own, or 0
+  size_t radix[max_count];
+  size_t largest_any;  // the largest radix without a butterfly of its own, or 0
 
   // whether a pass with this radix has to use radix_any
   static bool needs_radix_any(size_t ip) { return ip > tuning::max_own_radix(); }
 
-  explicit radices(size_t length) : n(length), count(0), top(0)
+  explicit radices(size_t length) : n(length), count(0), largest_any(0)
     {
-    f[0] = 1;  // for n = 1: radix_any with radix 1 copies its input
+    radix[0] = 1;  // for n = 1: radix_any with radix 1 copies its input
     if (n == 0) return;
     size_t rest = n, twos = 0;
     for (; rest % 2 == 0; rest /= 2)
@@ -28,19 +28,19 @@ struct radices
     const size_t fours = (twos == 1) ? 0 : (3 - twos % 3) % 3;
     const size_t eights = (twos - 2 * fours) / 3;
     for (size_t i = 0; i < eights; ++i)
-      f[count++] = 8;
+      radix[count++] = 8;
     for (size_t i = 0; i < fours; ++i)
-      f[count++] = 4;
+      radix[count++] = 4;
 
     const size_t first_odd = count;
     for (size_t p = 3; p * p <= rest; p += 2)
       for (; rest % p == 0; rest /= p)
-        f[count++] = p;
-    if (rest > 1) f[count++] = rest;
-    if ((count > first_odd) && needs_radix_any(f[count - 1])) top = f[count - 1];
-    std::reverse(f + first_odd, f + count);
+        radix[count++] = p;
+    if (rest > 1) radix[count++] = rest;
+    if ((count > first_odd) && needs_radix_any(radix[count - 1])) largest_any = radix[count - 1];
+    std::reverse(radix + first_odd, radix + count);
 
-    if (twos == 1) f[count++] = 2;
+    if (twos == 1) radix[count++] = 2;
     if (n == 1) count = 1;
     }
   };
@@ -77,7 +77,7 @@ double passes_cost(const radices &factors, size_t batch = 1)
   size_t l1 = batch;
   for (size_t q = 0; q < factors.count; ++q)
     {
-    const size_t ip = factors.f[q], ido = factors.n * batch / (l1 * ip);
+    const size_t ip = factors.radix[q], ido = factors.n * batch / (l1 * ip);
     const size_t lanes = std::min(
         l1 * paid_lanes(ip, ido, register_lanes), ido * paid_lanes(ip, l1, register_lanes));
     cost += double(lanes * ip) * tuning::butterfly_cost(ip);

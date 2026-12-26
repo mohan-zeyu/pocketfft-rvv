@@ -175,7 +175,7 @@ class real_odd_plan final : public real_line_plan<T0>
   size_t scratch_size() const override
     {
     const size_t vectors = 2 * (ip - 1) * lanes_per_register<T0>();
-    return 4 * im_distance + std::max(transform.line_scratch(), vectors);
+    return 4 * im_distance + std::max(transform.butterfly_scratch_size(), vectors);
     }
 
   POCKETFFT_RVV_TARGET void forward(
@@ -204,7 +204,7 @@ class real_odd_plan final : public real_line_plan<T0>
   size_t rows_scratch(size_t lanes) const
     {
     const size_t vectors = (ip - 1) * lanes_per_register<T0>();
-    return (h + 1) * block_size(lanes) + std::max(transform.line_scratch(), vectors);
+    return (h + 1) * block_size(lanes) + std::max(transform.butterfly_scratch_size(), vectors);
     }
 
   template<typename Spectrum>
