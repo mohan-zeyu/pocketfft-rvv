@@ -11,7 +11,7 @@ on:
 
 jobs:
   riscv64:
-    name: riscv64 (QEMU, VLEN 128 to 1024 and no V, GCC 14 and clang 17 to 19)
+    name: riscv64 (QEMU, VLEN 128 to 1024 and no V, GCC 14 and clang 17 to 20)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -20,7 +20,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            g++-14-riscv64-linux-gnu clang-17 clang-18 clang-19 qemu-user python3-numpy
+            g++-14-riscv64-linux-gnu clang-17 clang-18 clang-19 clang-20 \
+            qemu-user python3-numpy
       - run: make check-riscv64
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -137,19 +137,20 @@ class Compilers(Check):
     """
 
     name = "compilers"
-    about = "no warning with GCC 14 and clang 17 to 19, C++11 to C++20, both forms of the header"
+    about = "no warning with GCC 14 and clang 17 to 20, C++11 to C++20, both forms of the header"
 
     # -Wpedantic besides those of all programs
     WARNINGS = (*programs.WARNINGS, "-Wpedantic")
     FORMS = ("pocketfft_hdronly.h", "dist/pocketfft_hdronly_rvv.h")
 
     # Which builds of a compiler have the engine: without V, for a choice at run time, and with V.
-    # Where a compiler does not know enough of V, the header has to be upstream's code. The older
-    # compilers are tried if they are installed.
+    # Where a compiler does not know enough of V, the header has to be upstream's code. The last
+    # three are tried if they are installed.
     REQUIRED = ("gcc", "clang")
     HAS_ENGINE = (
         *(("gcc", "dispatch", True), ("gcc", "whole", True)),
         *(("clang", "dispatch", True), ("clang", "whole", True)),
+        *(("clang++-20", "dispatch", True), ("clang++-20", "whole", True)),
         *(("clang++-18", "dispatch", False), ("clang++-18", "whole", True)),
         *(("clang++-17", "dispatch", False), ("clang++-17", "whole", False)),
     )

@@ -126,13 +126,18 @@ def installed_compilers() -> list[str]:
     return found
 
 
-def describe_machine(compilers: list[str]) -> str:
+def describe_machine(compilers: list[str], cpu: int | None) -> str:
+    """The system, the compilers, the processor and its clock."""
     lines = [platform.platform(), *map(toolchain.version, compilers)]
     lines.append(f"commit {result_files.commit()}")
     cpuinfo = Path("/proc/cpuinfo")
     if cpuinfo.exists():
         about = re.compile(r"(isa|uarch|model name|mmu)\b")
         lines += sorted(set(filter(about.match, cpuinfo.read_text().splitlines())))
+    clock = Path(f"/sys/devices/system/cpu/cpu{cpu or 0}/cpufreq")
+    for name in ("scaling_governor", "scaling_cur_freq", "cpuinfo_max_freq"):
+        if (clock / name).exists():
+            lines.append(f"{name}: {(clock / name).read_text().strip()}")
     return "\n".join(lines) + "\n"
 
 
@@ -177,7 +182,7 @@ def main() -> int:
         ]
         print(describe(call, times, estimated), flush=True)
     path = result_files.write(RESULT, HEADER, rows)
-    path.with_suffix(".txt").write_text(describe_machine(compilers))
+    path.with_suffix(".txt").write_text(describe_machine(compilers, args.cpu))
     print(f"{toolchain.relative(path)}: {len(rows)} rows")
     return 0
 
