@@ -154,9 +154,11 @@ tests of SciPy fail with the engine:
 
 ## 7. Do the checks see mistakes?
 
-109 versions of the engine were made, each with one wrong line. Examples are a wrong sign, two legs
-exchanged, a scratch array that is too short, and a limit that is off by one. 5 of them behave like
-the right version. The checks find the other 104. The list is in `results/mistakes.csv`.
+`make check-mistakes` plants 109 mistakes in copies of the engine, one at a time: a wrong sign, two
+constants exchanged, a scratch array that is too short, a limit that is off by one, a processor that
+nobody asks. After each one it runs the check that has to notice it. The checks notice all of them.
+`tests/mistakes.toml` is the list, `results/mistakes.csv` the result. It has only mistakes that a
+caller of the library can see. Those that passed at first led to new cases in the checks.
 
 ## 8. What was not checked
 

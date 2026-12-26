@@ -427,11 +427,8 @@ def scipy_failing_transform() -> tuple[float, float, float]:
 
 
 def mistakes() -> Counter:
-    """How many of the planted mistakes each check found; "nothing" for those without effect."""
-    return Counter(
-        "nothing" if r["found by"].startswith("nothing") else r["found by"]
-        for r in rows("mistakes.csv")
-    )
+    """How many of the planted mistakes each check noticed, by its name without the situation."""
+    return Counter(r["found by"].split(",")[0] for r in rows("mistakes.csv"))
 
 
 class ProjectTests(NamedTuple):
