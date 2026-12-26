@@ -306,6 +306,7 @@ what = "threads: the lines that are left over when all threads get equally many 
 old = 'remaining = lines_in(units * (thread + 1) / threads) - first;'
 new = 'remaining = lines_in(units / threads);'
 checks = ["arrays"]
+sample = true
 
 [[mistake]]
 name = "choice-by-own-lines"
@@ -384,6 +385,7 @@ old = '''
 new = '''
 '''
 checks = ["arrays"]
+sample = true
 
 [[mistake]]
 name = "second-axis-from-the-input"
@@ -506,6 +508,7 @@ what = "two threads make a part of a plan at once: the slower one uses its own, 
 old = 'return *other;  // that of a faster thread'
 new = 'return *made;'
 checks = ["lifetimes"]
+sample = true
 
 # ---- which code runs, and names ------------------------------------------------------------------
 
@@ -516,6 +519,7 @@ what = "a processor with the draft 0.7.1 of V counts as one with V"
 old = 'return vtype >= 0;'
 new = 'return vtype != 0;'
 checks = ["draft of V"]
+sample = true
 
 [[mistake]]
 name = "hwcap-ignored"
@@ -572,3 +576,4 @@ what = "a number is written as only C++14 allows it"
 old = 'constexpr size_t small_l2_bytes() { return size_t(1) << 19; }'
 new = "constexpr size_t small_l2_bytes() { return 524'288; }"
 checks = ["C++11"]
+sample = true

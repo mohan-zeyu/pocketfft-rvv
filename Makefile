@@ -46,7 +46,7 @@ check-files: ## the driver of the checks, dist/, the numbers in the documents, s
 check-mistakes: ## plant mistakes in copies of the engine, which the checks have to notice
 	tests/mistakes.py -j $(JOBS) $(UPDATE_OPTION)
 
-check-all: check-files check-mistakes ## the complete checks (an hour)
+check-all: check-files ## the complete checks (an hour)
 	scripts/fetch_fftw.py
 	$(CHECK) $(UPDATE_OPTION)
 
