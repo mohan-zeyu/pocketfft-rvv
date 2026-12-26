@@ -1,110 +1,60 @@
-id,changed line,found by,CPU
-bf3-const-1e-11,constexpr T s1 = T(0.86602540378L);,arrays,VLEN 128
-rf3-const-1e-13,"R::mul(q, T(0.8660254037844L), vl)",arrays,VLEN 128
-rf7-put3-swapped,"c.put(3, R::fma(R::fma(R::fma(a, p1, c3, vl), p2, c2, vl), p3, c1, vl)",arrays,VLEN 128
-bf7-step3-sign,"PFR_STEP(3, 4, c3, c1, c2, s3, s1,  s2)",arrays,VLEN 128
-bf11-step4-swapped,"PFR_STEP(4,  7, c4, c3, c1, c2, c5, s4, -s3,  s1,  s5, -s2)",arrays,VLEN 128
-bfg-index-of-other-pair,"q1i = R::fma(q1i, di, cs[2*ju+1], vl);",arrays,VLEN 128
-rfg-index-of-other-pair,"t = R::fma(t, q, cs[2*jk+1], vl);",arrays,VLEN 128
-rf5-sign,"R::fma(R::mul(q1, s2, vl), q2, s1, vl));",arrays,VLEN 128
-twtab-size-unrounded,(void)C; return 2*legs*ido; },arrays,VLEN 128
-mid_i-w-not-advanced,"for (size_t l=i, vl, end=least(i+C, ido); l<end; l+=vl)",lines,VLEN 256
-turn_row-sign,"s = R::fma(R::mul(sb, sg*ca, vl), cb, sa, vl);",arrays,VLEN 512
-root_rows-chunks-first,const double *e = b+2*q*(1+j);,arrays,VLEN 128
-roots-octant-sign,(q>=3) && (q<=5) ? -1. : 1.,arrays,VLEN 128
-roots-low-part-lost,"y = __riscv_vfmul_vf_f64m2(y, 0., vl);",lines,VLEN 128
-size-line_tmp-half,: maxgen*vlmax1<T0>(); },arrays,VLEN 128
-size-oddplan-scratch,size_t scratch() const { return 4*d+c.line_tmp(); },arrays,"VLEN 256, fills tails with ones"
-size-oddplan-rows_scratch,return 2*rows()*lanes+c.line_tmp(); },arrays,VLEN 256
-size-prime-scratch,size_t scratch() const { return 6*m; },arrays with guard pages,"VLEN 256, memory up to the guard page"
-size-cline-prime,!prime.empty() ? d+prime.scratch(),arrays,"VLEN 256, halves long vector lengths"
-size-rows_scratch,return 2*n*lanes; },arrays,VLEN 512
-size-dct-lines,"tmp.get(2*n), *const z = b+n;",lines,VLEN 128
-size-bluestein,size_t scratch() const { return 3*d+p.line_tmp(); },arrays,VLEN 1024
-size-matrix-table,mem.resize(2*n1*(g+strip-1)); ta,arrays,VLEN 512
-exec-n2-factor,else if (n==2) { x0 = (a+b)*f; xm = a-b; },arrays,VLEN 128
-exec-n1-imag,if (n==1) { c->r *= fct; return; },other uses,VLEN 256
-dct2-line-sine-even,if ((n&1)==0) q[n/2] = zm*w[n/2-1];,arrays,VLEN 128
-dct1-ortho-last,ortho && (k==0) ? r2/2 : T0(1),arrays,VLEN 128
-dct4-odd-sine-sign,const T0 f = !cosine && ((k&1)!=0) ? T0(-1) : T0(1);,arrays,VLEN 512
-odd-line-back-cj,"copy_scaled(q, q+1, -xs, u, u+d, ys, m-m/2, f2, -f2);",arrays,VLEN 512
-odd-rows-back-cj,k==0 ? T0(0) : conj ? -f : f); });,arrays,VLEN 128
-even-rows-back-cj,"else if (cj) half_pre_row(no(), sp(k)",arrays,VLEN 128
-prime-back-cj,"const T0 g = T0(2), *const sg = signs();",arrays,VLEN 512
-prime-generator,(t!=1),arrays,VLEN 128
-row_index-down,dig[q] = ps[q].ip-1; r += ps[q].ido; },arrays,VLEN 128
-rows_rest-first,"{ last_rows(p, g, 1, rows_mem<const T0>{s, leg, row, 0, false}, to, to, n1*os, 0, e.fct, lanes); b = 1;",arrays,VLEN 128
-groups-merge-in-only,if (dims[k-1].i==ptrdiff_t(dims[k].n)*dims[k].i),arrays,VLEN 128
-groups-next-stride,oo += d[-1].i-ptrdiff_t(d->pos)*d->o;,arrays,VLEN 128
-groups-whole,whole = cnt;,arrays,VLEN 128
-side-in-only,side(g.li==ptrdiff_t(E*sizeof(T0))),arrays,VLEN 128
-c2c-rows-out-stride,"cx_put_row(cx_row<T0>{at<T0>(q, ptrdiff_t(m)*y.st), x.ls}",arrays,VLEN 128
-gather-misaligned,"std::memcpy(static_cast<void *>(buf+q*d+E*k), at<char>(p, ptrdiff_t(l+q)*ls+ptrdiff_t(k)*st), size_t(el)/E);",arrays,VLEN 128
-together-ignores-out,return (g.whole>=least) && lock_step(g.whole) && in().ok; },arrays,VLEN 128
-consecutive-only-in,"const bool cx=x.consecutive(), cy=y.st==lines<T0,F>::el;",arrays,VLEN 128
-block-gone-lost,~thread_block() {},life cycle,"VLEN 256, memory up to the guard page"
-bfg-one-sum,"for (const size_t e_=h; j<=e_; ++j, t+=4*vl)",rounding errors,VLEN 256
-rfg-one-sum,for (const size_t e=h; j<=e; ++j),rounding errors,VLEN 256
-prime-one-sum,static constexpr size_t part = 128;,rounding errors,VLEN 256
-zero-sign-odd,(conj!=cj) ? -fct : fct);,arrays,VLEN 128
-zero-sign-even,"o = R::mul(q, T0(-0.), vl);",arrays,VLEN 128
-order-conj-lost,"p.rows_backward(sp, g.out(0), g.y.st, g.y.ls, g.cnt, g.fct, false, s);",arrays,VLEN 128
-swap-mask-out,"{ T0 *a = s+o+2*l; return {a, a+vl, leg}; }",arrays,VLEN 128
-half_pre-tail,vl = R::setvl(e+1-k); if (k>1 && vl<R::vlmax()) break;,arrays,VLEN 128
-matrix-tail,for (size_t k=0; k+strip<=n1 || k==0; k+=strip),lines,VLEN 128
-dct4-odd-sine-mid,sg(h+1),arrays with guard pages,"VLEN 256, memory up to the guard page"
-bluestein-null-bwd,"const lanes_split<R,Out> o{b[r], b[r]+d};",lines,VLEN 1024
-dct3-line-sine-even,zm = p[n/2]*r2;,arrays,VLEN 128
-dct-line-ortho-c0,z0 = p[cosine ? 0 : n-1];,arrays,VLEN 128
-matrix-null-bwd,"if (turned && (n1>n2)) std::swap(yr, yi);",arrays,VLEN 512
-size-even-tw,tw(m+1),arrays,VLEN 128
-size-prime-table,"n(length), m(n/2), w(5*m-2)",arrays,VLEN 128
-size-bluestein-bk,bk.resize(2*n); bkf.resize(d+n2/2);,arrays,VLEN 128
-size-line-buffers,if (!cy && buf.out.size()==0) buf.out.resize((many-1)*dy);,arrays,VLEN 128
-size-real-rows-tmp,T0 *rows(size_t n) const { return tmp.get(n*cnt-cnt); },arrays,VLEN 512
-all_together-no-alignment,"return lock_step(std::min(most, g.inner()));",arrays,VLEN 128
-in-ok-ignores-base,"lines<T0,E> in() const { return {pi+g.oi, si, g.li, n, multiples(sizeof(T0), {si, g.li})}; }",arrays,VLEN 128
-rows-np1-bwd,"fwd ? out : out+ptrdiff_t(n-1)*os, fwd ? os : -os, 0, fct, lanes);",arrays,VLEN 128
-lazy-loser-leaks-null,f.release();,nothing: the program does the same as before,
-prime-fwd-im-sign,"prime_sums<sums_to_half>(w.data(), sines(), signs(), m, s, r0, T0(0), q, fct, -fct);",arrays,"VLEN 256, fills tails with ones"
-odd-line-fwd-cj,"copy_scaled(u, u+d, zs, q, q+1, -xs, m-m/2, fct, fct);",arrays,VLEN 128
-share-tail,"rem = b/per*inner()+b%per*unit; rem = std::min(rem-first, inner()*8);",arrays,VLEN 128
-fht-as-hartley-back,"if (pack) return {row(2*k-1), row(2*k), z.ls, T0(1), T0(0), o.back ? T0(1) : T0(-1), T0(0)};",arrays,VLEN 128
-roots-tables-1e-9-double,"vfloat64m2_t z = __riscv_vfmul_vv_f64m2(x, x, vl), zl = __riscv_vfmul_vf_f64m2(z, 0., vl)",nothing: the tables are off by up to 0.73 instead of 0.66 units in the last place,
-negative-strides-merge,static size_t mag(ptrdiff_t s) { return size_t(s); },nothing: affects the speed only,
-out-ignores-base,"lines<T0,F> out() const { return {po+g.oo, so, g.lo, m, multiples(sizeof(T0), {so, g.lo})}; }",arrays,VLEN 128
-in-ignores-step,"{pi+g.oi, si, g.li, n, multiples(sizeof(T0), {g.li, rest(pi+g.oi)})}",arrays,VLEN 128
-out-ignores-step,"{po+g.oo, so, g.lo, m, multiples(sizeof(T0), {g.lo, rest(po+g.oo)})}",arrays,VLEN 128
-few-3-sign,x[3] = s3()*(b-c)*g;,arrays,VLEN 128
-few-4-sign,x[2] = (a-c)*f; x[3] = (b-d)*g;,arrays,VLEN 128
-few-5-sines,x[5] = (s2()*u+s1()*v)*g;,arrays,VLEN 128
-few-5-back-sines,v=s1()*i-s2()*i2;,arrays,VLEN 128
-few-4-back-order,out[1] = (q+i)*f; out[2] = (p-r)*f; out[3] = (q-i)*f;,arrays,VLEN 128
-few-back-cj,i = n>2 ? 2*x[3] : T0(0);,arrays,"VLEN 256, fills tails with ones"
-few-5-back-cj,i2 = 2*x[5];,arrays with guard pages,"VLEN 256, memory from the guard page"
-few-cos-1e-13,return T0(0.3090169943750474241L); },arrays,VLEN 128
-gather-buffer-step,vl = R::setvl(n-k); const T0 *a = p; T0 *o = buf-(E-1)*(k!=0);,arrays,VLEN 128
-one-piece-alignment,"multiples(8, {st, ls})",arrays,VLEN 256
-one-piece-distance,"multiples(8, {st, ptrdiff_t(reinterpret_cast<uintptr_t>(p)%8)})",arrays,VLEN 256
-size-line-buffers-2,buf.out.resize(dy);,arrays,VLEN 128
-least-four-of-group,bool together(size_t least=1) const { return (g.cnt>=least),arrays,VLEN 128
-scatter-second-number,"R::stores(a, st, R::get0(v), vl); R::stores(a+1, ls, R::get1(v), vl);",arrays,VLEN 128
-own-lines-of-two,if (side) g.share_lines();,nothing: affects the speed only,
-first-draft-0.7.1,return true;,draft V 0.7.1,without V
-name-without_1thread,#define POCKETFFT_RVV_THREADS _1thread,other uses,VLEN 256
-name-without_pthreads,#define POCKETFFT_RVV_THREADS _pthreads,other uses,VLEN 256
-name-without_memalign,#define POCKETFFT_RVV_ALLOC _memalign,other uses,VLEN 256
-name-without_abort,#define POCKETFFT_RVV_FAIL _abort,other uses,VLEN 256
-matrix-last-block-width,"group=o-(o&(strip-1)), rows=strip;",lines,VLEN 128
-matrix-block-start,m+2*(group*n2+j*strip)+(o-group);,lines,VLEN 128
-matrix-turned-input,"p, p+lanes",arrays,VLEN 512
-matrix-strips,const size_t g=n2/strip;,lines,VLEN 128
-size-matrix-scratch,return cols ? cols->rows_scratch(strip),arrays,VLEN 512
-matrix-sines,"y0, y0+strip-1, t[o]",arrays,VLEN 512
-group-one-vector-less,"const size_t cnt=std::min(most, side ? std::max<size_t>(64, room) : room)/el/v*v-(rows>256 ? 1 : 0);",nothing: affects the speed only,
-matrix-one-radix,return (c>=1) && (f.cnt>=c+1) ? m : 0;,lines,VLEN 128
-matrix-no-rows,return (c>=2) ? m : 0;,lines,VLEN 128
-prime-sum-order,const size_t k=j; T0 *const o=s+4*k;,other uses,VLEN 256
-prime-sum-order-real,{ const size_t k=j; const T0 a=in[pos[k]],other uses,VLEN 256
-radix-11-sum-order,"{ PFR_ADD(x,a,p1); PFR_ADD(y,p2,p3); PFR_ADD(z,p4,p5); PFR_ADD(w,x,y); PFR_ADD(v,w,z); PFR_ST0(v); }",other uses,VLEN 256
-row-0-two-products,"R::fma(R::mul(p, g, vl), q, g, vl), o, vl);",other uses,VLEN 256
+name,file,mistake,found by,message
+radix-7-sign,pocketfft_rvv/butterflies.h,radix 7: a sine has the wrong sign,arrays,"nd_check clang-whole VLEN 256: FAILED float c2r backward shape 13 1 7 18 axes 2 0 in reversed repeated out spaced: error 0.175, limit 2e-06"
+radix-11-root,pocketfft_rvv/butterflies.h,radix 11: two sines are exchanged,arrays,"nd_check clang-whole VLEN 256: FAILED float c2c backward shape 8 3 418 axes 0 2 in reversed out in place: error 0.049, limit 2e-06"
+digits-of-a-constant,pocketfft_rvv/constants.h,sin(2 pi/3) has 13 digits only,arrays,"nd_check clang-whole VLEN 256: FAILED double c2c forward shape 1 40 3 axes 1 0 2 in contiguous out mixed: error 2.47e-14, limit 4e-15"
+one-running-sum,pocketfft_rvv/constants.h,"a long butterfly adds all pairs in one sum, whose rounding errors have one sign",rounding,"rounding_check gcc-dispatch VLEN 256: FAILED double,16 lines,c2c backward,constant: more than 4 epsilon"
+twiddles-of-the-first-vector,pocketfft_rvv/passes.h,all vectors of a chunk get the twiddle factors of the first one,arrays,"nd_check clang-whole VLEN 256: FAILED double fht forward shape 14 421 axes 1 in mixed out in place: error 0.271, limit 4e-15"
+room-for-twiddles,pocketfft_rvv/roots.h,"the table of a pass has no room for its last chunk, which is always a whole one","guard pages, arrays",nd_check clang-dispatch VLEN 256 guard-after: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+coarse-roots-of-leg-0,pocketfft_rvv/roots.h,"a table of twiddle factors: from the second chunk on, a leg has the roots of the one before",long lines,"long_check clang-whole VLEN 256: FAILED double twiddle factors of radix 2, ido 40: error 17132711089580542.000000 units"
+low-part-of-the-angle,pocketfft_rvv/roots.h,"the roots of unity: pi/(4 n), the unit of the angles, is rounded to double",long lines,long_check clang-whole VLEN 256: FAILED double roots of unity of order 3125: error 1.333021 units
+room-for-long-butterflies,pocketfft_rvv/complex_passes.h,a long butterfly has scratch memory for half of its vectors,"guard pages, arrays",nd_check clang-dispatch VLEN 256 guard-after: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+matrix-for-several-lines,pocketfft_rvv/complex_plan.h,"several long lines in lock step get the plan of a single one, which is a matrix without passes",arrays,nd_check clang-whole VLEN 256: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+line-in-its-own-buffer,pocketfft_rvv/stockham.h,a line whose real and imaginary parts are exchanged is overwritten by its first pass,arrays,"nd_check clang-whole VLEN 256: FAILED double fht forward shape 14 421 axes 1 in mixed out in place: error 6.73, limit 4e-15"
+digit-of-the-row-before,pocketfft_rvv/complex_lock_step.h,"lock step: on the way from an element to the one before, a digit that is 0 stays 0",arrays,"nd_check clang-whole VLEN 256: FAILED float fftpack forward shape 2 4 6 24 axes 2 in spaced out in place: error 0.705, limit 2e-06"
+backward-rows-forward,pocketfft_rvv/complex_lock_step.h,lock step: the first row of a backward result is that of a forward one,arrays,nd_check clang-whole VLEN 256: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+row-0-backward,pocketfft_rvv/complex_lock_step.h,lock step: element 0 of a backward result goes to the row behind the last one,arrays,nd_check clang-whole VLEN 256: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+matrix-row-0-backward,pocketfft_rvv/four_step.h,"a long line as a matrix, backward: row 0 goes behind the last row",long lines,"long_check clang-whole VLEN 256: FAILED double c2c backward shape 8192 axes 0: error 0.21, limit 1.33e-15"
+matrix-sign-backward,pocketfft_rvv/four_step.h,"a long line as a matrix, backward: one term of the twiddle factors has the forward sign",long lines,"long_check clang-whole VLEN 256: FAILED double c2c backward shape 8192 axes 0: error 1.06, limit 1.33e-15"
+matrix-last-strip,pocketfft_rvv/four_step.h,a long line as a matrix: the last strip of columns has no twiddle factors if it is not full,long lines,"long_check clang-whole VLEN 256: FAILED double c2c forward shape 19683 axes 0: error 0.277, limit 1.33e-15"
+matrix-scratch,pocketfft_rvv/four_step.h,"a long line as a matrix: scratch memory for the columns, but not for the longer rows","guard pages, long lines",long_check clang-dispatch VLEN 256 guard-after: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+convolution-too-short,pocketfft_rvv/bluestein.h,Bluestein: the convolution may be two elements too short,arrays,"nd_check clang-whole VLEN 256: FAILED double c2c forward shape 1 514 axes 1 in contiguous out in place: error 0.000141, limit 4e-15"
+convolution-not-cleared,pocketfft_rvv/bluestein.h,Bluestein: the convolution begins with old contents of the scratch memory,arrays,"nd_check clang-whole VLEN 256: FAILED double fht forward shape 14 421 axes 1 in mixed out in place: error 5.94e+17, limit 4e-15"
+convolution-parts,pocketfft_rvv/bluestein.h,"Bluestein, backward, to scratch memory: real and imaginary parts stay exchanged",arrays,"nd_check clang-whole VLEN 256: FAILED double c2r backward shape 1 257 axes 1 in contiguous out contiguous: error 1, limit 4e-15"
+prime-scratch,pocketfft_rvv/prime.h,a prime length: scratch memory for half of the results only,"guard pages, arrays",nd_check clang-dispatch VLEN 256 guard-after: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+prime-second-half,pocketfft_rvv/prime.h,"a prime length: the powers g^m, g^(m+1), ... are those of the other sign",arrays,"nd_check clang-whole VLEN 256: FAILED double r2c forward shape 17 2 12 axes 1 0 in contiguous out mixed: error 0.772, limit 4e-15"
+prime-order-of-sums,pocketfft_rvv/prime.h,a prime length: X[0] of a line alone has other last bits than among other lines,unusual uses,"uses_check clang-whole VLEN 256: FAILED double X[0] of a line of 37 points, alone and among 16"
+formula-for-5,pocketfft_rvv/real_line.h,five real numbers: a sign in the imaginary part of X[2],arrays,"nd_check clang-whole VLEN 256: FAILED double r2c forward shape 11 19 5 axes 0 1 2 threads 6 in mixed out negative: error 0.288, limit 4e-15"
+even-table-of-sines,pocketfft_rvv/real_even.h,an even length: the sines begin one element too early,arrays,"nd_check clang-whole VLEN 256: FAILED float fftpack forward shape 4 4317 1 axes 0 in reversed out in place: error 0.416, limit 2e-06"
+even-middle-row,pocketfft_rvv/real_even.h,"an even length, lock step: the middle element of the spectrum is left out",arrays,"nd_check clang-whole VLEN 256: FAILED float fftpack forward shape 4 4317 1 axes 0 in reversed out in place: error 0.71, limit 2e-06"
+odd-block-0,pocketfft_rvv/real_odd.h,"an odd length, lock step: block 0 has one element less below n/2",arrays,"nd_check clang-whole VLEN 256: FAILED double c2r backward shape 3 1 7 126 axes 0 2 in negative repeated out negative: error 0.531, limit 4e-15"
+odd-scratch,pocketfft_rvv/real_odd.h,"an odd length: scratch memory for vectors of one register, but the pass uses two","guard pages, arrays",nd_check clang-dispatch VLEN 256 guard-after: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+odd-order-of-rows,pocketfft_rvv/real_passes.h,"an odd length, backward, lock step: the rows of a block are read in their natural order",arrays,"nd_check clang-whole VLEN 256: FAILED double c2r backward shape 315 131 axes 0 in contiguous out contiguous: error 1.35, limit 4e-15"
+last-element-of-a-plan,pocketfft_rvv/real_transform.h,a plan of even length that is used by itself: X[n/2] is not stored,arrays,"nd_check clang-whole VLEN 256: FAILED double dct type 1 ortho shape 9 36 12 axes 0 threads 3 in negative out in place: error 0.354, limit 4e-15"
+left-over-lines,pocketfft_rvv/arrays.h,threads: the lines that are left over when all threads get equally many are forgotten,arrays,nd_check clang-whole VLEN 256: exit status 134 and no summary: qemu: uncaught target signal 6 (Aborted) - core dumped
+merged-axes,pocketfft_rvv/arrays.h,two axes become one if only the input has no gap between them,arrays,"nd_check clang-whole VLEN 256: FAILED float c2r backward shape 13 1 7 18 axes 2 0 in reversed repeated out spaced: error 4.44e+14, limit 2e-06"
+buffer-always-full,pocketfft_rvv/arrays.h,lines through buffers: the last ones are taken for as many as all others,arrays,nd_check clang-whole VLEN 256: exit status 134 and no summary: qemu: uncaught target signal 6 (Aborted) - core dumped
+misaligned-output,pocketfft_rvv/arrays.h,lock step although the numbers of the output are not aligned,arrays,nd_check clang-whole VLEN 256: FAILED 1149 misaligned accesses
+misaligned-pairs,pocketfft_rvv/array_lines.h,complex<float> at multiples of 4 bytes are moved like double,arrays,nd_check clang-whole VLEN 256: FAILED 480 misaligned accesses
+real-row-written-first,pocketfft_rvv/array_rows.h,an element of the spectrum that is one real number is overwritten by its imaginary part,arrays,"nd_check clang-whole VLEN 256: FAILED float fftpack forward shape 4 4317 1 axes 0 in reversed out in place: error 0.815, limit 2e-06"
+transposed-order-of-rows,pocketfft_rvv/nd_complex.h,transposed lines: the results stay in the order in which the passes leave them,arrays,"nd_check clang-whole VLEN 256: FAILED double c2c backward shape 10 2 43 axes 1 0 2 in negative out in place: error 1.22, limit 4e-15"
+imaginary-part-of-x0,pocketfft_rvv/nd_complex.h,real to complex: the imaginary part of X[0] keeps what was in the output,arrays,"nd_check clang-whole VLEN 256: FAILED double r2c forward shape 17 2 12 axes 1 0 in contiguous out mixed: error 0.000342, limit 4e-15"
+second-axis-from-the-input,pocketfft_hdronly.h,several axes: each one is transformed from the input again,arrays,"nd_check clang-whole VLEN 256: FAILED double c2c forward shape 1 40 3 axes 1 0 2 in contiguous out mixed: error 0.996, limit 4e-15"
+misaligned-in-place,pocketfft_hdronly.h,a line is transformed where it is although its numbers are not aligned,arrays,nd_check clang-whole VLEN 256: FAILED 74 misaligned accesses
+sine-as-cosine,pocketfft_rvv/nd_cosine.h,sine transforms of types 2 and 3 do not change the sign of every other number,arrays,"nd_check clang-whole VLEN 256: FAILED float dst type 3 ortho shape 7 3 axes 1 in reversed out in place: error 1.13, limit 2e-06"
+cosine-middle,pocketfft_rvv/nd_cosine.h,one line of type 2: the middle element gets the cosine of the next one,arrays,"nd_check clang-whole VLEN 256: FAILED double dst type 2 shape 5 4 8 1 axes 2 in spaced out spaced: error 0.0501, limit 4e-15"
+last-orthogonal-factor,pocketfft_rvv/nd_cosine.h,the orthogonal cosine transform of type 1: the last result does not get its factor,arrays,"nd_check clang-whole VLEN 256: FAILED double dct type 1 ortho shape 9 4 axes 0 in contiguous out contiguous: error 0.0988, limit 4e-15"
+sine-period,pocketfft_rvv/nd_cosine.h,the sine transform of type 1: the zero in the middle of the period is not written,arrays,nd_check clang-whole VLEN 256: FAILED double dst type 1 shape 33 31 axes 1 threads 2: other bits than one thread
+third-quarter,pocketfft_rvv/nd_cosine.h,type 4 of odd length: the third quarter of the continued line has the wrong sign,arrays,"nd_check clang-whole VLEN 256: FAILED float dst type 4 shape 11 22 13 axes 1 2 threads 3 in contiguous out in place: error 1.11, limit 2e-06"
+hartley-order,pocketfft_rvv/nd_real.h,the two orders of a Hartley transform are the same,arrays,"nd_check clang-whole VLEN 256: FAILED float fht backward shape 12 2 19 axes 1 0 in contiguous out in place: error 1.24, limit 2e-06"
+conjugate-half-spectrum,pocketfft_rvv/entry.h,from FFTPACK's order back to real numbers: the direction counts the other way round,arrays,"nd_check clang-whole VLEN 256: FAILED float fftpack forward shape 13 24 axes 1 in contiguous out contiguous: error 1.38, limit 2e-06"
+memory-after-its-thread,pocketfft_rvv/memory.h,a transform at the end of a thread uses the memory that the thread has given back,lifetimes,lifetime_check clang-dispatch VLEN 256 guard-after: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+memory-for-two,pocketfft_rvv/memory.h,two functions of a thread use the same scratch memory,arrays,nd_check clang-whole VLEN 256: FAILED float dct type 4 shape 74 37 axes 1 threads 2: other bits than one thread
+memory-freed-twice,pocketfft_rvv/memory.h,"if there is no memory for a larger block, the old one is freed twice",lifetimes,lifetime_check clang-dispatch VLEN 256 guard-after: exit status 139 and no summary: qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+slower-thread,pocketfft_rvv/made_on_first_use.h,"two threads make a part of a plan at once: the slower one uses its own, which is gone",lifetimes,lifetime_check clang-dispatch VLEN 256 guard-after: FAILED two threads that make a part of a plan at once get different ones
+draft-accepted,pocketfft_rvv/cpu.h,a processor with the draft 0.7.1 of V counts as one with V,draft of V,v071_check clang-dispatch no V: exit status 1 and no summary: v071_check: an instruction that V 0.7.1 does not have
+hwcap-ignored,pocketfft_rvv/cpu.h,a vector instruction is used to find out whether the processor has any,"arrays, no V",nd_check clang-dispatch no V: exit status 132 and no summary: qemu: uncaught target signal 4 (Illegal instruction) - core dumped
+variable-ignored,pocketfft_rvv/cpu.h,POCKETFFT_DISABLE_RVV has no effect,switched off,dump clang-dispatch VLEN 256 switched-off: the code that ran is engine instead of scalar
+plan-that-is-empty,pocketfft_rvv/entry.h,complex to real: a processor without V is not taken into account,"arrays, no V",nd_check clang-dispatch no V: exit status 132 and no summary: qemu: uncaught target signal 4 (Illegal instruction) - core dumped
+name-without-threads,pocketfft_rvv/config.h,"files with and without threads share functions, although their classes differ",unusual uses,uses_check clang-whole VLEN 256: FAILED the engine has the same name with other options: one_thread
+call-in-a-loop,pocketfft_rvv/passes.h,"a function of the standard library in a vector loop, which GCC does not inline there",small functions,"GCC -O2: 70 calls of unsigned long const& std::min<unsigned long>(unsigned long const&, unsigned long const&)"
+newer-standard,pocketfft_rvv/tuning.h,a number is written as only C++14 allows it,C++11,gcc-dispatch c++11: /tmp/claude-0/s/709949165074/scratchpad/clean/tmp/fft-join/build/mistakes/newer-standard/pocketfft_rvv/tuning.h:54:47: warning: missing terminating ' character

@@ -156,7 +156,7 @@ tests of SciPy fail with the engine:
 
 ## 7. Do the checks see mistakes?
 
-`make check-mistakes` plants 109 mistakes in copies of the engine, one at a time: a wrong sign, two
+`make check-mistakes` plants 59 mistakes in copies of the engine, one at a time: a wrong sign, two
 constants exchanged, a scratch array that is too short, a limit that is off by one, a processor that
 nobody asks. After each one it runs the check that has to notice it. The checks notice all of them.
 `tests/mistakes.toml` is the list, `results/mistakes.csv` the result. It has only mistakes that a
