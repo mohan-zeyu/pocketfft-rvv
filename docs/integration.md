@@ -75,11 +75,11 @@ place of the old one. Nothing else has to be built. The scripts in
 packages, compile the module, and run the project's own tests with it, without installing anything:
 
 ```bash
-scripts/distro/numpy/run.sh
+scripts/distro/numpy/run.py
 ```
 
 ```bash
-scripts/distro/scipy/run.sh
+scripts/distro/scipy/run.py
 ```
 
 Two things are not obvious. SciPy's module needs the options of its build file,

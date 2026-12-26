@@ -97,7 +97,8 @@ environment switches them off.
 The checks run in an emulator on any computer with Ubuntu 24.04:
 
 ```bash
-sudo apt-get install make g++-14-riscv64-linux-gnu clang-19 qemu-user python3-numpy
+sudo apt-get install make g++ g++-14-riscv64-linux-gnu g++-14-aarch64-linux-gnu clang-19 \
+  qemu-user python3-numpy
 make check
 ```
 
