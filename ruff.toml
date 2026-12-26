@@ -3,7 +3,7 @@
 #
 # Linter and formatter of the Python files (`make lint`, `make format`).
 line-length = 100
-target-version = "py312"
+target-version = "py311" # of Debian 12, for RISC-V boards
 extend-exclude = ["build"]
 
 [lint]

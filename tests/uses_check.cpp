@@ -1,136 +1,82 @@
-// uses_check.cpp - the header used in ways that upstream's header allows, too: after <complex.h>,
-// which defines a macro I; twice in one file under two names; with functors of the program's own
-// for detail::general_nd(); with the plans themselves, as NumPy does it; for one line that is alone
-// or one of many; and in one program with files that were compiled with other options. Those are
-// linked first, because the linker keeps the first copy of a function.
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (C) 2026 the pocketfft-rvv authors
 //
-//   $CXX -O2 -DOTHER=one_thread -DPOCKETFFT_NO_MULTITHREADING -c uses_check.cpp -o one_thread.o
-//   $CXX -O2 -DOTHER=memalign -DPOCKETFFT_USE_POSIX_MEMALIGN -c uses_check.cpp -o memalign.o
-//   $CXX -O2 -DOTHER=pthreads -DPOCKETFFT_PTHREADS -c uses_check.cpp -o pthreads.o
-//   $CXX -O2 -DOTHER=no_exceptions -DPOCKETFFT_NO_EXCEPTIONS -c uses_check.cpp -o no_exceptions.o
-//   $CXX -O2 -DOTHER=hooks -DPOCKETFFT_THREAD_MAP=program_map -DPOCKETFFT_GET_PLAN=program_plan -c
-//   uses_check.cpp -o hooks.o $CXX -O2 one_thread.o memalign.o pthreads.o no_exceptions.o hooks.o
-//   uses_check.cpp -pthread -o uses_check uses_check        exit status 1 if a result is wrong
+// uses_check.cpp - ways to use the header that upstream's header allows, too:
+//  - after <complex.h>, which defines a macro I;
+//  - twice in one file, under two names;
+//  - with functors of the program's own for detail::general_nd();
+//  - with the plans themselves, as NumPy does it;
+//  - for one line that is alone or one of many;
+//  - in one program with files that were compiled with other options (other_options.cpp). They are
+//    linked first, because the linker keeps the first copy of a function.
 #include <complex.h>
 #ifndef I
 #  define I (1.0if)  // as <complex.h> has it, but not with -std=c++17
 #endif
-#ifdef POCKETFFT_THREAD_MAP
-#  include <functional>
-#  include <memory>
-#  include <thread>
-#  include <vector>
-// A program with threads and plans of its own. As in OpenMP, the caller works, too, and there may
-// be fewer threads than parts.
-static size_t maps = 0, plans = 0;
-template<typename Plan>
-static std::shared_ptr<Plan> POCKETFFT_GET_PLAN(size_t length)
-  {
-  ++plans;
-  return std::make_shared<Plan>(length);
-  }
-static void POCKETFFT_THREAD_MAP(size_t n, const std::function<void(size_t)> &part)
-  {
-  ++maps;
-  std::vector<std::thread> t;
-  for (size_t i = 2; i < n; ++i)
-    t.emplace_back(part, i);
-  part(1);
-  part(0);
-  for (auto &x : t)
-    x.join();
-  }
-#endif
+
 #include "pocketfft_hdronly.h"
-#include <string>
 
-// some transforms of an array of 60 x 250, kind < 5
-static std::vector<double> transform(size_t kind, const std::vector<double> &x, size_t threads)
-  {
-  using namespace pocketfft;
-  typedef std::complex<double> C;
-  const shape_t s{60, 250}, ax{0, 1};
-  const stride_t r{250 * 8, 8}, c{250 * 16, 16}, h{126 * 16, 16};
-  std::vector<double> y(x.size());
-  const C *ci = reinterpret_cast<const C *>(x.data());
-  C *co = reinterpret_cast<C *>(y.data());
-  switch (kind)
-    {
-  case 0: c2c(s, c, c, ax, true, ci, co, 1., threads); break;
-  case 1: r2c(s, r, h, ax, true, x.data(), co, 1., threads); break;
-  case 2: c2r(s, h, r, ax, false, ci, y.data(), 1., threads); break;
-  case 3: dct(s, r, r, ax, 2, x.data(), y.data(), 1., false, threads); break;
-  default: r2r_separable_hartley(s, r, r, ax, x.data(), y.data(), 1., threads);
-    }
-  return y;
-  }
-// The options change classes and shared functions, so that the files must not use each other's:
-// their names in the linker differ.
-#ifdef POCKETFFT_RVV
-#  define TEXT_OF(x) #x
-#  define TEXT(x) TEXT_OF(x)
-static const std::string own_name(TEXT(POCKETFFT_RVV_ABI));
-#else
-static const std::string own_name;
-#endif
-#define DECLARE(other)                                                                \
-  namespace other                                                                     \
-    {                                                                                 \
-  std::vector<double> run(size_t kind, const std::vector<double> &x, size_t threads); \
-  std::string name();                                                                 \
-    }
-DECLARE(one_thread)
-DECLARE(memalign) DECLARE(pthreads) DECLARE(no_exceptions) DECLARE(hooks) namespace hooks
-  {
-  bool used_and_caller_as_before();
-  }
-#ifdef OTHER
-std::vector<double> OTHER::run(size_t kind, const std::vector<double> &x, size_t threads)
-  {
-  return transform(kind, x, threads);
-  }
-std::string OTHER::name() { return own_name; }
-#  ifdef POCKETFFT_THREAD_MAP
-// The caller was a part of several for a while; if it still took itself for one, its next transform
-// would leave out the lines of the others.
-bool hooks::used_and_caller_as_before()
-  {
-  using namespace pocketfft::detail::threading;
-  const size_t before = maps;
-  bool thrown = false;
-  try
-    {
-    thread_map(2, [] { throw 1; });
-    }
-  catch (int)
-    {
-    thrown = true;
-    }
-  return thrown && (plans > 0) && (before > 0) && (maps == before + 1) && (thread_id() == 0) &&
-      (num_threads() == 1);
-  }
-#  endif
-#else
+#include "common.h"
+#include "engine.h"
+#include "transform.h"
 
-#  undef POCKETFFT_HDRONLY_H
-#  undef POCKETFFT_NAMESPACE
-#  define POCKETFFT_NAMESPACE again
-#  include "pocketfft_hdronly.h"
-#  include <cstdio>
-#  include <cstring>
-#  include <set>
-typedef std::vector<size_t> shape;
-typedef std::vector<ptrdiff_t> strides;
+#include "other_options.h"
+
+#undef POCKETFFT_HDRONLY_H
+#undef POCKETFFT_NAMESPACE
+#define POCKETFFT_NAMESPACE second_copy
+#include "pocketfft_hdronly.h"
+
+#include <cstring>
+#include <limits>
+#include <set>
+
+namespace
+  {
+
+using namespace test;
+
+results found;
+
+template<typename T>
+void check_close(const std::vector<T> &got, const std::vector<T> &want, const std::string &what)
+  {
+  found.check_error<T>(relative_rms_error(got.data(), want.data(), want.size()),
+      20 * double(std::numeric_limits<T>::epsilon()), what);
+  }
+
+template<typename T>
+bool same_bits(const T &a, const T &b)
+  {
+  return std::memcmp(&a, &b, sizeof(T)) == 0;
+  }
+
+// ---- functors of the program ----
+
+// Lines of n numbers along one axis of an array without gaps
+struct lines_of_array
+  {
+  size_t n, lines, axis, threads;
+  shape size() const { return axis == 0 ? shape{n, lines} : shape{lines, n}; }
+  size_t place_in_line(size_t i) const { return axis == 0 ? i / lines : i % n; }
+  std::string description() const
+    {
+    return std::to_string(lines) + " lines of " + std::to_string(n) + " along axis " +
+        std::to_string(axis) + ", " + std::to_string(threads) + " threads";
+    }
+  };
+
+using namespace pocketfft::detail;
 
 // A filter along one axis: transform, weights for the frequencies, transform back. The members have
-// the names that the header's own functors use; nevertheless it is not one of them.
-using namespace pocketfft::detail;
+// the names that the header's own functors use, but this is not one of them.
 template<typename T0>
 struct filter
   {
   const std::vector<T0> &weight;
   bool forward, ortho, cosine;
   int type;
+
   template<typename T, size_t vlen>
   void operator()(const multi_iter<vlen> &it, const cndarr<cmplx<T0>> &in, ndarr<cmplx<T0>> &out,
       T *buf, const pocketfft_c<T0> &plan, T0 fct) const
@@ -145,6 +91,7 @@ struct filter
     plan.exec(buf, fct, false);
     copy_output(it, buf, out);
     }
+
   template<typename T, size_t vlen>
   void operator()(const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out, T *buf,
       const pocketfft_r<T0> &plan, T0 fct) const
@@ -156,7 +103,8 @@ struct filter
     plan.exec(buf, fct, false);
     copy_output(it, buf, out);
     }
-  // cosine transforms and weights for their results
+
+  // cosine and sine transforms, and weights for their results
   template<typename Plan, typename T, size_t vlen>
   void operator()(const multi_iter<vlen> &it, const cndarr<T0> &in, ndarr<T0> &out, T *buf,
       const Plan &plan, T0 fct) const
@@ -168,267 +116,367 @@ struct filter
     copy_output(it, buf, out);
     }
   };
-template<typename T0>
-static bool close(const std::vector<T0> &a, const std::vector<T0> &b)
+
+// Element is T or a complex number of pocketfft, Plan a plan of pocketfft for it.
+template<typename Plan, typename Element, typename T>
+std::vector<T> filtered(const lines_of_array &a, const std::vector<T> &x, const filter<T> &f)
   {
-  double e = 0, s = 0;
-  for (size_t i = 0; i < a.size(); ++i)
-    {
-    e += double((a[i] - b[i]) * (a[i] - b[i]));
-    s += double(b[i] * b[i]);
-    }
-  return (s > 0) && (std::sqrt(e / s) < 20 * double(std::numeric_limits<T0>::epsilon()));
-  }
-static int failed = 0;
-static void report(const char *what, const char *type, size_t n, size_t lines, size_t axis, bool ok)
-  {
-  printf("%s %s n %zu lines %zu axis %zu%s\n", what, type, n, lines, axis, ok ? "" : ": FAILED");
-  failed += !ok;
+  const strides step = contiguous(a.size(), sizeof(Element));
+  std::vector<T> y(x.size());
+  cndarr<Element> in(x.data(), a.size(), step);
+  ndarr<Element> out(y.data(), a.size(), step);
+  general_nd<Plan>(in, out, {a.axis}, T(1) / T(a.n), a.threads, f);
+  return y;
   }
 
-template<typename T0>
-static void check(const char *type, size_t n, size_t lines, size_t axis, size_t threads)
+template<typename T>
+void check_complex_filter(const lines_of_array &a, const std::vector<T> &weight)
   {
-  typedef std::complex<T0> C;
-  const shape s = axis == 0 ? shape{n, lines} : shape{lines, n}, ax{axis};
-  const size_t N = n * lines, m = N / s[0];
-  const T0 f = T0(1) / T0(n);
-  const strides sc{ptrdiff_t(m * sizeof(C)), ptrdiff_t(sizeof(C))},
-      sr{ptrdiff_t(m * sizeof(T0)), ptrdiff_t(sizeof(T0))};
-  std::vector<T0> x(2 * N), y(2 * N), z(2 * N), w(n);
-  for (size_t i = 0; i < 2 * N; ++i)
-    x[i] = T0((i * 7919) % 1009) / T0(504) - T0(1);
+  typedef std::complex<T> C;
+  const std::vector<T> x = random_numbers(a.n).numbers<T>(2 * product(a.size()));
+  const strides step = contiguous(a.size(), sizeof(C));
+  const C *const from = reinterpret_cast<const C *>(x.data());
+  std::vector<T> spectrum(x.size()), copy(x.size());
+  C *const s = reinterpret_cast<C *>(spectrum.data());
+
+  second_copy::c2c(a.size(), step, step, {a.axis}, true, from, s, T(1), a.threads);
+  pocketfft::c2c(a.size(), step, step, {a.axis}, true, from, reinterpret_cast<C *>(copy.data()),
+      T(1), a.threads);
+  found.check(copy == spectrum, "two copies of the header: " + a.description());
+
+  for (size_t i = 0; i < x.size() / 2; ++i)
+    s[i] *= weight[a.place_in_line(i)];
+  second_copy::c2c(a.size(), step, step, {a.axis}, false, s, s, T(1) / T(a.n), a.threads);
+  check_close(filtered<pocketfft_c<T>, cmplx<T>>(a, x, {weight, true, false, true, 2}), spectrum,
+      "complex filter: " + a.description());
+  }
+
+template<typename T>
+void check_real_filter(const lines_of_array &a, const std::vector<T> &weight)
+  {
+  const std::vector<T> x = random_numbers(a.n).numbers<T>(product(a.size()));
+  const strides step = contiguous(a.size(), sizeof(T));
+  std::vector<T> y(x.size());
+  second_copy::r2r_fftpack(
+      a.size(), step, step, {a.axis}, true, true, x.data(), y.data(), T(1), a.threads);
+  for (size_t i = 0; i < x.size(); ++i)
+    y[i] *= weight[(a.place_in_line(i) + 1) / 2];
+  second_copy::r2r_fftpack(
+      a.size(), step, step, {a.axis}, false, false, y.data(), y.data(), T(1) / T(a.n), a.threads);
+  check_close(filtered<pocketfft_r<T>, T>(a, x, {weight, true, false, true, 2}), y,
+      "real filter: " + a.description());
+  }
+
+template<typename T>
+void check_cosine_filter(
+    const lines_of_array &a, const std::vector<T> &weight, int type, bool cosine)
+  {
+  const std::vector<T> x = random_numbers(a.n).numbers<T>(product(a.size()));
+  const strides step = contiguous(a.size(), sizeof(T));
+  std::vector<T> want(x.size()), got;
+  const auto call = cosine ? second_copy::dct<T> : second_copy::dst<T>;
+  call(
+      a.size(), step, step, {a.axis}, type, x.data(), want.data(), T(1) / T(a.n), false, a.threads);
+  for (size_t i = 0; i < x.size(); ++i)
+    want[i] *= weight[a.place_in_line(i)];
+  const filter<T> f{weight, true, false, cosine, type};
+  if (type == 4)
+    got = filtered<T_dcst4<T>, T>(a, x, f);
+  else if (type != 1)
+    got = filtered<T_dcst23<T>, T>(a, x, f);
+  else if (cosine)
+    got = filtered<T_dct1<T>, T>(a, x, f);
+  else
+    got = filtered<T_dst1<T>, T>(a, x, f);
+  check_close(got, want,
+      std::string(cosine ? "cosine" : "sine") + " filter of type " + std::to_string(type) + ": " +
+          a.description());
+  }
+
+template<typename T>
+void check_filters(const lines_of_array &a)
+  {
+  std::vector<T> weight(a.n);
+  for (size_t k = 0; k < a.n; ++k)
+    weight[k] = T(1) / T(1 + std::min(k, a.n - k));
+  check_complex_filter(a, weight);
+  check_real_filter(a, weight);
+  for (int type = 1; type <= 4; ++type)
+    for (const bool cosine : {true, false})
+      check_cosine_filter(a, weight, type, cosine);
+  }
+
+// ---- plans ----
+
+std::complex<double> root(size_t t, size_t n, bool forward)
+  {
+  const double pi = 3.141592653589793238462643383279502884;
+  return std::polar(1., (forward ? -2 : 2) * pi * double(t % n) / double(n));
+  }
+
+// Element k of a transform, by the definition
+template<typename T>
+std::complex<double> element(const std::vector<cmplx<T>> &x, size_t k, bool forward)
+  {
+  std::complex<double> sum = 0;
+  for (size_t j = 0; j < x.size(); ++j)
+    sum += std::complex<double>(double(x[j].r), double(x[j].i)) * root(j * k, x.size(), forward);
+  return sum;
+  }
+
+// The spectrum of a real line in the order of pocketfft_r: re X[0], re X[1], im X[1], re X[2], ...
+template<typename T>
+std::vector<T> packed_spectrum(const std::vector<T> &x, T factor)
+  {
+  const size_t n = x.size();
+  std::vector<cmplx<T>> line(n);
+  for (size_t j = 0; j < n; ++j)
+    line[j].Set(x[j], T(0));
+  std::vector<T> y;
+  for (size_t k = 0; 2 * k <= n; ++k)
+    {
+    const std::complex<double> value = element(line, k, true) * double(factor);
+    y.push_back(T(value.real()));
+    if ((k > 0) && (2 * k < n)) y.push_back(T(value.imag()));
+    }
+  return y;
+  }
+
+// The real line whose spectrum x is, in that order, without the factor 1/n
+template<typename T>
+std::vector<T> line_of_packed_spectrum(const std::vector<T> &x, T factor)
+  {
+  const size_t n = x.size();
+  std::vector<cmplx<T>> spectrum(n);
   for (size_t k = 0; k < n; ++k)
-    w[k] = T0(1) / T0(1 + std::min(k, n - k));
-  const auto cplx = [](std::vector<T0> &v) { return reinterpret_cast<C *>(v.data()); };
-  const auto freq = [&](size_t i) { return axis == 0 ? i / lines : i % n; };
-
-  again::c2c(s, sc, sc, ax, true, cplx(x), cplx(z), T0(1), threads);
-  for (size_t i = 0; i < N; ++i)
-    cplx(z)[i] *= w[freq(i)];
-  again::c2c(s, sc, sc, ax, false, cplx(z), cplx(z), f, threads);
     {
-    cndarr<cmplx<T0>> in(x.data(), s, sc);
-    ndarr<cmplx<T0>> out(y.data(), s, sc);
-    general_nd<pocketfft_c<T0>>(in, out, ax, f, threads, filter<T0>{w, true, false, true, 2});
+    const size_t m = std::min(k, n - k);  // X[n-k] = conj X[k]
+    const T im = (m == 0) || (2 * m == n) ? T(0) : x[2 * m];
+    spectrum[k].Set(m == 0 ? x[0] : x[2 * m - 1], k <= n - k ? im : -im);
     }
-  report("complex filter", type, n, lines, axis, close(y, z));
-  pocketfft::c2c(s, sc, sc, ax, true, cplx(x), cplx(y), T0(1), threads);
-  again::c2c(s, sc, sc, ax, true, cplx(x), cplx(z), T0(1), threads);
-  report("two copies", type, n, lines, axis, y == z);
-
-  x.resize(N);
-  y.assign(N, T0(0));
-  z.assign(N, T0(0));
-  again::r2r_fftpack(s, sr, sr, ax, true, true, x.data(), z.data(), T0(1), threads);
-  for (size_t i = 0; i < N; ++i)
-    z[i] *= w[(freq(i) + 1) / 2];
-  again::r2r_fftpack(s, sr, sr, ax, false, false, z.data(), z.data(), f, threads);
-    {
-    cndarr<T0> in(x.data(), s, sr);
-    ndarr<T0> out(y.data(), s, sr);
-    general_nd<pocketfft_r<T0>>(in, out, ax, f, threads, filter<T0>{w, true, false, true, 2});
-    }
-  report("real filter", type, n, lines, axis, close(y, z));
-
-  for (int t = 1; t <= 4; ++t)
-    {
-    again::dct(s, sr, sr, ax, t, x.data(), z.data(), f, false, threads);
-    for (size_t i = 0; i < N; ++i)
-      z[i] *= w[freq(i)];
-    cndarr<T0> in(x.data(), s, sr);
-    ndarr<T0> out(y.data(), s, sr);
-    const filter<T0> g{w, true, false, true, t};
-    if (t == 1)
-      general_nd<T_dct1<T0>>(in, out, ax, f, threads, g);
-    else if (t == 4)
-      general_nd<T_dcst4<T0>>(in, out, ax, f, threads, g);
-    else
-      general_nd<T_dcst23<T0>>(in, out, ax, f, threads, g);
-    report("cosine filter", type, n, lines, axis, close(y, z));
-    again::dst(s, sr, sr, ax, t, x.data(), z.data(), f, false, threads);
-    for (size_t i = 0; i < N; ++i)
-      z[i] *= w[freq(i)];
-    const filter<T0> h{w, true, false, false, t};
-    if (t == 1)
-      general_nd<T_dst1<T0>>(in, out, ax, f, threads, h);
-    else if (t == 4)
-      general_nd<T_dcst4<T0>>(in, out, ax, f, threads, h);
-    else
-      general_nd<T_dcst23<T0>>(in, out, ax, f, threads, h);
-    report("sine filter", type, n, lines, axis, close(y, z));
-    }
+  std::vector<T> y(n);
+  for (size_t j = 0; j < n; ++j)
+    y[j] = T(element(spectrum, j, false).real() * double(factor));
+  return y;
   }
-// The plans themselves, with a factor, against the sum that defines the transform
-template<typename T0>
-static void check_plan(const char *type, size_t n)
+
+template<typename T>
+void check_plans(size_t n)
   {
-  const pocketfft_c<T0> pc(n);
-  const pocketfft_r<T0> pr(n);
-  const T0 f = T0(-0.75);
-  for (int forward = 0; forward < 2; ++forward)
+  const T factor = T(-0.75);
+  const std::vector<T> x = random_numbers(n).numbers<T>(2 * n);
+  const std::vector<T> line(x.begin(), x.begin() + ptrdiff_t(n));
+  const pocketfft_c<T> complex_plan(n);
+  const pocketfft_r<T> real_plan(n);
+  for (const bool forward : {true, false})
     {
-    std::vector<cmplx<T0>> c(n);
-    std::vector<T0> r(n), got, want, half;
-    for (size_t i = 0; i < n; ++i)
-      {
-      r[i] = T0((i * 7919 + 3) % 1009) / T0(504) - T0(1);
-      c[i].Set(r[i], T0((i * 31 + 7) % 1013) / T0(506) - T0(1));
-      }
+    const std::string what = std::string(type_name<T>()) + " plan of " + std::to_string(n) +
+        (forward ? " points, forward" : " points, backward");
+    std::vector<cmplx<T>> z(n);
+    for (size_t j = 0; j < n; ++j)
+      z[j].Set(x[2 * j], x[2 * j + 1]);
+    std::vector<T> want, got;
     for (size_t k = 0; k < n; ++k)
       {
-      std::complex<double> u(0), v(0);  // u: of c, v: of r or of the spectrum in r
-      for (size_t i = 0; i < n; ++i)
-        {
-        const double a =
-            2 * 3.141592653589793238 * double(i * k % n) / double(n) * (forward ? -1 : 1);
-        const std::complex<double> e(std::cos(a), std::sin(a));
-        u += std::complex<double>(double(c[i].r), double(c[i].i)) * e;
-        if (forward)
-          v += double(r[i]) * e;
-        else if (i == 0)
-          v += double(r[0]);
-        else if (2 * i < n)
-          v += 2 * (std::complex<double>(double(r[2 * i - 1]), double(r[2 * i])) * e).real();
-        else if (2 * i == n)
-          v += double(r[n - 1]) * e.real();
-        }
-      want.push_back(T0(u.real() * double(f)));
-      want.push_back(T0(u.imag() * double(f)));
-      if (!forward)
-        half.push_back(T0(v.real() * double(f)));
-      else if (2 * k <= n)
-        {
-        half.push_back(T0(v.real() * double(f)));
-        if ((k > 0) && (2 * k < n)) half.push_back(T0(v.imag() * double(f)));
-        }
+      const std::complex<double> value = element(z, k, forward) * double(factor);
+      want.insert(want.end(), {T(value.real()), T(value.imag())});
       }
-    pc.exec(c.data(), f, forward != 0);
-    pr.exec(r.data(), f, forward != 0);
-    for (const auto &z : c)
-      {
-      got.push_back(z.r);
-      got.push_back(z.i);
-      }
-    report("complex plan", type, n, 1, 0, close(got, want));
-    report("real plan", type, n, 1, 0, close(r, half));
+    complex_plan.exec(z.data(), factor, forward);
+    for (const cmplx<T> &value : z)
+      got.insert(got.end(), {value.r, value.i});
+    check_close(got, want, "complex " + what);
+
+    got = line;
+    real_plan.exec(got.data(), factor, forward);
+    want = forward ? packed_spectrum(line, factor) : line_of_packed_spectrum(line, factor);
+    check_close(got, want, "real " + what);
     }
   }
+
+// ---- a line alone and the same line among others ----
+
 // X[0], the sum of a line, has the same bits whether the line is alone or one of many, in rows or
-// in columns (not in transforms back to real numbers, not if a prime factor above 11 divides a
-// length that is not a prime, and not for long lines, which are transformed as a matrix if they are
-// alone: there one line may use another algorithm than many). NumPy's tests need that: they compare
-// arrays in different orders, and a last bit that differs between such sums exceeds their tolerance
-// where later sums cancel.
-template<typename T0>
-static void check_alone(const char *type, size_t n)
+// in columns. NumPy's tests need that: they compare arrays in different orders, and where later
+// sums cancel, a last bit that differs exceeds their tolerance. (It does not hold for transforms
+// back to real numbers, for a prime factor above 11 of a length that is not a prime, and for long
+// lines, which are transformed as a matrix if they are alone.)
+template<typename T>
+class sums_of_lines
   {
-  typedef std::complex<T0> C;
-  const size_t all = 64, h = n / 2 + 1;
-  const T0 f = T0(1) / T0(3);  // vectors of 1,024 bits hold 32 float: 16 lines are few, 64 many
-  const ptrdiff_t c = sizeof(C), r = sizeof(T0), l = all, sn = ptrdiff_t(n), sh = ptrdiff_t(h);
-  std::vector<C> x(n * all), xt(n * all), rows(n * all), cols(n * all), one(n), alone(all);
-  std::vector<T0> y(n * all), yt(n * all);
-  for (size_t i = 0; i < n; ++i)
-    for (size_t j = 0; j < all; ++j)
-      {
-      x[j * n + i] = xt[i * all + j] = C(T0(((j * n + i) * 7919 + 13) % 1009) / T0(1009),
-          T0(((j * n + i) * 31 + 7) % 1013) / T0(1013));
-      y[j * n + i] = yt[i * all + j] = x[j * n + i].real();
-      }
-  const auto same = [](const C &a, const C &b) { return std::memcmp(&a, &b, sizeof(C)) == 0; };
-  const pocketfft_c<T0> plan(n);
-  for (int kind = 0; kind < 3; ++kind)  // backward, forward, real
+  typedef std::complex<T> C;
+  static const size_t all = 64;  // registers of 1,024 bits hold 32 float: 16 lines are few, 64 many
+  const size_t n;
+  const T factor = T(1) / T(3);
+  std::vector<C> rows, columns;  // the same lines; of real numbers: their real parts
+  std::vector<T> real_rows, real_columns;
+
+  // X[0] of a line that is alone
+  C alone(size_t line, transform t) const
     {
-    bool plans = true;
-    for (size_t j = 0; j < all; j += 3)
-      {
-      if (kind < 2)
-        pocketfft::c2c(
-            shape{n}, strides{c}, strides{c}, shape{0}, kind == 1, &x[j * n], one.data(), f);
-      else
-        pocketfft::r2c(shape{n}, strides{r}, strides{c}, shape{0}, true, &y[j * n], one.data(), f);
-      alone[j] = one[0];
-      if (kind == 2) continue;
-      std::vector<cmplx<T0>> z(n);
-      for (size_t i = 0; i < n; ++i)
-        z[i].Set(x[j * n + i].real(), x[j * n + i].imag());
-      plan.exec(z.data(), f, kind == 1);
-      plans = plans && same(C(z[0].r, z[0].i), one[0]);
-      }
-    for (size_t lines : {size_t(16), all})
-      {
-      if (kind < 2)
+    t.size = {n};
+    t.axes = {0};
+    std::vector<C> y(n);
+    const void *const x = t.what == kind::c2c ? static_cast<const void *>(&rows[line * n])
+                                              : static_cast<const void *>(&real_rows[line * n]);
+    const size_t bytes = t.input_numbers() * sizeof(T);
+    apply<T>(t, contiguous(t.size, bytes), contiguous(t.size, sizeof(C)), x, y.data());
+    return y[0];
+    }
+
+  // the same by a plan
+  C by_plan(size_t line, bool forward) const
+    {
+    std::vector<cmplx<T>> z(n);
+    for (size_t j = 0; j < n; ++j)
+      z[j].Set(rows[line * n + j].real(), rows[line * n + j].imag());
+    pocketfft_c<T>(n).exec(z.data(), factor, forward);
+    return {z[0].r, z[0].i};
+    }
+
+  // X[0] of all lines, transformed in one call
+  std::vector<C> together(size_t lines, bool in_columns, transform t) const
+    {
+    t.size = in_columns ? shape{n, lines} : shape{lines, n};
+    t.axes = {size_t(in_columns ? 0 : 1)};
+    const bool real = t.what == kind::r2c;
+    const void *const x = in_columns
+        ? (real ? static_cast<const void *>(real_columns.data()) : columns.data())
+        : (real ? static_cast<const void *>(real_rows.data()) : rows.data());
+    // the arrays hold `all` lines, of which only the first ones are transformed
+    const size_t bytes = t.input_numbers() * sizeof(T);
+    const strides in = contiguous(in_columns ? shape{n, all} : shape{all, n}, bytes);
+    const strides out = contiguous(t.output_shape(), sizeof(C));
+    std::vector<C> y(product(t.output_shape())), sums(lines);
+    apply<T>(t, in, out, x, y.data());
+    for (size_t line = 0; line < lines; ++line)
+      sums[line] = y[in_columns ? line : line * t.output_shape()[1]];
+    return sums;
+    }
+
+  public:
+  explicit sums_of_lines(size_t length)
+      : n(length), rows(n * all), columns(n * all), real_rows(n * all), real_columns(n * all)
+    {
+    random_numbers rng(n);
+    for (size_t line = 0; line < all; ++line)
+      for (size_t j = 0; j < n; ++j)
         {
-        pocketfft::c2c(shape{lines, n}, strides{sn * c, c}, strides{sn * c, c}, shape{1}, kind == 1,
-            x.data(), rows.data(), f);
-        pocketfft::c2c(shape{n, lines}, strides{l * c, c}, strides{l * c, c}, shape{0}, kind == 1,
-            xt.data(), cols.data(), f);
+        const C value(T(rng.uniform() + 1), T(rng.uniform() + 1));
+        rows[line * n + j] = columns[j * all + line] = value;
+        real_rows[line * n + j] = real_columns[j * all + line] = value.real();
         }
-      else
+    }
+
+  void check(kind what, bool forward) const
+    {
+    transform t;
+    t.what = what;
+    t.forward = forward;
+    t.factor = double(factor);
+    for (const size_t lines : sizes{16, all})
+      {
+      const std::vector<C> in_rows = together(lines, false, t),
+                           in_columns = together(lines, true, t);
+      bool same = true;
+      for (size_t line = 0; line < lines; line += 3)
         {
-        pocketfft::r2c(shape{lines, n}, strides{sn * r, r}, strides{sh * c, c}, shape{1}, true,
-            y.data(), rows.data(), f);
-        pocketfft::r2c(shape{n, lines}, strides{l * r, r}, strides{l * c, c}, shape{0}, true,
-            yt.data(), cols.data(), f);
+        const C want = alone(line, t);
+        same = same && same_bits(in_rows[line], want) && same_bits(in_columns[line], want);
+        if (what == kind::c2c) same = same && same_bits(by_plan(line, forward), want);
         }
-      bool ok = plans;
-      for (size_t j = 0; j < lines; j += 3)
-        ok = ok && same(rows[j * (kind < 2 ? n : h)], alone[j]) && same(cols[j], alone[j]);
-      const char *const names[3] = {"alone or in a batch, backward", "alone or in a batch, forward",
-          "alone or in a batch, real"};
-      report(names[kind], type, n, lines, 0, ok);
+      found.check(same,
+          std::string(type_name<T>()) + " X[0] of a line of " + std::to_string(n) +
+              " points, alone and among " + std::to_string(lines));
       }
     }
+  };
+
+template<typename T>
+void check_sums(size_t n)
+  {
+  const sums_of_lines<T> lines(n);
+  lines.check(kind::c2c, true);
+  lines.check(kind::c2c, false);
+  lines.check(kind::r2c, true);
   }
+
+// Whether n is a prime or has no prime factor above 11
+bool has_equal_sums(size_t n)
+  {
+  size_t rest = n, divisor = 2;
+  for (const size_t factor : sizes{2, 3, 5, 7, 11})
+    while (rest % factor == 0)
+      rest /= factor;
+  while ((divisor < n) && (n % divisor != 0))
+    ++divisor;
+  return (rest == 1) || (divisor >= n);
+  }
+
+// ---- files with other options ----
+
+const other_file *const other_files[] = {&one_thread, &memalign, &pthreads, &no_exceptions,
+    &plan_cache, &own_plans, &own_threads_and_plans};
+
+void check_other_files()
+  {
+  transform t;
+  t.size = {60, 250};
+  t.axes = {0, 1};
+  for (const kind what : {kind::c2c, kind::r2c, kind::c2r, kind::dct, kind::hartley})
+    {
+    t.what = what;
+    t.forward = what != kind::c2r;
+    t.threads = 1;
+    const std::vector<double> x =
+        random_numbers(1).numbers<double>(product(t.input_shape()) * t.input_numbers());
+    const std::vector<double> want = apply<double>(t, x);
+    for (const size_t threads : sizes{4, 1})
+      {
+      t.threads = threads;
+      for (const other_file *file : other_files)
+        found.check(file->apply(t, x) == want,
+            std::string("a file with other options, ") + file->options + ": " + t.description());
+      }
+    }
+  found.check(hooks_are_used_and_caller_is_free(), "threads and plans of the program");
+  }
+
+// The options change classes and shared functions. So files with different options must not use
+// each other's: the namespaces of their engines have different names.
+void check_names()
+  {
+  const std::string own = POCKETFFT_RVV_ABI_TEXT;
+  if (own.empty()) return;
+  std::set<std::string> names{own};
+  for (const other_file *file : other_files)
+    found.check(names.insert(file->name_of_engine()).second,
+        std::string("the engine has the same name with other options: ") + file->options);
+  }
+
+  }  // namespace
+
 int main()
   {
   for (size_t n = 1; n <= 200; ++n)
-    {
-    size_t rest = n, d = 2;
-    for (size_t p : {size_t(2), size_t(3), size_t(5), size_t(7), size_t(11)})
-      while (rest % p == 0)
-        rest /= p;
-    while (n % d && d < n)
-      ++d;
-    if (rest == 1 || d == n)
+    if (has_equal_sums(n))
       {
-      check_alone<double>("double", n);
-      check_alone<float>("float", n);
+      check_sums<double>(n);
+      check_sums<float>(n);
       }
-    }
-  for (size_t threads = 1; threads < 4; threads += 2)
-    for (size_t axis = 0; axis < 2; ++axis)
-      for (size_t n : {size_t(5), size_t(16), size_t(45), size_t(100), size_t(202)})
-        for (size_t lines : {size_t(1), size_t(7), size_t(40)})
+  for (const size_t threads : sizes{1, 3})
+    for (const size_t axis : sizes{0, 1})
+      for (const size_t n : sizes{5, 16, 45, 100, 202})
+        for (const size_t lines : sizes{1, 7, 40})
           {
-          check<double>("double", n, lines, axis, threads);
-          check<float>("float", n, lines, axis, threads);
+          check_filters<double>({n, lines, axis, threads});
+          check_filters<float>({n, lines, axis, threads});
           }
   for (size_t n = 1; n <= 70; ++n)
     {
-    check_plan<double>("double", n);
-    check_plan<float>("float", n);
+    check_plans<double>(n);
+    check_plans<float>(n);
     }
-  std::vector<double> x(2 * 60 * 250);
-  for (size_t i = 0; i < x.size(); ++i)
-    x[i] = double((i * 7919) % 1009) / 504 - 1;
-  for (size_t kind = 0; kind < 5; ++kind)
-    {
-    const std::vector<double> one = transform(kind, x, 1);
-    const bool ok = (transform(kind, x, 4) == one) && (one_thread::run(kind, x, 4) == one) &&
-        (memalign::run(kind, x, 4) == one) && (pthreads::run(kind, x, 4) == one) &&
-        (no_exceptions::run(kind, x, 4) == one) && (hooks::run(kind, x, 4) == one) &&
-        (hooks::run(kind, x, 1) == one) && hooks::used_and_caller_as_before();
-    printf("files with other options, kind %zu%s\n", kind, ok ? "" : ": FAILED");
-    failed += !ok;
-    }
-  const std::set<std::string> names{own_name, one_thread::name(), memalign::name(),
-      pthreads::name(), no_exceptions::name(), hooks::name()};
-  const bool ok = own_name.empty() || (names.size() == 6);
-  printf("files with other options have other names%s\n", ok ? "" : ": FAILED");
-  failed += !ok;
-  printf("%d failed\n", failed);
-  return failed != 0;
+  check_other_files();
+  check_names();
+  return found.summary(code_in_use());
   }
-#endif

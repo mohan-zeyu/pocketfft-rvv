@@ -1,343 +1,459 @@
-// calls.cpp - pocketfft called the way its users call it, one kind of call per run, repeated.
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (C) 2026 the pocketfft-rvv authors
+// The section "NumPy" has loops of numpy/fft/_pocketfft_umath.cpp (NumPy 2.5):
+// Copyright (C) 2004-2018 Max-Planck-Society, author Martin Reinecke
+// Copyright (c) 2005-2025, NumPy Developers
+// THIRD_PARTY.md has the terms of both, which are those of the BSD-3-Clause licence.
 //
-//   calls <case> <float|double> <shape> <axes> <repetitions> [time]        shape, axes:
-//   comma-separated, e.g. 64,1024 1
+// calls.cpp - pocketfft called the way NumPy, PyTorch and SciPy call it: one kind of call,
+// repeated.
 //
-//   numpy-fft numpy-ifft numpy-rfft numpy-irfft   one axis: the loops of
-//   numpy/fft/_pocketfft_umath.cpp (NumPy 2.5), which numpy.fft
-//                                                 calls once per call and axis: a plan per call,
-//                                                 then line by line, or all lines at once if there
-//                                                 are at least VLEN<T>::val of them. shape is that
-//                                                 of the real or full complex array. The inner loop
-//                                                 runs over the last other axis, as in a ufunc.
-//   torch-c2c torch-r2c torch-c2r                 the public functions with the whole shape:
-//   aten/src/ATen/native/mkl/SpectralOps.cpp torch-istft                                   the
-//   inverse transform inside torch.istft: frames are the fast axis of the spectrum dct2 dct3 dct4
-//   dst2 ...                       scipy.fft up to version 1.17 with norm="ortho" fftpack
-//   scipy.fftpack.rfft: spectra in the order of FFTPACK plan-c2c plan-r2c plan-c2r one line in
-//   place with a plan built once (the kernel alone)
+//   calls <function> <float|double> <shape> <axes> <repetitions> [time]
 //
-// Compile with -DPOCKETFFT_CACHE_SIZE=16 for SciPy; NumPy and PyTorch build a plan in every call.
-// Prints a hash of the result and, with "time", the nanoseconds per repetition (for real machines:
-// bench/board.py).
+// Shape and axes are numbers with commas, for example 64,1024 1. The shape is that of the real or
+// of the full complex array. The functions:
+//
+//   numpy-fft, -ifft, -rfft, -irfft   one axis. For each index of the other axes but the last one,
+//                                     NumPy makes a plan and transforms line by line or, if there
+//                                     are at least VLEN<T>::val lines, all lines in one call.
+//   torch-c2c, -r2c, -c2r             the public functions with the whole shape
+//   torch-istft                       the transform inside torch.istft: in the spectrum, the frames
+//                                     are the fast axis
+//   dct1 to dct4, dst1 to dst4        scipy.fft up to version 1.17 with norm="ortho"
+//   fftpack                           scipy.fftpack.rfft: the spectrum in the order of FFTPACK
+//   plan-c2c, -r2c, -c2r              one line in place with a plan that exists
+//
+// NumPy and PyTorch make a plan in every call. SciPy keeps 16: for its functions, compile with
+// -DPOCKETFFT_CACHE_SIZE=16.
+//
+// The output is a hash of the result and, with "time", the nanoseconds of a repetition.
 #define POCKETFFT_NO_MULTITHREADING
 #include "pocketfft_hdronly.h"
+
+#include "../tests/common.h"
+
 #include <chrono>
-#include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <string>
-using namespace pocketfft;
 
-static uint64_t seed = 88172645463325252ull;
-static double rnd()
+namespace
   {
-  seed ^= seed << 13;
-  seed ^= seed >> 7;
-  seed ^= seed << 17;
-  return double(seed >> 11) / 9007199254740992.0 - 0.5;
-  }
-template<typename T>
-static std::vector<T> random_numbers(size_t n)
-  {
-  std::vector<T> v(n);
-  for (auto &x : v)
-    x = T(rnd());
-  return v;
-  }
-template<typename T>
-static void print_hash(const std::vector<T> &v)
-  {
-  double s = 0;
-  for (size_t i = 0; i < v.size(); ++i)
-    s += double(v[i]) * double(1 + i % 7);
-  uint64_t u;
-  std::memcpy(&u, &s, 8);
-  printf("%016lx\n", (unsigned long)u);
-  }
-static stride_t contiguous(const shape_t &s, size_t el)
-  {
-  stride_t r(s.size());
-  ptrdiff_t q = ptrdiff_t(el);
-  for (size_t i = s.size(); i-- > 0;)
-    {
-    r[i] = q;
-    q *= ptrdiff_t(s[i]);
-    }
-  return r;
-  }
-static size_t product(const shape_t &s)
-  {
-  size_t p = 1;
-  for (auto v : s)
-    p *= v;
-  return p;
-  }
-static double now()
-  {
-  return std::chrono::duration<double, std::nano>(
-      std::chrono::steady_clock::now().time_since_epoch())
-      .count();
-  }
-static bool timed;
-static void print_time(double begin, long reps)
-  {
-  if (timed) printf("%.1f ns\n", (now() - begin) / double(reps));
-  }
 
-// ---- the loops of numpy/fft/_pocketfft_umath.cpp (Copyright (c) NumPy Developers, BSD-3-Clause),
-// without the ufunc plumbing -------------
-typedef ptrdiff_t npy_intp;
-template<typename T>
-static inline void copy_input(char *in, npy_intp step_in, size_t nin, T buff[], size_t n)
+using std::ptrdiff_t;
+using std::size_t;
+using test::contiguous;
+using test::product;
+using test::shape;
+using test::strides;
+namespace detail = pocketfft::detail;
+
+// ---- NumPy ----
+//
+// The loops of _pocketfft_umath.cpp for lines along one axis, without the interface of a ufunc.
+
+struct inner_loop
   {
-  size_t ncopy = nin <= n ? nin : n, i;
-  char *ip = in;
-  for (i = 0; i < ncopy; i++, ip += step_in)
-    buff[i] = *(T *)ip;
-  for (; i < n; i++)
-    buff[i] = 0;
-  }
-template<typename T>
-static inline void copy_output(T buff[], char *out, npy_intp step_out, size_t n)
-  {
-  char *op = out;
-  for (size_t i = 0; i < n; i++, op += step_out)
-    *(T *)op = buff[i];
-  }
-struct loop
-  {
-  char *ip, *op;
-  size_t n_outer;
-  npy_intp si, so, step_in, step_out;
+  const char *in;
+  char *out;
+  size_t lines;
+  ptrdiff_t next_line_in, next_line_out;  // bytes from one line to the next one
+  ptrdiff_t step_in, step_out;            // bytes from one element of a line to the next one
   };
+
 template<typename T>
-static bool batch(const loop &l)
+void copy_input(const char *in, ptrdiff_t step, size_t available, T *buffer, size_t n)
   {
-  constexpr auto vlen = detail::VLEN<T>::val;
-  return (vlen > 1) && (l.n_outer >= vlen);
+  const size_t copied = available <= n ? available : n;
+  size_t i = 0;
+  for (; i < copied; ++i, in += step)
+    buffer[i] = *reinterpret_cast<const T *>(in);
+  for (; i < n; ++i)
+    buffer[i] = 0;
   }
+
 template<typename T>
-__attribute__((noinline)) static void fft_loop(loop l, size_t n, bool direction, T fct)
+void copy_output(const T *buffer, char *out, ptrdiff_t step, size_t n)
   {
-#ifndef POCKETFFT_NO_VECTORS
-  if (batch<T>(l))
+  for (size_t i = 0; i < n; ++i, out += step)
+    *reinterpret_cast<T *>(out) = buffer[i];
+  }
+
+// Whether NumPy hands over all lines in one call: only if there are vectors, and a vector of lines
+template<typename T>
+bool in_one_call(size_t lines)
+  {
+#ifdef POCKETFFT_NO_VECTORS
+  constexpr size_t lanes = 1;
+#else
+  constexpr size_t lanes = detail::VLEN<T>::val;
+#endif
+  return (lanes > 1) && (lines >= lanes);
+  }
+
+template<typename T>
+__attribute__((noinline)) void fft_loop(inner_loop l, size_t n, bool forward, T factor)
+  {
+  typedef std::complex<T> C;
+  if (in_one_call<T>(l.lines))
     {
-    c2c({l.n_outer, n}, {l.si, l.step_in}, {l.so, l.step_out}, {1}, direction,
-        (std::complex<T> *)l.ip, (std::complex<T> *)l.op, fct);
+    pocketfft::c2c<T>({l.lines, n}, {l.next_line_in, l.step_in}, {l.next_line_out, l.step_out}, {1},
+        forward, reinterpret_cast<const C *>(l.in), reinterpret_cast<C *>(l.out), factor);
     return;
     }
-#endif
-  auto plan = detail::get_plan<detail::pocketfft_c<T>>(n);
-  auto buffered = (l.step_out != sizeof(std::complex<T>));
-  detail::arr<std::complex<T>> buff(buffered ? n : 0);
-  for (size_t i = 0; i < l.n_outer; i++, l.ip += l.si, l.op += l.so)
+  const auto plan = detail::get_plan<detail::pocketfft_c<T>>(n);
+  const bool buffered = l.step_out != sizeof(C);
+  detail::arr<C> buffer(buffered ? n : 0);
+  for (size_t i = 0; i < l.lines; ++i, l.in += l.next_line_in, l.out += l.next_line_out)
     {
-    std::complex<T> *op_or_buff = buffered ? buff.data() : (std::complex<T> *)l.op;
-    if (l.ip != (char *)op_or_buff) copy_input(l.ip, l.step_in, n, op_or_buff, n);
-    plan->exec((detail::cmplx<T> *)op_or_buff, fct, direction);
-    if (buffered) copy_output(op_or_buff, l.op, l.step_out, n);
+    C *const line = buffered ? buffer.data() : reinterpret_cast<C *>(l.out);
+    if (l.in != reinterpret_cast<char *>(line)) copy_input(l.in, l.step_in, n, line, n);
+    plan->exec(reinterpret_cast<detail::cmplx<T> *>(line), factor, forward);
+    if (buffered) copy_output(line, l.out, l.step_out, n);
     }
   }
+
 template<typename T>
-__attribute__((noinline)) static void rfft_loop(loop l, size_t npts, T fct)
+__attribute__((noinline)) void rfft_loop(inner_loop l, size_t n, T factor)
   {
-  const size_t nout = npts / 2 + 1;
-#ifndef POCKETFFT_NO_VECTORS
-  if (batch<T>(l))
+  typedef std::complex<T> C;
+  const size_t spectrum = n / 2 + 1;
+  if (in_one_call<T>(l.lines))
     {
-    r2c({l.n_outer, npts}, {l.si, l.step_in}, {l.so, l.step_out}, 1, FORWARD, (T *)l.ip,
-        (std::complex<T> *)l.op, fct);
+    pocketfft::r2c<T>({l.lines, n}, {l.next_line_in, l.step_in}, {l.next_line_out, l.step_out}, 1,
+        true, reinterpret_cast<const T *>(l.in), reinterpret_cast<C *>(l.out), factor);
     return;
     }
-#endif
-  auto plan = detail::get_plan<detail::pocketfft_r<T>>(npts);
-  auto buffered = (l.step_out != sizeof(std::complex<T>));
-  detail::arr<std::complex<T>> buff(buffered ? nout : 0);
-  for (size_t i = 0; i < l.n_outer; i++, l.ip += l.si, l.op += l.so)
+  const auto plan = detail::get_plan<detail::pocketfft_r<T>>(n);
+  const bool buffered = l.step_out != sizeof(C);
+  detail::arr<C> buffer(buffered ? spectrum : 0);
+  for (size_t i = 0; i < l.lines; ++i, l.in += l.next_line_in, l.out += l.next_line_out)
     {
-    std::complex<T> *op_or_buff = buffered ? buff.data() : (std::complex<T> *)l.op;
-    copy_input(l.ip, l.step_in, npts, &((T *)op_or_buff)[1], nout * 2 - 1);
-    plan->exec(&((T *)op_or_buff)[1], fct, FORWARD);
-    op_or_buff[0] = op_or_buff[0].imag();
-    if (buffered) copy_output(op_or_buff, l.op, l.step_out, nout);
+    C *const line = buffered ? buffer.data() : reinterpret_cast<C *>(l.out);
+    T *const numbers = reinterpret_cast<T *>(line) + 1;  // re X[0], re X[1], im X[1], ...
+    copy_input(l.in, l.step_in, n, numbers, 2 * spectrum - 1);
+    plan->exec(numbers, factor, true);
+    line[0] = line[0].imag();
+    if (buffered) copy_output(line, l.out, l.step_out, spectrum);
     }
   }
+
 template<typename T>
-__attribute__((noinline)) static void irfft_loop(loop l, size_t npts, T fct)
+__attribute__((noinline)) void irfft_loop(inner_loop l, size_t n, T factor)
   {
-  const size_t nin = npts / 2 + 1;
-#ifndef POCKETFFT_NO_VECTORS
-  if (batch<T>(l))
+  typedef std::complex<T> C;
+  const size_t spectrum = n / 2 + 1;
+  if (in_one_call<T>(l.lines))
     {
-    c2r({l.n_outer, npts}, {l.si, l.step_in}, {l.so, l.step_out}, 1, BACKWARD,
-        (std::complex<T> *)l.ip, (T *)l.op, fct);
+    pocketfft::c2r<T>({l.lines, n}, {l.next_line_in, l.step_in}, {l.next_line_out, l.step_out}, 1,
+        false, reinterpret_cast<const C *>(l.in), reinterpret_cast<T *>(l.out), factor);
     return;
     }
-#endif
-  auto plan = detail::get_plan<detail::pocketfft_r<T>>(npts);
-  auto buffered = (l.step_out != sizeof(T));
-  detail::arr<T> buff(buffered ? npts : 0);
-  for (size_t i = 0; i < l.n_outer; i++, l.ip += l.si, l.op += l.so)
+  const auto plan = detail::get_plan<detail::pocketfft_r<T>>(n);
+  const bool buffered = l.step_out != sizeof(T);
+  detail::arr<T> buffer(buffered ? n : 0);
+  for (size_t i = 0; i < l.lines; ++i, l.in += l.next_line_in, l.out += l.next_line_out)
     {
-    T *op_or_buff = buffered ? buff.data() : (T *)l.op;
-    op_or_buff[0] = ((T *)l.ip)[0];
-    if (npts > 1)
+    T *const line = buffered ? buffer.data() : reinterpret_cast<T *>(l.out);
+    const auto real_part = [&](size_t k)
+    { return *reinterpret_cast<const T *>(l.in + ptrdiff_t(k) * l.step_in); };
+    line[0] = real_part(0);
+    if (n > 1)
       {
       copy_input(
-          l.ip + l.step_in, l.step_in, nin - 1, (std::complex<T> *)&op_or_buff[1], (npts - 1) / 2);
-      if (npts % 2 == 0) op_or_buff[npts - 1] = ((T *)(l.ip + ptrdiff_t(npts / 2) * l.step_in))[0];
+          l.in + l.step_in, l.step_in, spectrum - 1, reinterpret_cast<C *>(line + 1), (n - 1) / 2);
+      if (n % 2 == 0) line[n - 1] = real_part(n / 2);
       }
-    plan->exec(op_or_buff, fct, BACKWARD);
-    if (buffered) copy_output(op_or_buff, l.op, l.step_out, npts);
-    }
-  }
-// as the ufunc machinery: one inner loop over the last axis that is not transformed, for every
-// index of the others
-template<typename F>
-static void outer_loops(const shape_t &shape, size_t axis, const stride_t &si, const stride_t &so,
-    char *in, char *out, const F &f)
-  {
-  shape_t rest;
-  stride_t ri, ro;
-  for (size_t i = 0; i < shape.size(); ++i)
-    if (i != axis)
-      {
-      rest.push_back(shape[i]);
-      ri.push_back(si[i]);
-      ro.push_back(so[i]);
-      }
-  if (rest.empty())
-    {
-    rest.push_back(1);
-    ri.push_back(0);
-    ro.push_back(0);
-    }
-  const size_t inner = rest.back();
-  const ptrdiff_t ii = ri.back(), io = ro.back();
-  rest.pop_back();
-  for (size_t k = 0; k < product(rest); ++k)
-    {
-    size_t r = k;
-    ptrdiff_t oi = 0, oo = 0;
-    for (size_t i = rest.size(); i-- > 0;)
-      {
-      oi += ptrdiff_t(r % rest[i]) * ri[i];
-      oo += ptrdiff_t(r % rest[i]) * ro[i];
-      r /= rest[i];
-      }
-    f(loop{in + oi, out + oo, inner, ii, io, si[axis], so[axis]});
+    plan->exec(line, factor, false);
+    if (buffered) copy_output(line, l.out, l.step_out, n);
     }
   }
 
+// Calls f for each index of the axes that are neither transformed nor the last one of the others,
+// as the machinery of ufuncs does it.
+template<typename F>
+void for_each_inner_loop(const shape &size, size_t axis, const strides &in, const strides &out,
+    const char *from, char *to, const F &f)
+  {
+  shape others;
+  strides others_in, others_out;
+  for (size_t a = 0; a < size.size(); ++a)
+    if (a != axis)
+      {
+      others.push_back(size[a]);
+      others_in.push_back(in[a]);
+      others_out.push_back(out[a]);
+      }
+  if (others.empty())
+    {
+    others = {1};
+    others_in = others_out = {0};
+    }
+  const size_t lines = others.back();
+  others.pop_back();
+  for (size_t i = 0; i < product(others); ++i)
+    {
+    size_t rest = i;
+    ptrdiff_t offset_in = 0, offset_out = 0;
+    for (size_t a = others.size(); a-- > 0;)
+      {
+      offset_in += ptrdiff_t(rest % others[a]) * others_in[a];
+      offset_out += ptrdiff_t(rest % others[a]) * others_out[a];
+      rest /= others[a];
+      }
+    f(inner_loop{from + offset_in, to + offset_out, lines, others_in.back(), others_out.back(),
+        in[axis], out[axis]});
+    }
+  }
+
+// ---- the functions ----
+
+enum class project
+  {
+  numpy,
+  torch,
+  scipy,
+  plan
+  };
+enum class kind
+  {
+  c2c,
+  r2c,
+  c2r,
+  dct,
+  dst,
+  fftpack
+  };
+
+struct function
+  {
+  const char *name;
+  project by;
+  kind what;
+  bool forward;
+  int type;  // of a cosine or sine transform
+  };
+const function functions[] = {{"numpy-fft", project::numpy, kind::c2c, true, 0},
+    {"numpy-ifft", project::numpy, kind::c2c, false, 0},
+    {"numpy-rfft", project::numpy, kind::r2c, true, 0},
+    {"numpy-irfft", project::numpy, kind::c2r, false, 0},
+    {"torch-c2c", project::torch, kind::c2c, true, 0},
+    {"torch-r2c", project::torch, kind::r2c, true, 0},
+    {"torch-c2r", project::torch, kind::c2r, false, 0},
+    {"torch-istft", project::torch, kind::c2r, false, 0},
+    {"dct1", project::scipy, kind::dct, true, 1}, {"dct2", project::scipy, kind::dct, true, 2},
+    {"dct3", project::scipy, kind::dct, true, 3}, {"dct4", project::scipy, kind::dct, true, 4},
+    {"dst1", project::scipy, kind::dst, true, 1}, {"dst2", project::scipy, kind::dst, true, 2},
+    {"dst3", project::scipy, kind::dst, true, 3}, {"dst4", project::scipy, kind::dst, true, 4},
+    {"fftpack", project::scipy, kind::fftpack, true, 0},
+    {"plan-c2c", project::plan, kind::c2c, true, 0},
+    {"plan-r2c", project::plan, kind::r2c, true, 0},
+    {"plan-c2r", project::plan, kind::c2r, false, 0}};
+
+double nanoseconds()
+  {
+  const auto since_start = std::chrono::steady_clock::now().time_since_epoch();
+  return std::chrono::duration<double, std::nano>(since_start).count();
+  }
+
 template<typename T>
-static int run(const std::string &c, const shape_t &shape, const shape_t &axes, long reps)
+void print_hash(const std::vector<T> &numbers)
   {
-  using C = std::complex<T>;
-  shape_t half(shape);
-  half[axes.back()] = shape[axes.back()] / 2 + 1;
-  const bool torch = c.compare(0, 6, "torch-") == 0, numpy = c.compare(0, 6, "numpy-") == 0,
-             plan = c.compare(0, 5, "plan-") == 0;
-  const std::string op = c.substr(c.find('-') + 1);
-  const bool from_half = op == "c2r" || op == "irfft" || op == "istft",
-             to_half = op == "r2c" || op == "rfft", fftpack = c == "fftpack",
-             real = c[0] == 'd' || fftpack, full = !from_half && !to_half && !real;
-  const bool forward = !(from_half || op == "ifft");
-  T fct = T(1);
-  if (!forward)
-    for (auto a : axes)
-      fct /= T(shape[a]);
-  if (real && !fftpack)
-    for (auto a : axes)
-      fct /= std::sqrt(T(2 * shape[a]));
-  std::vector<T> x(random_numbers<T>(from_half ? 2 * product(half)
-          : full                               ? 2 * product(shape)
-                                               : product(shape)));
-  std::vector<T> y(to_half ? 2 * product(half) : full ? 2 * product(shape) : product(shape));
-  stride_t si(contiguous(from_half ? half : shape, (from_half || full) ? sizeof(C) : sizeof(T))),
-      so(contiguous(to_half ? half : shape, (to_half || full) ? sizeof(C) : sizeof(T)));
-  if (op == "istft") si = {ptrdiff_t(sizeof(C)), ptrdiff_t(shape[0] * sizeof(C))};
-  if (plan)
+  double sum = 0;
+  for (size_t i = 0; i < numbers.size(); ++i)
+    sum += double(numbers[i]) * double(1 + i % 7);
+  std::uint64_t bits;
+  std::memcpy(&bits, &sum, sizeof(bits));
+  std::printf("%016llx\n", static_cast<unsigned long long>(bits));
+  }
+
+// A call with its arrays
+template<typename T>
+class call
+  {
+  typedef std::complex<T> C;
+  const function f;
+  const shape size, axes;
+  T factor;
+  strides in, out;
+  std::vector<T> x, y;
+
+  // The spectrum of n real numbers has n/2+1 elements.
+  shape spectrum() const
     {
-    const size_t n = shape[0];
-    std::vector<T> z(x.begin(), x.begin() + ptrdiff_t(full ? 2 * n : n));
-    const T scale =
-        T(1) / std::sqrt(T(n));  // keeps the numbers in range when the result is the next input
+    shape result = size;
+    result[axes.back()] = size[axes.back()] / 2 + 1;
+    return result;
+    }
+
+  void choose_factor()
+    {
+    factor = 1;
+    for (const size_t axis : axes)
+      {
+      if (!f.forward) factor /= T(size[axis]);
+      if ((f.what == kind::dct) || (f.what == kind::dst)) factor /= std::sqrt(T(2 * size[axis]));
+      }
+    // the result is the input of the next repetition, and this keeps the numbers in range
+    if (f.by == project::plan) factor = 1 / std::sqrt(T(size[0]));
+    }
+
+  void make_arrays()
+    {
+    const bool from_complex = (f.what == kind::c2c) || (f.what == kind::c2r);
+    const bool to_complex = (f.what == kind::c2c) || (f.what == kind::r2c);
+    const shape from = f.what == kind::c2r ? spectrum() : size;
+    const shape to = f.what == kind::r2c ? spectrum() : size;
+    in = contiguous(from, from_complex ? sizeof(C) : sizeof(T));
+    out = contiguous(to, to_complex ? sizeof(C) : sizeof(T));
+    if (std::strcmp(f.name, "torch-istft") == 0) in = {sizeof(C), ptrdiff_t(size[0] * sizeof(C))};
+    x = test::random_numbers(1).numbers<T>(product(from) * (from_complex ? 2 : 1));
+    if ((f.by == project::plan) && (f.what == kind::c2r)) x.resize(size[0]);  // in FFTPACK's order
+    y.resize(product(to) * (to_complex ? 2 : 1));
+    }
+
+  void run_numpy()
+    {
+    const size_t n = size[axes[0]];
+    for_each_inner_loop(size, axes[0], in, out, reinterpret_cast<const char *>(x.data()),
+        reinterpret_cast<char *>(y.data()),
+        [&](const inner_loop &l)
+        {
+          if (f.what == kind::c2c)
+            fft_loop<T>(l, n, f.forward, factor);
+          else if (f.what == kind::r2c)
+            rfft_loop<T>(l, n, factor);
+          else
+            irfft_loop<T>(l, n, factor);
+        });
+    }
+
+  void run_public_function()
+    {
+    const T *const from = x.data();
+    T *const to = y.data();
+    const C *const complex_from = reinterpret_cast<const C *>(from);
+    C *const complex_to = reinterpret_cast<C *>(to);
+    switch (f.what)
+      {
+    case kind::c2c:
+      pocketfft::c2c(size, in, out, axes, f.forward, complex_from, complex_to, factor);
+      break;
+    case kind::r2c: pocketfft::r2c(size, in, out, axes, true, from, complex_to, factor); break;
+    case kind::c2r: pocketfft::c2r(size, in, out, axes, false, complex_from, to, factor); break;
+    case kind::dct: pocketfft::dct(size, in, out, axes, f.type, from, to, factor, true); break;
+    case kind::dst: pocketfft::dst(size, in, out, axes, f.type, from, to, factor, true); break;
+    case kind::fftpack:
+      pocketfft::r2r_fftpack(size, in, out, axes, true, true, from, to, factor);
+      break;
+      }
+    }
+
+  // The time of all repetitions of one line in place, without that of making the plan
+  double run_plan(long repetitions)
+    {
+    const size_t n = size[0];
     double begin;
-    if (full)
+    if (f.what == kind::c2c)
       {
-      detail::pocketfft_c<T> p(n);
-      begin = now();
-      for (long r = 0; r < reps; ++r)
-        p.exec((detail::cmplx<T> *)z.data(), scale, true);
+      const detail::pocketfft_c<T> plan(n);
+      begin = nanoseconds();
+      for (long i = 0; i < repetitions; ++i)
+        plan.exec(reinterpret_cast<detail::cmplx<T> *>(x.data()), factor, true);
       }
     else
       {
-      detail::pocketfft_r<T> p(n);
-      begin = now();
-      for (long r = 0; r < reps; ++r)
-        p.exec(z.data(), scale, to_half);
+      const detail::pocketfft_r<T> plan(n);
+      begin = nanoseconds();
+      for (long i = 0; i < repetitions; ++i)
+        plan.exec(x.data(), factor, f.forward);
       }
-    print_time(begin, reps);
-    print_hash(z);
-    return 0;
+    return nanoseconds() - begin;
     }
-  const double begin = now();
-  for (long r = 0; r < reps; ++r)
+
+  public:
+  call(const function &what, const shape &size_, const shape &axes_)
+      : f(what), size(size_), axes(axes_)
     {
-    if (numpy)
-      outer_loops(shape, axes[0], si, so, (char *)x.data(), (char *)y.data(),
-          [&](const loop &l)
-          {
-            const size_t n = shape[axes[0]];
-            if (full)
-              fft_loop<T>(l, n, forward, fct);
-            else if (to_half)
-              rfft_loop<T>(l, n, fct);
-            else
-              irfft_loop<T>(l, n, fct);
-          });
-    else if (torch)
-      {
-      if (full)
-        c2c(shape, si, so, axes, forward, (const C *)x.data(), (C *)y.data(), fct);
-      else if (to_half)
-        r2c(shape, si, so, axes, forward, x.data(), (C *)y.data(), fct);
-      else
-        c2r(shape, si, so, axes, forward, (const C *)x.data(), y.data(), fct);
-      }
-    else if (fftpack)
-      r2r_fftpack(shape, si, so, axes, true, true, x.data(), y.data(), fct);
-    else if (c.size() == 4 && c[1] == 'c')
-      dct(shape, si, so, axes, c[3] - '0', x.data(), y.data(), fct, true);
-    else if (c.size() == 4 && c[1] == 's')
-      dst(shape, si, so, axes, c[3] - '0', x.data(), y.data(), fct, true);
-    else
-      return 2;
+    choose_factor();
+    make_arrays();
     }
-  print_time(begin, reps);
-  print_hash(y);
-  return 0;
-  }
-static shape_t list(const char *s)
+
+  // Returns the nanoseconds of all repetitions together.
+  double run(long repetitions)
+    {
+    if (f.by == project::plan) return run_plan(repetitions);
+    const double begin = nanoseconds();
+    for (long i = 0; i < repetitions; ++i)
+      if (f.by == project::numpy)
+        run_numpy();
+      else
+        run_public_function();
+    return nanoseconds() - begin;
+    }
+
+  void print_result() const { print_hash(f.by == project::plan ? x : y); }
+  };
+
+// ---- the command line ----
+
+shape numbers_with_commas(const char *text)
   {
-  shape_t r;
-  char *e;
-  for (const char *p = s; *p; p = *e ? e + 1 : e)
-    r.push_back(strtoul(p, &e, 10));
-  return r;
+  shape result;
+  char *rest;
+  for (const char *p = text; *p != 0; p = *rest == ',' ? rest + 1 : rest)
+    {
+    result.push_back(std::strtoull(p, &rest, 10));
+    if (rest == p) return {};
+    }
+  return result;
   }
+
+const function *find_function(const char *name)
+  {
+  for (const function &f : functions)
+    if (std::strcmp(f.name, name) == 0) return &f;
+  return nullptr;
+  }
+
+bool is_valid(const shape &size, const shape &axes)
+  {
+  if (size.empty() || axes.empty() || (product(size) == 0)) return false;
+  return std::all_of(axes.begin(), axes.end(), [&](size_t axis) { return axis < size.size(); });
+  }
+
+template<typename T>
+void measure(const function &f, const shape &size, const shape &axes, long repetitions, bool timed)
+  {
+  call<T> c(f, size, axes);
+  const double time = c.run(repetitions);
+  if (timed) std::printf("%.1f ns\n", time / double(repetitions));
+  c.print_result();
+  }
+
+  }  // namespace
+
 int main(int argc, char **argv)
   {
-  if (argc < 6)
+  const function *const f = argc >= 6 ? find_function(argv[1]) : nullptr;
+  if (f == nullptr)
     {
-    fprintf(stderr, "usage: %s case float|double shape axes repetitions [time]\n", argv[0]);
+    std::fprintf(stderr,
+        "usage: calls <function> <float|double> <shape> <axes> <repetitions> [time]\nfunctions:");
+    for (const function &known : functions)
+      std::fprintf(stderr, " %s", known.name);
+    std::fprintf(stderr, "\n");
     return 2;
     }
-  timed = argc > 6;
-  const shape_t shape(list(argv[3])), axes(list(argv[4]));
-  const long reps = atol(argv[5]);
-  return !strcmp(argv[2], "double") ? run<double>(argv[1], shape, axes, reps)
-                                    : run<float>(argv[1], shape, axes, reps);
+  const shape size = numbers_with_commas(argv[3]), axes = numbers_with_commas(argv[4]);
+  if (!is_valid(size, axes))
+    {
+    std::fprintf(stderr, "calls: no array of shape %s with axes %s\n", argv[3], argv[4]);
+    return 2;
+    }
+  const long repetitions = std::atol(argv[5]);
+  if (std::strcmp(argv[2], "double") == 0)
+    measure<double>(*f, size, axes, repetitions, argc > 6);
+  else
+    measure<float>(*f, size, axes, repetitions, argc > 6);
+  return 0;
   }

@@ -1,153 +1,171 @@
-// guard_malloc.cpp - link into a test program to turn every heap block into its own mapping with an
-// inaccessible page on each side, so that an out-of-bounds read or write of a kernel traps
-// (SIGSEGV) instead of going unnoticed. Stand-in for AddressSanitizer, which does not start under
-// qemu-riscv64 user mode.
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (C) 2026 the pocketfft-rvv authors
 //
-//   GUARD_FRONT unset : the block ENDS at the trailing guard page (catches accesses past the end;
-//   exact for
-//                       sizes that are a multiple of 16, else to the size's own power-of-two
-//                       granularity)
-//   GUARD_FRONT set   : the block STARTS right after the leading guard page (catches accesses
-//   before the start) GUARD_SELFTEST=1  : (tests/fftdump) deliberately read one element past a
-//   buffer; must die with SIGSEGV
+// guard_malloc.cpp - linked into a test program, it puts every heap block between two inaccessible
+// pages, so that an access outside of the block ends the program with SIGSEGV. (AddressSanitizer
+// does not start in QEMU's user mode.) Freed blocks are unmapped at once, so a use after free ends
+// the program, too.
 //
-// Freed blocks are unmapped at once, so a use after free traps as well.
-// A program can let allocations fail: guard_malloc_countdown = k makes the k-th one from now on
-// return no memory, and with guard_malloc_all all later ones, too; those of less than
-// guard_malloc_min bytes do not count.
+// A block ends where the page behind it begins. If the environment variable GUARD_FRONT is set, it
+// begins where the page before it ends. Before main() a small block shows that this works.
+#include "guard_malloc.h"
+
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
-#include <cstddef>
+#include <csetjmp>
+#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <sched.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-extern "C"
-  {
-  std::atomic<long> guard_malloc_countdown;
-  bool guard_malloc_all;
-  size_t guard_malloc_min;
-  }
-
 namespace
   {
-const size_t PG = 4096;
-struct ent
+
+const size_t page = 4096;
+
+// The first page of the mapping of a block. The mapping is this page, an inaccessible one, the
+// pages with the block, and another inaccessible one.
+struct header
   {
-  void *p;
-  void *base;
-  size_t maplen, n;
-  };
-const size_t NENT = 1u << 14;
-ent tab[NENT];
-std::atomic_flag busy = ATOMIC_FLAG_INIT;  // the table is shared by all threads
-struct lock
-  {
-  lock()
-    {
-    while (busy.test_and_set(std::memory_order_acquire))
-      sched_yield();
-    }
-  ~lock() { busy.clear(std::memory_order_release); }
+  static const std::uint64_t valid = 0x6775617264706167u;
+  std::uint64_t mark;  // valid, or this is not one of our blocks
+  size_t mapped;       // bytes of the whole mapping
+  size_t size;         // of the block
   };
 
-int front_mode()
+bool blocks_begin_at_guard()
   {
-  static int m = -1;
-  if (m < 0) m = getenv("GUARD_FRONT") ? 1 : 0;
-  return m;
+  static const bool yes = std::getenv("GUARD_FRONT") != nullptr;
+  return yes;
   }
-ent *find(void *p, bool insert)
+
+header &header_of(void *block)
   {
-  size_t h = (reinterpret_cast<uintptr_t>(p) >> 4) * 0x9E3779B97F4A7C15ull >> 50;
-  for (size_t i = 0; i < NENT; ++i)
-    {
-    ent &e = tab[(h + i) & (NENT - 1)];
-    if (e.p == p) return &e;
-    if (insert && (e.p == nullptr || e.p == reinterpret_cast<void *>(1))) return &e;
-    if (!insert && e.p == nullptr) return nullptr;
-    }
-  return nullptr;
+  const std::uintptr_t first_page = reinterpret_cast<std::uintptr_t>(block) & ~(page - 1);
+  return *reinterpret_cast<header *>(first_page - 2 * page);
   }
-void *galloc(size_t n)
+
+// ---- allocations that fail ----
+
+std::atomic<bool> failing, has_failed, later_ones_fail;
+std::atomic<long> allocations_left;
+std::atomic<size_t> smallest_to_fail;
+
+bool has_to_fail(size_t size)
   {
-  if (guard_malloc_countdown.load() != 0 && n >= guard_malloc_min)
-    {
-    const long k = --guard_malloc_countdown;
-    if (k == 0 || (k < 0 && guard_malloc_all))
-      {
-      if (k == 0) guard_malloc_countdown = -1;
-      errno = ENOMEM;
-      return nullptr;
-      }
-    }
-  if (n == 0) n = 1;
-  size_t data = (n + PG - 1) & ~(PG - 1), maplen = data + 2 * PG;
-  char *base = static_cast<char *>(
-      mmap(nullptr, maplen, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
-  if (base == MAP_FAILED)
+  if (!failing || (size < smallest_to_fail)) return false;
+  const long left = --allocations_left;
+  if ((left > 0) || ((left < 0) && !later_ones_fail)) return false;
+  has_failed = true;
+  return true;
+  }
+
+// ---- blocks ----
+
+void *allocate(size_t size)
+  {
+  if (has_to_fail(size))
     {
     errno = ENOMEM;
     return nullptr;
     }
-  mprotect(base, PG, PROT_NONE);
-  mprotect(base + PG + data, PG, PROT_NONE);
-  char *p;
-  if (front_mode())
-    p = base + PG;
-  else
+  size = std::max<size_t>(size, 1);
+  const size_t accessible = (size + page - 1) & ~(page - 1), mapped = accessible + 3 * page;
+  void *const mapping =
+      mmap(nullptr, mapped, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (mapping == MAP_FAILED)
     {
-    size_t al = n & (~n + 1);  // largest power of two dividing n
-    if (al > 16) al = 16;
-    p = base + PG + data - ((n + al - 1) & ~(al - 1));
+    errno = ENOMEM;
+    return nullptr;
     }
-  lock l;
-  ent *e = find(p, true);
-  if (!e) abort();
-  *e = ent{p, base, maplen, n};
-  return p;
+  *static_cast<header *>(mapping) = {header::valid, mapped, size};
+  char *const begin = static_cast<char *>(mapping) + 2 * page, *const end = begin + accessible;
+  mprotect(begin - page, page, PROT_NONE);
+  mprotect(end, page, PROT_NONE);
+  if (blocks_begin_at_guard()) return begin;
+  // As close to the end as the alignment allows that a block of this size can need
+  const size_t alignment = std::min<size_t>(size & (~size + 1), 16);
+  return end - ((size + alignment - 1) & ~(alignment - 1));
   }
+
+void release(void *block)
+  {
+  if (block == nullptr) return;
+  header &h = header_of(block);
+  if (h.mark != header::valid) std::abort();
+  munmap(&h, h.mapped);
+  }
+
+// ---- a test of the guard pages ----
+
+sigjmp_buf before_access;
+
+bool is_accessible(const volatile char *address)
+  {
+  if (sigsetjmp(before_access, 1) != 0) return false;
+  const char unused = *address;
+  static_cast<void>(unused);
+  return true;
+  }
+
+struct self_test
+  {
+  self_test()
+    {
+    struct sigaction action = {}, old = {};
+    action.sa_handler = [](int) { siglongjmp(before_access, 1); };
+    sigaction(SIGSEGV, &action, &old);
+    const size_t size = 48;
+    const char *const block = static_cast<const char *>(allocate(size));
+    const bool works = is_accessible(block) && is_accessible(block + size - 1) &&
+        !is_accessible(blocks_begin_at_guard() ? block - 1 : block + size);
+    sigaction(SIGSEGV, &old, nullptr);
+    if (works) return;
+    static const char message[] = "guard_malloc: a read outside of a block was not noticed\n";
+    if (write(STDOUT_FILENO, message, sizeof(message) - 1) < 0) std::abort();
+    _exit(1);
+    }
+  } before_main;
+
   }  // namespace
+
+void guard_malloc::fail_allocation(long k, bool and_later, size_t min_bytes)
+  {
+  allocations_left = k;
+  later_ones_fail = and_later;
+  smallest_to_fail = min_bytes;
+  has_failed = false;
+  failing = true;
+  }
+
+bool guard_malloc::stop_failing()
+  {
+  failing = false;
+  return has_failed;
+  }
 
 extern "C"
   {
-  void *malloc(size_t n) { return galloc(n); }
-  void *calloc(size_t a, size_t b) { return galloc(a * b); }  // fresh anonymous pages are zero
-  void free(void *p)
+  void *malloc(size_t size) { return allocate(size); }
+  void *calloc(size_t count, size_t size) { return allocate(count * size); }  // new pages are zero
+  void free(void *block) { release(block); }
+  void *realloc(void *block, size_t size)
     {
-    if (!p) return;
-    lock l;
-    ent *e = find(p, false);
-    if (!e) abort();  // not ours: double free or wild pointer
-    munmap(e->base, e->maplen);
-    e->p = reinterpret_cast<void *>(1);  // tombstone
+    void *const moved = allocate(size);
+    if ((block == nullptr) || (moved == nullptr)) return moved;
+    std::memcpy(moved, block, std::min(size, header_of(block).size));
+    release(block);
+    return moved;
     }
-  void *realloc(void *p, size_t n)
+  // Pocketfft asks for blocks aligned to 64 bytes in multiples of 64 bytes; those are.
+  void *aligned_alloc(size_t, size_t size) { return allocate(size); }
+  void *memalign(size_t, size_t size) { return allocate(size); }
+  int posix_memalign(void **block, size_t, size_t size)
     {
-    if (!p) return galloc(n);
-    size_t old;
-      {
-      lock l;
-      ent *e = find(p, false);
-      if (!e) abort();
-      old = e->n;
-      }
-    void *q = galloc(n);
-    if (q)
-      {
-      memcpy(q, p, old < n ? old : n);
-      free(p);
-      }
-    return q;
-    }
-  void *aligned_alloc(size_t, size_t n) { return galloc(n); }
-  void *memalign(size_t, size_t n) { return galloc(n); }
-  int posix_memalign(void **out, size_t, size_t n)
-    {
-    *out = galloc(n);
-    return *out ? 0 : ENOMEM;
+    *block = allocate(size);
+    return *block == nullptr ? ENOMEM : 0;
     }
   }

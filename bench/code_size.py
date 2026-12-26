@@ -1,86 +1,58 @@
 #!/usr/bin/env python3
-"""Size of the machine code and time to compile a module that needs everything NumPy's needs: complex and real transforms of arrays
-and plans of single lines in float, double and long double. Upstream's scalar code, the second round, this version.
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+"""Measure how large and how slow to compile a module becomes with the engine.
 
-    python3 bench/code_size.py      -> results/code_size.csv   (about 4 minutes)
+bench/module.cpp needs what NumPy's module needs. It is compiled in the two ways of the packages of
+Linux distributions, by GCC with a choice at run time and by clang with V for everything, with
+upstream's scalar code and with the engine. The result is build/results/code_size.csv.
 """
 
-import csv
-import os
 import resource
-import subprocess
 import sys
-import tempfile
+from pathlib import Path
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from toolchain import BUILDS, ROOT  # noqa: E402
-from cycles import round2_headers  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import cases
+import toolchain
+from toolchain import BUILD, REPO
 
-MODULE = """
-#include "pocketfft_hdronly.h"
-using namespace pocketfft;
-template<typename T> void use(const shape_t &s, const stride_t &a, const shape_t &x, std::complex<T> *c, T *r)
-  {
-  c2c(s, a, a, x, true, c, c, T(1)); r2c(s, a, a, size_t(0), true, r, c, T(1)); c2r(s, a, a, size_t(0), true, c, r, T(1));
-  detail::get_plan<detail::pocketfft_c<T>>(s[0])->exec(reinterpret_cast<detail::cmplx<T> *>(c), T(1), true);
-  detail::get_plan<detail::pocketfft_r<T>>(s[0])->exec(r, T(1), true);
-  }
-template void use(const shape_t &, const stride_t &, const shape_t &, std::complex<float> *, float *);
-template void use(const shape_t &, const stride_t &, const shape_t &, std::complex<double> *, double *);
-template void use(const shape_t &, const stride_t &, const shape_t &, std::complex<long double> *, long double *);
-"""
+RESULT = "code_size.csv"
+HEADER = ["compiler", "build", "level", "code", "bytes", "cpu_seconds"]
+BUILDS = {"GCC": "gcc-dispatch", "clang": "clang-whole"}
 
 
-def main():
-    old = round2_headers()
+def compile_module(build: str, level: str, code: str, headers: Path) -> tuple[int, float]:
+    """Bytes of machine code and constants, and the seconds of processor time that it took."""
+    scalar = ["-DPOCKETFFT_NO_RVV"] if code == "scalar" else []
+    object_file = BUILD / "module.o"
+    object_file.parent.mkdir(exist_ok=True)
+    command = [*toolchain.compiler(build), "-std=c++17", "-fPIC", level, *scalar, "-I", headers]
+    before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime
+    r = toolchain.run([*command, "-c", REPO / "bench/module.cpp", "-o", object_file])
+    seconds = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime - before
+    if r.status:
+        raise RuntimeError(f"{toolchain.quote(r.command)}\n{r.errors[:2000]}")
+    return toolchain.code_size(object_file), seconds
+
+
+def main() -> int:
+    parser = toolchain.argument_parser(__doc__)
+    cases.add_options(parser, jobs=False)  # one compiler at a time, because its time is measured
+    args = cases.parse(parser)
+    headers = cases.headers(args)
     rows = []
-    with tempfile.TemporaryDirectory() as d:
-        with open(f"{d}/module.cpp", "w") as f:
-            f.write(MODULE)
-        for compiler, build in (("GCC", "gcc-dispatch"), ("clang", "clang-whole")):
-            for level in ("-O2", "-O3"):
-                for code, headers, flags in (
-                    ("scalar", ROOT, ["-DPOCKETFFT_NO_RVV"]),
-                    ("round 2", old, []),
-                    ("now", ROOT, []),
-                ):
-                    before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime
-                    subprocess.run(
-                        [
-                            *BUILDS[build],
-                            "-std=c++17",
-                            "-w",
-                            "-fPIC",
-                            level,
-                            *flags,
-                            "-I",
-                            headers,
-                            "-c",
-                            f"{d}/module.cpp",
-                            "-o",
-                            f"{d}/m.o",
-                        ],
-                        check=True,
-                    )
-                    seconds = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime - before
-                    size = (
-                        subprocess.run(
-                            ["riscv64-linux-gnu-size", f"{d}/m.o"],
-                            check=True,
-                            capture_output=True,
-                            text=True,
-                        )
-                        .stdout.split("\n")[1]
-                        .split()[0]
-                    )
-                    rows.append([compiler, build, level, code, size, f"{seconds:.1f}"])
-                    print(*rows[-1], flush=True)
-    with open(os.path.join(ROOT, "results", "code_size.csv"), "w", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow(["compiler", "build", "level", "code", "bytes", "cpu_seconds"])
-        w.writerows(rows)
+    for compiler, build in BUILDS.items():
+        for level in ("-O2", "-O3"):
+            for code in ("scalar", *(["baseline"] if args.baseline else []), "engine"):
+                label = f"{compiler} {level} {code}"
+                if args.only not in label:
+                    continue
+                size, seconds = compile_module(build, level, code, headers[code == "baseline"])
+                rows.append([compiler, build, level, code, size, f"{seconds:.1f}"])
+                print(f"{label:22} {size:>9,} bytes {seconds:5.1f} s", flush=True)
+    return cases.write(args, RESULT, HEADER, rows)
 
 
 if __name__ == "__main__":
-    main()
+    toolchain.exit_with(main)
