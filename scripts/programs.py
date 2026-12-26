@@ -4,6 +4,9 @@
 
 A file is made again if its command, its compiler or the text of a file that it was made from has
 changed. What a compiler complains about is shown at once, and nothing else is started after that.
+
+Commands run at the top of the repository and have relative paths, so that a copy of the repository
+with its build/ is up to date.
 """
 
 import contextlib
@@ -100,6 +103,11 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def words_of(command: Iterable[object]) -> list[str]:
+    """The command as it runs at the top of the repository."""
+    return [relative(word) if isinstance(word, Path) else str(word) for word in command]
+
+
 def record_of(path: Path) -> Path:
     return path.with_name(path.name + ".json")
 
@@ -114,24 +122,24 @@ def is_current(path: Path, command: list[str]) -> bool:
         path.exists()
         and record["command"] == command
         and record["compiler"] == version_of(command[0])
-        and all(Path(p).exists() and digest(Path(p)) == d for p, d in record["files"].items())
+        and all((REPO / p).exists() and digest(REPO / p) == d for p, d in record["files"].items())
     )
 
 
 def dependencies(object_path: Path) -> list[Path]:
     """The files that an object was made from, without those of the system."""
     text = object_path.with_suffix(".d").read_text().replace("\\\n", " ")
-    return [Path(name) for name in text.partition(":")[2].split()]
+    return [REPO / name for name in text.partition(":")[2].split()]
 
 
 def make(path: Path, command: Iterable[object], inputs: Iterable[Path] | None) -> None:
     """Run the command that makes a file unless the file is current. inputs: None for an object."""
-    command = [str(word) for word in command]
+    command = words_of(command)
     if is_current(path, command):
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     record_of(path).unlink(missing_ok=True)
-    r = toolchain.run(command)
+    r = toolchain.run(command, directory=REPO)
     if r.status:
         print(describe_failure(path, r), file=sys.stderr, flush=True)
         raise BuildError(f"cannot make {relative(path)}")
@@ -139,7 +147,7 @@ def make(path: Path, command: Iterable[object], inputs: Iterable[Path] | None) -
     record = {
         "command": command,
         "compiler": version_of(command[0]),
-        "files": {str(p): digest(p) for p in files},
+        "files": {relative(p): digest(p) for p in files},
     }
     record_of(path).write_text(json.dumps(record))
 
@@ -157,7 +165,7 @@ def describe_failure(path: Path, r: toolchain.Run) -> str:
 
 def make_all(what: str, tasks: Iterable[tuple], jobs: int) -> None:
     """make() for all of these; after an error only those that run already come to their end."""
-    stale = [task for task in tasks if not is_current(task[0], [str(word) for word in task[1]])]
+    stale = [task for task in tasks if not is_current(task[0], words_of(task[1]))]
     if stale:
         print(f"{what}: {len(stale)} files", flush=True)
     pool = ThreadPoolExecutor(jobs)
