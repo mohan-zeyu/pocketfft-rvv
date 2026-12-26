@@ -76,7 +76,7 @@ inline double real_pass_cost(size_t ip) { return 5 + 0.45 * double(ip); }
 // ---- lines in lock step ----
 
 // A prime factor p costs a pass in lock step O(p) per element. Lengths with a larger one are
-// transformed line by line, with Bluestein's algorithm.
+// transformed line by line.
 constexpr size_t max_lock_step_factor() { return 128; }
 
 // Lines that lie one after the other must be transposed before and after passes in lock step, and

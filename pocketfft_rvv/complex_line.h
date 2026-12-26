@@ -88,21 +88,19 @@ class complex_line_plan
 
   // The transform of the line, multiplied by fct, to interleaved numbers at out, which may be the
   // line itself. The line may also be in scratch memory, in separate arrays at `scratch` and
-  // scratch + im_distance(). If out is null, this does the same as transform_to_scratch().
-  const T0 *transform(const line_source<T0> &line, T0 *out, T0 fct, bool fwd, T0 *scratch) const
+  // scratch + im_distance().
+  void transform(const line_source<T0> &line, T0 *out, T0 fct, bool fwd, T0 *scratch) const
     {
-    if (out == nullptr) return transform_to_scratch(line, fwd, scratch);
     switch (how)
       {
     case by_sums: sums.transform(line, out, out + 1, 2, fct, fwd, scratch + 2 * distance); break;
     case by_convolution: bluestein->transform(line, out, fct, fwd, scratch); break;
     default: passes.transform(line, out, fct, fwd, scratch);
       }
-    return nullptr;
     }
 
-  // The transform to scratch memory. Returns the address of the real parts; the imaginary parts are
-  // im_distance() elements behind them.
+  // The same without a factor, to scratch memory. Returns the address of the real parts; the
+  // imaginary parts are im_distance() elements behind them.
   const T0 *transform_to_scratch(const line_source<T0> &line, bool fwd, T0 *scratch) const
     {
     switch (how)

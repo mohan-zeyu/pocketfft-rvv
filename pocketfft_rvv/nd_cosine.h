@@ -290,8 +290,7 @@ void dct4_lines(
   {
     T0 *const re = scratch, *const im = scratch + im_distance;
     dct4_to_complex(from, n, cosine, w, fct, re, im);
-    const T0 *const spectrum =
-        line_plan.transform({nullptr, re, im}, nullptr, T0(1), true, scratch);
+    const T0 *const spectrum = line_plan.transform_to_scratch({nullptr, re, im}, true, scratch);
     dct4_from_complex(spectrum, spectrum + im_distance, w, to, n, cosine);
   };
   transform_lines(groups, memory, line_plan.scratch_size(), rows, line);
