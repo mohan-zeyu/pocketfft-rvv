@@ -216,9 +216,42 @@ point:
 compiled without V and with the choice at run time, needs 0.99 to 1.05 times the cycles of clang's
 in the mean of each group (X60 and C920v2).
 
-## 6. How to measure again
+## 6. x86-64 and ARM
 
-`make bench` repeats the measurements of sections 1 to 4, in about an hour with three processes.
+The engine is code for RISC-V only. On x86-64 and ARM the header does what upstream's does, which
+has vector code for both. These are the executed instructions of six calls, in thousands, compiled
+by GCC with `-O3`:
+
+<!-- gen:architectures -->
+| code | `numpy.fft.fft`, 1,024 points | `numpy.fft.fft`, 1,024 x 64, axis 0 | `numpy.fft.rfft`, 32 x 2,048 | `torch.fft.rfft`, 128 x 400 | `torch.fft.rfft2`, 4 x 32 x 64 x 64 | `scipy.fft.dctn`, type 2, 256 x 256 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| x86-64, scalar | 127 | 6,320 | 3,638 | 2,548 | 36,887 | 7,280 |
+| x86-64, SSE2 | 127 | 3,546 | 2,206 | 900 | 15,116 | 5,131 |
+| x86-64, AVX2 | 92 | 1,634 | 1,013 | 484 | 9,033 | 2,424 |
+| AArch64, scalar | 89 | 4,240 | 2,834 | 1,897 | 29,927 | 5,412 |
+| AArch64, NEON | 89 | 2,505 | 1,720 | 735 | 11,780 | 3,865 |
+| riscv64, scalar | 105 | 5,138 | 3,261 | 2,224 | 36,006 | 7,133 |
+| riscv64, engine, 128 bits | 52 | 2,297 | 1,309 | 590 | 7,557 | 3,625 |
+| riscv64, engine, 256 bits | 32 | 1,189 | 677 | 347 | 4,179 | 2,013 |
+| riscv64, engine, 512 bits | 23 | 635 | 361 | 251 | 2,509 | 1,238 |
+<!-- /gen -->
+
+* **Registers of the same length.** With 128 bits the engine needs 6 to 42 % fewer instructions than
+  upstream's code with NEON and 29 to 59 % fewer than with SSE2. With 256 bits it needs 17 to 65 %
+  fewer than upstream's code with AVX2.
+* **Longer registers.** The same program runs on all register lengths. Each doubling divides its
+  instructions by 1.4 to 1.9.
+* **One line.** Upstream's vector code transforms several lines at a time, one in each lane. It has
+  none for a single line, so SSE2 and NEON change nothing in the first column.
+
+This compares work, not time. An instruction of RVV can work on up to eight registers and then take
+eight times as long. The estimates of sections 2 to 5 take that into account, but they exist for
+RISC-V only. Comparing time needs boards.
+
+## 7. How to measure again
+
+`make bench` repeats the measurements of sections 1 to 4 and 6, in about an hour with three
+processes.
 With `UPDATE=1` it copies the new numbers to `results/`. `make tables` then writes them into the
 documents and names every sentence that has to be corrected. The plugin needs a QEMU that was built
 with support for plugins ([plugins/](../plugins)).

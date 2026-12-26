@@ -1,0 +1,55 @@
+architecture,code,compiler,call,type,shape,axes,instructions
+x86-64,scalar,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-fft,double,"1,1024",1,127009
+x86-64,scalar,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-fft,double,"1024,64",0,6319630
+x86-64,scalar,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-rfft,double,"32,2048",1,3637531
+x86-64,scalar,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,torch-r2c,float,"128,400",1,2547679
+x86-64,scalar,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,torch-r2c,float,"4,32,64,64","2,3",36887291
+x86-64,scalar,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,dct2,double,"256,256","0,1",7279814
+x86-64,SSE2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-fft,double,"1,1024",1,127082
+x86-64,SSE2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-fft,double,"1024,64",0,3545865
+x86-64,SSE2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-rfft,double,"32,2048",1,2206348
+x86-64,SSE2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,torch-r2c,float,"128,400",1,900258
+x86-64,SSE2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,torch-r2c,float,"4,32,64,64","2,3",15115749
+x86-64,SSE2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,dct2,double,"256,256","0,1",5130885
+x86-64,AVX2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-fft,double,"1,1024",1,92315
+x86-64,AVX2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-fft,double,"1024,64",0,1633506
+x86-64,AVX2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,numpy-rfft,double,"32,2048",1,1013189
+x86-64,AVX2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,torch-r2c,float,"128,400",1,484178
+x86-64,AVX2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,torch-r2c,float,"4,32,64,64","2,3",9032555
+x86-64,AVX2,g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0,dct2,double,"256,256","0,1",2423820
+AArch64,scalar,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1,1024",1,88691
+AArch64,scalar,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1024,64",0,4239850
+AArch64,scalar,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-rfft,double,"32,2048",1,2834189
+AArch64,scalar,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"128,400",1,1897164
+AArch64,scalar,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"4,32,64,64","2,3",29926910
+AArch64,scalar,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,dct2,double,"256,256","0,1",5412281
+AArch64,NEON,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1,1024",1,88667
+AArch64,NEON,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1024,64",0,2504682
+AArch64,NEON,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-rfft,double,"32,2048",1,1720289
+AArch64,NEON,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"128,400",1,735180
+AArch64,NEON,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"4,32,64,64","2,3",11780316
+AArch64,NEON,aarch64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,dct2,double,"256,256","0,1",3864968
+riscv64,scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1,1024",1,105448
+riscv64,scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1024,64",0,5137721
+riscv64,scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-rfft,double,"32,2048",1,3260532
+riscv64,scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"128,400",1,2223556
+riscv64,scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"4,32,64,64","2,3",36006232
+riscv64,scalar,riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,dct2,double,"256,256","0,1",7132999
+riscv64,"engine, 128 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1,1024",1,51705
+riscv64,"engine, 128 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1024,64",0,2297407
+riscv64,"engine, 128 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-rfft,double,"32,2048",1,1308773
+riscv64,"engine, 128 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"128,400",1,589834
+riscv64,"engine, 128 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"4,32,64,64","2,3",7557259
+riscv64,"engine, 128 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,dct2,double,"256,256","0,1",3625360
+riscv64,"engine, 256 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1,1024",1,32405
+riscv64,"engine, 256 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1024,64",0,1189455
+riscv64,"engine, 256 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-rfft,double,"32,2048",1,677085
+riscv64,"engine, 256 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"128,400",1,346977
+riscv64,"engine, 256 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"4,32,64,64","2,3",4178919
+riscv64,"engine, 256 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,dct2,double,"256,256","0,1",2012752
+riscv64,"engine, 512 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1,1024",1,22727
+riscv64,"engine, 512 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-fft,double,"1024,64",0,635451
+riscv64,"engine, 512 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,numpy-rfft,double,"32,2048",1,361213
+riscv64,"engine, 512 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"128,400",1,250528
+riscv64,"engine, 512 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,torch-r2c,float,"4,32,64,64","2,3",2508619
+riscv64,"engine, 512 bits",riscv64-linux-gnu-g++-14 (Ubuntu 14.2.0-4ubuntu2~24.04.2) 14.2.0,dct2,double,"256,256","0,1",1238448

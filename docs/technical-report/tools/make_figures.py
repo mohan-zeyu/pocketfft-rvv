@@ -16,6 +16,7 @@ import numpy as np
 import style
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 
 import results
@@ -433,6 +434,45 @@ def memory_bound_calls() -> Figure:
     return fig
 
 
+def other_architectures() -> Figure:
+    """Upstream's vector code on x86-64 and AArch64 against the engine: executed instructions."""
+    panels = {
+        128: {("x86-64", "SSE2"): "o", ("AArch64", "NEON"): "D"},
+        256: {("x86-64", "AVX2"): "s"},
+    }
+    fig, axes = plt.subplots(1, 2, figsize=(style.TEXT_WIDTH, 1.75), sharey=True)
+    fig.subplots_adjust(left=0.33, right=0.995, top=0.78, bottom=0.22, wspace=0.09)
+    names = [style.with_times(label) for label, _ in results.CALLS_ON_ARCHITECTURES]
+    y = range(len(names))
+    handles = []
+    for ax, (vlen, codes) in zip(axes, panels.items(), strict=True):
+        ax.axvline(1, color=style.ENGINE, linewidth=2)
+        for code, marker in codes.items():
+            ratios = results.times_the_instructions(code, ("riscv64", f"engine, {vlen} bits"))
+            look = {"color": style.INK2, "markersize": 5.4, "markeredgecolor": "white"}
+            handles += ax.plot(ratios, y, marker, label="{1} ({0})".format(*code), **look)
+            for place in zip(ratios, y, strict=True):
+                ax.annotate(
+                    f"{place[0]:.1f}",
+                    place,
+                    xytext=(5, 0),
+                    textcoords="offset points",
+                    va="center",
+                    fontsize=6.8,
+                    color=style.INK,
+                )
+        ax.set_title(f"Registers of {vlen} bits", pad=4)
+        log_axis(ax, (0.93, 3.4), (1, 1.5, 2, 3))
+        ax.spines["left"].set_visible(False)
+    axes[0].set_yticks(y, names, color=style.INK)
+    axes[0].set_ylim(len(names) - 0.4, -0.6)
+    handles.insert(0, Line2D([], [], color=style.ENGINE, linewidth=2, label="the engine (RVV)"))
+    legend_above(fig, handles, [h.get_label() for h in handles])
+    label = "times the instructions of the engine (logarithmic scale)"
+    fig.supxlabel(label, fontsize=7.5, color=style.INK2, x=0.665, y=0.02)
+    return fig
+
+
 def slower_label(call: Call) -> str:
     """What a call that is not faster does, for a reader of the plot."""
     lines, points = call.shape.split(",") if "," in call.shape else ("1", call.shape)
@@ -537,6 +577,7 @@ FIGURE_MAKERS: dict[str, Callable[[], Figure]] = {
         speed_by_length,
         where_cycles_go,
         memory_bound_calls,
+        other_architectures,
         slower_calls,
         torch_from_python,
         previous_version,

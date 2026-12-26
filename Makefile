@@ -49,6 +49,7 @@ bench: ## estimated cycles, instructions and size of the code (an hour; QEMU wit
 	plugins/build.sh
 	bench/cycles.py -j $(JOBS) $(UPDATE_OPTION)
 	bench/instructions.py -j $(JOBS) $(UPDATE_OPTION)
+	bench/architectures.py -j $(JOBS) $(UPDATE_OPTION)
 	bench/code_size.py $(UPDATE_OPTION)
 
 tables: ## write the tables in the documents from results/

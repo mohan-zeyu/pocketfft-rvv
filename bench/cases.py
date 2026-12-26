@@ -116,17 +116,19 @@ def headers_of(revision: str) -> Path:
 # ---- options and results -------------------------------------------------------------------------
 
 
-def add_selection(parser: argparse.ArgumentParser) -> None:
+def add_selection(parser: argparse.ArgumentParser, baseline: bool = True) -> None:
     """What is measured"""
+    parser.set_defaults(baseline=None)
     parser.add_argument("--only", default="", metavar="TEXT", help="only what contains TEXT")
-    parser.add_argument(
-        "--baseline", metavar="COMMIT", help="measure the engine of another commit, too"
-    )
+    if baseline:
+        parser.add_argument(
+            "--baseline", metavar="COMMIT", help="measure the engine of another commit, too"
+        )
 
 
-def add_options(parser: argparse.ArgumentParser, jobs: bool = True) -> None:
+def add_options(parser: argparse.ArgumentParser, jobs: bool = True, baseline: bool = True) -> None:
     """What the measurements understand whose results are in results/"""
-    add_selection(parser)
+    add_selection(parser, baseline)
     parser.add_argument(
         "--update", action="store_true", help="copy the results to results/ if all is complete"
     )

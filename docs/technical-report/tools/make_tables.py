@@ -307,6 +307,7 @@ def performance_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> 
     share_numbers(n, cycles)
     memory_numbers(n, say, cycles)
     compiler_numbers(n, say, cycles)
+    architecture_numbers(n, say)
     slower_numbers(n, say, cycles)
 
     size_numbers(n, say)
@@ -447,6 +448,26 @@ def compiler_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> Non
     ahead = [r for c in cycles.calls if (r := cycles.ratio(c, "c920v2", slow="compiler")) < 0.995]
     n["compilerAhead"] = word(len(ahead))
     n["compilerAheadBy"] = percent(1 - min(ahead))
+
+
+def architecture_numbers(n: Numbers, say: Statements) -> None:
+    short, middle, long = (("riscv64", f"engine, {vlen} bits") for vlen in (128, 256, 512))
+    same_length = (
+        (("x86-64", "SSE2"), short),
+        (("AArch64", "NEON"), short),
+        (("x86-64", "AVX2"), middle),
+    )
+    times = results.times_the_instructions
+    n.span("architecture", [ratio for pair in same_length for ratio in times(*pair)])
+    n.span("doubled", times(short, middle) + times(middle, long))
+    one_line = [
+        times((architecture, "scalar"), (architecture, vectors))[0]
+        for architecture, vectors in (("x86-64", "SSE2"), ("AArch64", "NEON"))
+    ]
+    say.check(
+        "SSE2 and NEON change nothing for a single line.",
+        all(abs(ratio - 1) < 0.005 for ratio in one_line),
+    )
 
 
 def slower_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:

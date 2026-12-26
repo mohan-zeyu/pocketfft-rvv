@@ -105,6 +105,19 @@ CALLS_BY_COST = (
     ("scipy.fft.dctn,\n256 x 256", Call("dct2", "double", "256,256", "0,1")),
 )
 
+# those that were counted on x86-64 and AArch64, too
+CALLS_ON_ARCHITECTURES = (
+    ("numpy.fft.fft, one line of 1,024 points", Call("numpy-fft", "double", "1,1024", "1")),
+    ("numpy.fft.fft, columns of 1,024 x 64 points", Call("numpy-fft", "double", "1024,64", "0")),
+    ("numpy.fft.rfft, 32 rows of 2,048 points", Call("numpy-rfft", "double", "32,2048", "1")),
+    ("torch.fft.rfft, 128 frames of 400 samples", Call("torch-r2c", "float", "128,400", "1")),
+    (
+        "torch.fft.rfft2, 4 x 32 x 64 x 64, axes 2 and 3",
+        Call("torch-r2c", "float", "4,32,64,64", "2,3"),
+    ),
+    ("scipy.fft.dctn, 256 x 256 points", Call("dct2", "double", "256,256", "0,1")),
+)
+
 # the groups of whole calls; "plan" is the transform alone, with a plan that exists
 GROUPS = ("numpy line", "numpy array", "torch", "scipy")
 
@@ -162,6 +175,28 @@ class Cycles:
     def means(self, calls: Iterable[Call], cores: Iterable[str] = CORES, **versions) -> list[float]:
         calls = list(calls)
         return [self.mean(calls, core, **versions) for core in cores]
+
+
+# ---- executed instructions on three architectures (bench/architectures.py) ----
+
+
+def executed_instructions(architecture: str, code: str) -> list[int]:
+    """For CALLS_ON_ARCHITECTURES; code: "scalar", "SSE2", "engine, 128 bits" and so on."""
+    counts = {
+        Call(r["call"], r["type"], r["shape"], r["axes"]): int(r["instructions"])
+        for r in rows("architectures.csv")
+        if (r["architecture"], r["code"]) == (architecture, code)
+    }
+    calls = [call for _, call in CALLS_ON_ARCHITECTURES if call in counts]
+    if len(calls) != len(CALLS_ON_ARCHITECTURES):
+        raise MissingResult(f"architectures.csv: too few calls for {architecture}, {code}")
+    return [counts[call] for call in calls]
+
+
+def times_the_instructions(code: tuple[str, str], other: tuple[str, str]) -> list[float]:
+    """How many times more instructions the first code needs; each: architecture and code."""
+    counts = zip(executed_instructions(*code), executed_instructions(*other), strict=True)
+    return [more / fewer for more, fewer in counts]
 
 
 def largest_factor(n: int) -> int:

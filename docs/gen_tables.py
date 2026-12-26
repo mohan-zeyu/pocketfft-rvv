@@ -251,6 +251,14 @@ def torch_cycles(call: str, core: str, kernels: str) -> float:
     return float(row("torch_distro_cycles", call=call, core=core, kernels=kernels)["cycles"])
 
 
+def executed(code: str, call: str) -> int:
+    """Instructions of a call; code: architecture and column code, such as "x86-64, SSE2"."""
+    architecture, _, name = code.partition(", ")
+    kind, number, shape, axes = call.split()
+    wanted = {"architecture": architecture, "code": name, "call": kind, "type": number}
+    return int(row("architectures", **wanted, shape=shape, axes=axes)["instructions"])
+
+
 def published_cost(core: str, instruction: str) -> float:
     """plugins/costs/: cycles for one full register of double."""
     lines = (REPO / "plugins/costs" / f"{core}.tsv").read_text().splitlines()
@@ -422,6 +430,13 @@ def simulation() -> str:
     return table([*header, "scalar: DRAM bytes", "engine: DRAM bytes"], body, 2)
 
 
+def architectures() -> str:
+    """Thousands of instructions of the typical calls on three architectures."""
+    codes = dict.fromkeys(f"{r['architecture']}, {r['code']}" for r in rows("architectures"))
+    body = [[code, *(f"{executed(code, c) / 1000:,.0f}" for c in TYPICAL_CALLS)] for code in codes]
+    return table(["code", *map(describe, TYPICAL_CALLS)], body)
+
+
 def releases() -> str:
     """CHANGELOG.md: version 1.1 against this one."""
     keys = ("numpy, one line", "numpy, arrays", "torch", "scipy")
@@ -548,6 +563,7 @@ def performance() -> Iterator[Claim]:
     yield from performance_torch()
     yield from performance_price()
     yield from performance_memory()
+    yield from performance_architectures()
 
 
 def performance_summary() -> Iterator[Claim]:
@@ -654,6 +670,29 @@ def performance_memory() -> Iterator[Claim]:
     yield f"they take up to {percent(1 / min(wide_strips(prefetching=False)) - 1)} longer"
     compilers = means(GCC_ENGINE, ENGINE, cores=TWO_CORES).values()
     yield f"needs {span(compilers, '.2f')} times the cycles of clang's"
+
+
+def performance_architectures() -> Iterator[Claim]:
+    """Section 6: executed instructions."""
+
+    def ratios(code: str, other: str) -> list[float]:
+        return [executed(code, call) / executed(other, call) for call in TYPICAL_CALLS]
+
+    def fewer(code: str, other: str) -> str:
+        saved = [100 * (1 - ratio) for ratio in ratios(code, other)]
+        return f"{min(saved):.0f} to {max(saved):.0f} %"
+
+    short, middle, long = (f"riscv64, engine, {bits} bits" for bits in (128, 256, 512))
+    yield f"With 128 bits the engine needs {fewer(short, 'AArch64, NEON')} fewer instructions"
+    yield f"with NEON and {fewer(short, 'x86-64, SSE2')} fewer than with SSE2"
+    yield f"it needs {fewer(middle, 'x86-64, AVX2')} fewer than upstream's code with AVX2"
+    yield f"divides its instructions by {span(ratios(short, middle) + ratios(middle, long))}"
+    one_line = [
+        ratios(f"{architecture}, {vectors}", f"{architecture}, scalar")[0]
+        for architecture, vectors in (("x86-64", "SSE2"), ("AArch64", "NEON"))
+    ]
+    same = all(abs(ratio - 1) < 0.005 for ratio in one_line)
+    yield "SSE2 and NEON change nothing in the first column", same
 
 
 def correctness() -> Iterator[Claim]:
@@ -799,6 +838,7 @@ CLAIMS: dict[str, Callable[[], Iterator[Claim]]] = {
 }
 
 TABLES: dict[str, Callable[[], str]] = {
+    "architectures": architectures,
     "checks": checks,
     "cores": cores,
     "mean-gains": mean_gains,

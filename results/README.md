@@ -26,6 +26,7 @@ upstream's code, `compiler` the same with vector code by the compiler, `engine` 
 |:---|:---|:---|
 | `cycles.csv` | estimated cycles of the calls of NumPy, PyTorch and SciPy on four cores | `bench/cycles.py` |
 | `instructions.csv` | executed instructions for lengths with different factors | `bench/instructions.py` |
+| `architectures.csv` | executed instructions on x86-64, AArch64 and riscv64 | `bench/architectures.py` |
 | `code_size.csv` | bytes of a module like NumPy's, and the time to compile it | `bench/code_size.py` |
 | `gem5.csv` | simulated cycles of calls that depend on memory | `bench/gem5/run.py calls` |
 | `gem5_matrix.csv` | long lines as a matrix, with narrow and with wide strips of columns | `bench/gem5/run.py strips` |

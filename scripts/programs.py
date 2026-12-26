@@ -27,8 +27,10 @@ WARNINGS = (
     *("-Wall", "-Wextra", "-Wshadow", "-Wconversion", "-Wsign-conversion", "-Wold-style-cast"),
     "-Werror",
 )
-# GCC 14 warns about upstream's Bluestein transform, but nothing there is uninitialized.
-FALSE_ALARMS = {"gcc-scalar": ("-Wno-maybe-uninitialized",)}
+# GCC warns about upstream's Bluestein transform, but nothing there is uninitialized.
+FALSE_ALARMS = dict.fromkeys(
+    ("gcc-scalar", *toolchain.OTHER_ARCHITECTURES), ("-Wno-maybe-uninitialized",)
+)
 
 
 class BuildError(RuntimeError):

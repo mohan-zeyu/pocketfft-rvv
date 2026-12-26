@@ -147,6 +147,26 @@ means.}\label{tab:compilers}
 \tabin{compilers}
 \end{table}
 
+\subsection{x86-64 and ARM}\label{sec:architectures}
+
+The engine is code for RISC-V only. On x86-64 and ARM the header does what upstream's does, which
+has vector code for both. This code transforms several lines at a time, one in each lane of a
+register, and it has none for a single line. With registers of the same length it needs
+\architectureLow{} to \architectureHigh{} times the instructions of the engine
+(\figref{fig:architectures}). The engine is one program for all register lengths, and each doubling
+divides its instructions by \doubledLow{} to \doubledHigh{}.
+
+\begin{figure}[!htbp]\centering
+\plot{other_architectures}
+\caption{The engine needs fewer instructions than upstream's vector code for x86-64 and ARM. Executed
+instructions of whole calls, compiled by GCC with \code{-O3}.}\label{fig:architectures}
+\src{\file{results/architectures.csv}}
+\end{figure}
+
+This compares work, not time. An instruction of RVV can work on up to eight registers and then take
+eight times as long. The estimates for the four cores take that into account, but they exist for
+RISC-V only. Comparing time needs boards (\secref{sec:board}).
+
 \subsection{What is not faster}\label{sec:slower}
 
 A transform of a few points contains little arithmetic, and most of the work is around it. If its
