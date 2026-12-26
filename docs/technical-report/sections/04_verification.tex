@@ -5,9 +5,9 @@
 \begin{keybox}[Result]
 The results agree with NumPy, FFTW and the scalar code to rounding: at register lengths from 128 to
 1,024 bits, with GCC~\gccVersion{} and clang~\clangVersion, and on a processor without vectors. For
-numbers that are hard on sums, the engine is more accurate than the scalar code. The FFT tests of NumPy
-and PyTorch pass with it. Two tests of SciPy fail, because they allow less than the rounding errors
-that different algorithms make.
+numbers that are hard on sums, the engine is more accurate than the scalar code. The FFT tests of
+NumPy and PyTorch pass with it. Two tests of SciPy fail, because they allow less than the rounding
+errors that different algorithms make.
 \end{keybox}
 
 \subsection{What is compared with what}\label{sec:checks}

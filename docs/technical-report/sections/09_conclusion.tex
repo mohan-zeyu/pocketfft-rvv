@@ -11,9 +11,9 @@ are about as accurate as those of the scalar code, and more accurate for sums of
 
 Three decisions carry the gain. Complex numbers are interleaved only where the caller sees them.
 Several lines are transformed in lock step, one in each lane. And long lines are transformed in two
-steps that suit the caches, whatever their length is. One program serves registers of any length and processors without
-vectors, so a distribution can ship it in one package for all of them: Ubuntu's NumPy and SciPy need
-a new build of one module, and its PyTorch needs none.
+steps that suit the caches, whatever their length is. One program serves registers of any length and
+processors without vectors, so a distribution can ship it in one package for all of them: Ubuntu's
+NumPy and SciPy need a new build of one module, and its PyTorch needs none.
 
 What is missing is a measurement on a real processor. The program for it is ready, and so is the
 list of questions that only a board can answer. After that, the hooks and the engine can go to
