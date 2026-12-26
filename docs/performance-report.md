@@ -15,7 +15,8 @@ all four cores of this estimate. The table shows how many times as fast, as geom
 
 The gain grows with the number of elements in a vector register. The X60 and the X100 have registers
 of 256 bits, the other two of 128 bits. PyTorch mostly transforms `float32`, NumPy and SciPy mostly
-`float64`. Very short lines and some narrow arrays gain nothing or lose a little (section 4).
+`float64`. Lines of 3 to 15 points for which a plan exists take up to 45 % more cycles than with
+scalar code, and a few narrow arrays are slower, too (section 4).
 
 **These numbers are estimates.** No RISC-V board was available. Section 1 says how they are made and
 how far to trust them. [hardware-run-guide.md](hardware-run-guide.md) says how to measure on a
@@ -55,8 +56,8 @@ instructions and no time for memory. Five observations help to judge the result:
   only 32 % to 42 % of the engine's (the median on each core). If they take 20 % fewer cycles than
   assumed, the means above shrink by 10 % to 16 %.
 * **Overlap.** Memory, vector and scalar units of a core can work at the same time. If they
-  overlapped perfectly, the means above would be 1.9 to 4.8 instead of 1.5 to 4.8; a single one
-  changes by up to 1.4 times.
+  overlapped perfectly, the means above would be 1.9 to 4.8 instead of 1.5 to 4.8; the ratio of a
+  single call changes by up to 1.9 times.
 * **Another simulator.** A line of 1,024 points stays in the L2 cache. For this line the timing
   simulation of section 5, which knows how long a core waits for that cache, finds a gain of 3.0 on
   an in-order core and of 2.2 on an out-of-order core. The estimates for the X60 and the C920v2,
@@ -203,7 +204,8 @@ point:
 
 * **Long lines.** 65,536 points do not fit the L2 cache of the in-order core. Every pass of the
   scalar code moves all of them from main memory and back. The engine transforms the line as a
-  matrix, which takes two such trips whatever the length is ([design.md](design.md), section 5).
+  matrix. In principle that takes two such trips, or 96 bytes per point, whatever the length is
+  ([design.md](design.md), section 5). The simulation counts 114 to 271 bytes.
 * **Columns.** The scalar code visits a cache line once for every column in it. The engine visits it
   once for a group of columns.
 * **Less bandwidth.** With half the memory bandwidth the gains are 2.5 to 5.5 (in order,
@@ -251,10 +253,9 @@ RISC-V only. Comparing time needs boards.
 ## 7. How to measure again
 
 `make bench` repeats the measurements of sections 1 to 4 and 6, in about an hour with three
-processes.
-With `UPDATE=1` it copies the new numbers to `results/`. `make tables` then writes them into the
-documents and names every sentence that has to be corrected. The plugin needs a QEMU that was built
-with support for plugins ([plugins/](../plugins)).
+processes. With `UPDATE=1` it copies the new numbers to `results/`. `make tables` then writes them
+into the documents and names every sentence that has to be corrected. The plugin needs a QEMU that
+was built with support for plugins ([plugins/](../plugins)).
 
 ```bash
 make bench UPDATE=1

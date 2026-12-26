@@ -92,6 +92,7 @@ OTHER_OPTIONS = {
     "pthreads": ("-DPOCKETFFT_PTHREADS",),
     "no_exceptions": ("-DPOCKETFFT_NO_EXCEPTIONS",),
     "plan_cache": ("-DPOCKETFFT_CACHE_SIZE=16",),
+    "small_plan_cache": ("-DPOCKETFFT_CACHE_SIZE=2",),
     "own_plans": ("-DPOCKETFFT_GET_PLAN=program_plan",),
     "own_threads_and_plans": (
         "-DPOCKETFFT_THREAD_MAP=program_threads",

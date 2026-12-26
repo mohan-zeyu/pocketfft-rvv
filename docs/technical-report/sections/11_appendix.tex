@@ -6,11 +6,14 @@
 sources of FFTW.
 \begin{lstlisting}
 make check        # the checks that run on every change, in some minutes
-make check-all    # all checks of this report, in about an hour
+make check-all    # the same checks in their complete form, in about an hour
 make bench        # estimated cycles of all calls; needs QEMU with plugins
 make tables       # the tables of the documents from results/
 make report       # this report from results/
 \end{lstlisting}
+The projects' own tests (\secref{sec:projects}) and the planted mistakes (\secref{sec:mistakes}) take
+hours and have commands of their own: \code{run.py} in the directories of \file{scripts/distro/}, and
+\code{make check-mistakes}.
 
 \section{Where the numbers come from}\label{sec:sources}
 

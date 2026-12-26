@@ -91,9 +91,9 @@ register uses one, because on most cores the price of a group does not depend on
 
 From 128 KiB on, a line and its scratch arrays do not fit a small L2 cache, and every pass moves
 everything through main memory. Such a line is transformed as a matrix with up to √n rows: first its
-columns in lock step, then a multiplication by twiddle factors, then its rows. So the data crosses
-the memory bus twice, whatever the number of passes is. (The length needs four radices for this, two
-for each side of the matrix.)
+columns in lock step, then a multiplication by twiddle factors, then its rows. So in principle the
+data crosses the memory bus twice, whatever the number of passes is. (The length needs four radices
+for this, two for each side of the matrix.)
 
 How the matrix is stored between the two steps determines the speed. In a plain matrix, the rows
 that are transformed together would be spread over addresses √n elements apart. For powers of two
@@ -110,11 +110,13 @@ lane. With many lines, nearly every vector is full from the first pass to the la
 * **Format.** In scratch memory a row is a vector of real parts, a vector of imaginary parts, the
   next vector of real parts, and so on. So both parts of a number lie close together.
 * **Order.** In place and depth first: after the first pass, the blocks are finished one after the
-  other and stay in the L1 cache meanwhile. The last pass writes every output directly to its place,
-  so there is no separate reordering.
+  other, so that the later passes stay in the L1 cache. The last pass writes every output directly to
+  its place, so there is no separate reordering.
 * **Width.** A group of columns fills 256 bytes of a row, and 512 bytes if there are more than 256
-  rows. So a cache line or a page is visited once and used completely. Above 4,096 rows a group is
-  narrower, because its scratch memory is limited to 2 MiB, but it always fills a cache line.
+  rows. So a cache line or a page is visited once and used completely. In a simulation, exactly 256
+  rows are faster with 256 bytes on a core that works out of order, and with 512 bytes on one that
+  works in order; fewer rows are up to 22 % faster with 512 bytes on both. Above 4,096 rows a group
+  is narrower, because its scratch memory is limited to 2 MiB, but it always fills a cache line.
 
 Lines that lie side by side, as columns do, are done this way if they fill more than half a vector.
 Transforms that gain less from it, such as those of real lines of odd length, need at least four
@@ -213,6 +215,6 @@ loads, another one takes three times as long, and neither count shows a cache mi
 | radix 16, larger register groups | not enough registers, or no gain in the estimates |
 | prefetching, non-temporal hints, assembly | tied to one core |
 | fixed vector lengths (`-mrvv-vector-bits`) | one program has to serve all processors |
-| wider groups for arrays of up to 256 rows | the best width depends on the core; a question for a board |
+| wider groups for arrays of up to 256 rows | faster in the simulation, except for 256 rows on a core that works out of order; a question for a board |
 | `long double` | there are no vector instructions for it |
 | half precision | upstream does not support it |

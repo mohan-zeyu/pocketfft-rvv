@@ -71,7 +71,8 @@ numpy-fft` measures only one kind of call, and `--help` explains the rest.
    call from 8 rows on. One after the other, N rows of 8 points would take t1 + (N-1)(t4-t1)/3,
    where t1 and t4 are the times of `1,8` and `4,8`. If the one call takes longer, 8 is too small
    for `VLEN<T>::val`.
-5. **`torch-r2c float 4,14,14,384`** has the largest gain in the estimates.
+5. **`torch-r2c float 4,14,14,384`** has the largest gain in the estimates on three of the four
+   cores.
 
 Some numbers of the engine wait for a board. They are in `pocketfft_rvv/tuning.h`:
 
@@ -79,7 +80,8 @@ Some numbers of the engine wait for a board. They are in `pocketfft_rvv/tuning.h
 * How wide should a strip of such a matrix be? 512 bytes are up to 1.4 times as fast as 256 in the
   simulation of a core that prefetches, and slower on one that does not.
 * How wide should a group of columns be? The engine takes 512 bytes for more than 256 rows and 256
-  bytes for fewer. For fewer, the simulated cores disagree.
+  bytes for fewer. In the simulation, 512 bytes are at least as fast for fewer rows, too. Only for
+  exactly 256 rows do the cores disagree.
 * Up to which length should rows be transformed in lock step (`max_real_length`, `max_dct_length`)?
 
 Two macros set the widths of 512 bytes for a build. This compares them with 256 bytes, for long
@@ -132,10 +134,26 @@ python3 -m timeit -s "import torch; torch.set_num_threads(1); x = torch.randn(4,
 torch.ops.load_library('./fft_plugin.so')" "torch.fft.rfft2(x, dim=(1, 2))"
 ```
 
-**NumPy** needs its FFT module compiled again ([integration.md](integration.md), section 4). Then
-the switch compares both versions:
+**NumPy** 2.0 and later have pocketfft in one module, which has to be compiled again from the source
+of the same version, `numpy-<version>.tar.gz` from PyPI. This does it in a copy of the package that
+the distribution has installed; it needs the headers of Python (`python3-dev`):
 
 ```bash
+version=$(python3 -c "import numpy; print(numpy.__version__)")
+mkdir -p build/numpy
+cp -r "$(python3 -c "import numpy; print(numpy.__path__[0])")" build/numpy/
+tar xf "numpy-$version.tar.gz" -C build "numpy-$version/numpy/fft"
+cp dist/pocketfft_hdronly_rvv.h "build/numpy-$version/numpy/fft/pocketfft/pocketfft_hdronly.h"
+g++-14 -std=c++17 -O2 -fPIC -shared -fvisibility=hidden $(python3-config --includes) \
+  -I scripts/distro/numpy -I build/numpy/numpy/_core/include \
+  "build/numpy-$version/numpy/fft/_pocketfft_umath.cpp" \
+  -o "build/numpy/numpy/fft/_pocketfft_umath$(python3-config --extension-suffix)"
+```
+
+Then the switch compares both versions:
+
+```bash
+export PYTHONPATH=$PWD/build/numpy
 python3 -m timeit -s "import numpy; x = numpy.ones(1024) + 0j" "numpy.fft.fft(x)"
 POCKETFFT_DISABLE_RVV=1 python3 -m timeit -s "import numpy; x = numpy.ones(1024) + 0j" \
   "numpy.fft.fft(x)"

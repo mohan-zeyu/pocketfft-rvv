@@ -415,7 +415,7 @@ bool has_equal_sums(size_t n)
 // ---- files with other options ----
 
 const other_file *const other_files[] = {&one_thread, &memalign, &pthreads, &no_exceptions,
-    &plan_cache, &own_plans, &own_threads_and_plans};
+    &plan_cache, &small_plan_cache, &own_plans, &own_threads_and_plans};
 
 void check_other_files()
   {

@@ -30,6 +30,7 @@ One check or one failed run is faster, see [tests/README.md](tests/README.md).
   another commit beside the present one:
 
   ```bash
+  plugins/build.sh   # once, needs a QEMU with plugins
   bench/cycles.py --baseline HEAD --only "numpy-fft double"
   bench/instructions.py --baseline HEAD --only "clang-dispatch c2c"
   ```
@@ -62,8 +63,9 @@ words.
 ## A newer pocketfft
 
 `upstream/pocketfft_hdronly.upstream.h` is upstream's header without any change, and
-`dist/pocketfft_hdronly.rvv.patch` has the hooks of this project. To take over a newer version, put
-the new header in both places and apply the patch:
+`dist/pocketfft_hdronly.rvv.patch` has the hooks of this project. To take over a newer version, raise
+the version of the engine in `pocketfft_rvv/config.h`, because upstream's classes are in its
+namespace, too. Then put the new header in both places and apply the patch:
 
 ```bash
 cp new/pocketfft_hdronly.h upstream/pocketfft_hdronly.upstream.h

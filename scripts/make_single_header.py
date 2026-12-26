@@ -6,11 +6,11 @@
   pocketfft_hdronly_rvv.h       pocketfft_hdronly.h with the engine inlined, for projects that
                                 copy one file
   pocketfft_hdronly.rvv.patch   what differs between pocketfft_hdronly.h and upstream's
-  engine.txt                    version and SHA256 of the engine
+  engine.txt                    version and SHA256 of all these headers
 
-The version in pocketfft_rvv/config.h is part of the engine's namespace, which keeps libraries with
-different versions apart in one process. So this fails if the engine changed and its version did
-not.
+The version in pocketfft_rvv/config.h is part of the name of the namespace around upstream's classes
+and the engine, which keeps libraries with different versions apart in one process. So this fails if
+a header changed and the version did not.
 """
 
 import difflib
@@ -70,17 +70,17 @@ def main() -> int:
     parser.add_argument(
         "--same-version",
         action="store_true",
-        help="keep the version although the engine changed: it has not been released yet",
+        help="keep the version although a header changed: it has not been released yet",
     )
     args = parser.parse_args()
 
-    text = "".join((REPO / part).read_text() for part in engine_files())
+    text = "".join((REPO / part).read_text() for part in (MAIN, *engine_files()))
     engine = f"{version()} {hashlib.sha256(text.encode()).hexdigest()}\n"
     record = DIST / "engine.txt"
     recorded = record.read_text() if record.exists() else ""
     if recorded.split()[:1] == [version()] and recorded != engine and not args.same_version:
         print(
-            f"The engine is not the one recorded as version {version()} in dist/engine.txt.\n"
+            f"The headers are not those recorded as version {version()} in dist/engine.txt.\n"
             "Raise the version in pocketfft_rvv/config.h. If this version has not been released "
             "yet, use --same-version.",
             file=sys.stderr,
