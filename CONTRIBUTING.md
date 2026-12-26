@@ -13,17 +13,19 @@ with `--enable-plugins`. `make lint` needs clang-format 18, shellcheck and ruff 
 `make` lists the commands. These are the most important ones:
 
 ```bash
-make check       # what the CI runs, in minutes
-make lint        # the style of all files of this project
-make check-all   # the complete checks, in about an hour
+make check            # what the CI runs, in minutes
+make lint             # the style of all files of this project
+make check-mistakes   # do the checks notice mistakes in the engine? in minutes
+make check-all        # the complete checks, in about an hour
 ```
 
 One check or one failed run is faster, see [tests/README.md](tests/README.md).
 
 ## A change of the engine
 
-* `make check` has to pass. A new path through the engine needs a test that reaches it: plant a
-  mistake there and see that a check fails.
+* `make check` has to pass. A new path through the engine needs a test that reaches it. Show that the
+  test works: add a mistake in the new code to `tests/mistakes.toml` and run `tests/mistakes.py` with
+  its name. If this program says that the list does not fit the code any more, change the list, too.
 * If a change is made for speed, show it for the lengths around it, too. This measures the engine of
   another commit beside the present one:
 

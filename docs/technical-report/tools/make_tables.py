@@ -265,12 +265,10 @@ def verification_numbers(n: Numbers, say: Statements) -> None:
         tests = results.project_tests(project)
         say.check(f"All FFT tests of {project} pass.", tests.passed == tests.run)
 
-    found = results.mistakes()
-    total, harmless = sum(found.values()), found["nothing"]
-    n["mistakesAll"] = count(total)
-    n["mistakesFound"] = count(total - harmless)
-    n["mistakesHarmless"] = word(harmless)
-    n["mistakesArrays"] = count(found["arrays"])
+    noticed = results.mistakes()
+    n["mistakesAll"] = count(noticed.total())
+    n["mistakesArrays"] = count(noticed["arrays"])
+    say.check("The checks notice all of them.", not noticed["MISSED"] + noticed["ERROR"])
 
 
 def performance_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:

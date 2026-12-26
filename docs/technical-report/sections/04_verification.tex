@@ -108,10 +108,9 @@ the last row ran at each of the register lengths 128, 256, 512 and 1,024 bits, t
 
 \subsection{Do the checks see mistakes?}\label{sec:mistakes}
 
-A check that never fails proves little. So \mistakesAll{} versions of the engine were made with one
-wrong line each: a wrong sign or constant, two legs exchanged, scratch memory that is too short, a
-limit that is off by one. The checks found \mistakesFound{} of them. The other \mistakesHarmless{}
-change nothing that a caller could see. \mistakesArrays{} were found by random arrays, the others by
-long lines, unusual uses, rounding errors, inaccessible pages, failing allocations, and the
-processor with the draft version. Some mistakes got through at first; the checks were then extended
-until they found them.
+A check that never fails proves little. So a program plants \mistakesAll{} mistakes in copies of the
+engine, one at a time: a wrong sign or constant, scratch memory that is too short, a limit that is
+off by one. After each one it runs the check that has to notice it. The checks notice all of them:
+\mistakesArrays{} with random arrays, the others with long lines, unusual uses, rounding errors,
+inaccessible pages, failing allocations, or a processor without vectors or with the draft version.
+Some mistakes got through at first; the checks were then extended until they noticed them.

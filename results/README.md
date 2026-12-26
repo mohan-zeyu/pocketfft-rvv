@@ -18,7 +18,7 @@ upstream's code, `compiler` the same with vector code by the compiler, `engine` 
 | `check_arrays.csv` | random arrays, long lines, unusual uses, failing allocations against scalar code | `tests/run.py arrays` |
 | `check_fftw.csv` | lines up to 2^20 points against FFTW | `tests/run.py fftw` |
 | `check_rounding.csv` | rounding errors for inputs that are hard on sums, in units of epsilon | `tests/run.py rounding` |
-| `mistakes.csv` | one wrong line at a time, planted in the engine, and the check that found it | planted by hand |
+| `mistakes.csv` | mistakes planted in copies of the engine, one at a time, and the check that noticed each | `tests/mistakes.py` |
 
 ## Speed and size
 

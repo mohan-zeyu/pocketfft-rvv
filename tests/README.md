@@ -5,6 +5,7 @@ tests/run.py --list                      # what the checks compare
 tests/run.py --quick numpy arrays        # two of them, in the short form of the CI
 tests/run.py arrays --only gcc-dispatch  # some runs of the complete form
 tests/run.py --native --quick arrays     # on a RISC-V machine, without an emulator
+tests/mistakes.py                        # do the checks notice mistakes in the engine?
 ```
 
 `run.py` compiles the test programs with GCC and clang and runs them under QEMU, with registers of
@@ -47,6 +48,9 @@ SUMMARY checks=389 failed=0 double=6.66e-16 float=2.25e-07 code=engine
 that run programs, `code_checks.py` those that look at compiled code, and `situations.py` how each
 program is compiled. `driver_check.py` runs copies of `run.py` with compilers and emulators that
 fail in different ways: does it notice?
+
+`mistakes.py` plants the mistakes of [mistakes.toml](mistakes.toml) in copies of the engine, one at a
+time, and runs the check that has to notice it. `test_mistakes.py` is its own test.
 
 A new test program needs a line in `situations.txt`. A new check needs a class and a line in
 `run.py`, and its name in the Makefile, from which the CI takes it.

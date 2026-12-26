@@ -738,10 +738,9 @@ def correctness() -> Iterator[Claim]:
     yield from correctness_cosines()
     yield from correctness_projects()
     mistakes = rows("mistakes")
-    harmless = sum(r["found by"].startswith("nothing") for r in mistakes)
-    yield f"{len(mistakes)} versions of the engine were made"
-    yield f"{harmless} of them behave like the right version"
-    yield f"The checks find the other {len(mistakes) - harmless}"
+    yield f"plants {len(mistakes)} mistakes in copies of the engine"
+    noticed = not any(r["found by"] in ("MISSED", "ERROR") for r in mistakes)
+    yield "The checks notice all of them.", noticed
 
 
 def correctness_situations() -> Iterator[Claim]:

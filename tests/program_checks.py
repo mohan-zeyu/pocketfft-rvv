@@ -92,7 +92,7 @@ class ProgramCheck(Check):
         return ""
 
     def programs(self, options: Options) -> list[Program]:
-        wanted = [s for s in self.situations(options) if options.only in str(s)]
+        wanted = [s for s in self.situations(options) if str(s) in self.tasks(options)]
         return [s.executable for s in wanted if not self.missing(s, options)]
 
     def tasks(self, options: Options) -> dict[str, Task]:
