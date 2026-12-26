@@ -60,7 +60,7 @@ and `qemu-user`):
 
 ```bash
 riscv64-linux-gnu-g++-14 -O2 -static -I dist example.cpp -o example
-qemu-riscv64 -cpu rv64,v=true,vlen=256 ./example
+qemu-riscv64 -cpu rv64,v=true,vext_spec=v1.0,vlen=256 ./example
 ```
 
 ```
