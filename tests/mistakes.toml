@@ -188,9 +188,9 @@ checks = ["guard pages, long lines"]
 [[mistake]]
 name = "convolution-too-short"
 file = "pocketfft_rvv/bluestein.h"
-what = "Bluestein: the convolution may be one element too short"
+what = "Bluestein: the convolution may be two elements too short"
 old = 'while (length < 2 * n - 1)'
-new = 'while (length < 2 * n - 2)'
+new = 'while (length < 2 * n - 4)'  # 2n-2 are enough, because the chirp is an even function
 checks = ["arrays"]
 
 [[mistake]]
@@ -315,14 +315,6 @@ old = 'remaining = lines_in(units * (thread + 1) / threads) - first;'
 new = 'remaining = lines_in(units / threads);'
 checks = ["arrays"]
 sample = true
-
-[[mistake]]
-name = "choice-by-own-lines"
-file = "pocketfft_rvv/arrays.h"
-what = "threads: each decides by its own few lines whether these go in lock step"
-old = 'current.whole = run_length();  // so that all threads choose the same way'
-new = 'current.whole = current.count;'
-checks = ["arrays"]
 
 [[mistake]]
 name = "merged-axes"

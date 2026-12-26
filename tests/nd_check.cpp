@@ -67,6 +67,15 @@ layout plain_layout(const shape &size, size_t element_bytes)
   return {contiguous(size, element_bytes), 0, product(size) * element_bytes, "contiguous"};
   }
 
+// The same some bytes further on
+layout moved(layout l, size_t bytes)
+  {
+  l.offset += bytes;
+  l.bytes += bytes;
+  l.name += " misaligned";
+  return l;
+  }
+
 layout random_layout(const shape &size, size_t element_bytes)
   {
   enum
@@ -105,14 +114,7 @@ layout random_layout(const shape &size, size_t element_bytes)
     if (padded && (rng.below(8) == 0)) stride += odd_gap();
     }
   result.bytes = stride;
-  if (rng.below(6) == 0)
-    {
-    const size_t shift = 1 + rng.below(15);
-    result.offset += shift;
-    result.bytes += shift;
-    result.name += " misaligned";
-    }
-  return result;
+  return rng.below(6) == 0 ? moved(result, 1 + rng.below(15)) : result;
   }
 
 // Lets an input repeat itself along one axis, as broadcast arrays do.
@@ -313,21 +315,46 @@ void check_plain_transforms()
     for (const size_t n : sizes{1, 2, 3, 4, 5})
       for (const size_t lines : sizes{1, 6})
         check_plain_transform<T>(what, {n, lines}, 0, -0.75, 1);
-    // single lines whose passes need all of their scratch memory, and 257, which needs a
-    // convolution of at least 513 elements: 512 are the first length that is too short
-    for (const size_t n : sizes{65, 77, 99, 117, 143, 257, 1001})
+    // single lines whose passes need all of their scratch memory, and two that need a convolution:
+    // 257, and 514 with at least 1,026 elements, a little more than a power of two
+    for (const size_t n : sizes{65, 77, 99, 117, 143, 257, 514, 1001})
       check_plain_transform<T>(what, {1, n}, 1, 1, 1);
     // columns with fewer vectors of lines than threads, which still share them: each thread has
     // more than half a vector (upstream gives short lines fewer threads)
     for (const size_t threads : sizes{3, 4, 5})
       check_plain_transform<T>(what, {1000, threads * lanes<T>() / 2 + 1}, 0, 1, threads);
-    // several groups of columns of different width, the last one narrow
-    for (const size_t n : sizes{100, 300, 600})
+    // several groups of columns of different width, the last one narrow; for real numbers, 315
+    // leaves blocks of 45, whose results are not in natural order
+    for (const size_t n : sizes{100, 300, 315, 600})
       check_plain_transform<T>(what, {n, 131}, 0, 1, 1);
     // several long columns in lock step, which cannot use the plan of a long line that is alone
     const size_t n = shortest_long_line<T>() * (what == kind::c2c ? 1 : 2);
     check_plain_transform<T>(what, {n, lanes<T>()}, 0, 1, 1);
     }
+  }
+
+// Transforms from real to real numbers: columns in lock step, and one line at an address between
+// two numbers, which must not be transformed where it is
+template<typename T>
+void check_real_transforms()
+  {
+  for (const kind what : {kind::dct, kind::dst, kind::fftpack, kind::hartley, kind::fht})
+    for (int type = 1; type <= ((what == kind::dct) || (what == kind::dst) ? 4 : 1); ++type)
+      for (const bool option : {false, true})
+        for (const size_t n : sizes{9, 16})
+          {
+          transform t;
+          t.what = what;
+          t.type = type;
+          t.ortho = t.to_half = option;
+          t.axes = {0};
+          t.size = {n, lanes<T>()};
+          const layout columns = plain_layout(t.size, sizeof(T));
+          check<T>(t, columns, columns, false);
+          t.size = {n};
+          const layout line = moved(plain_layout(t.size, sizeof(T)), sizeof(T) / 2);
+          check<T>(t, line, line, false);
+          }
   }
 
 // ---- independence of lines and of threads ----
@@ -483,6 +510,8 @@ int main(int argc, char **argv)
   check_threads_of_prime_lengths<float>();
   check_plain_transforms<double>();
   check_plain_transforms<float>();
+  check_real_transforms<double>();
+  check_real_transforms<float>();
   check_alignment();
   return found.summary(code_in_use());
   }

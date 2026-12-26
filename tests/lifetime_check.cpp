@@ -112,6 +112,37 @@ void check_failing_allocations(job &j, bool and_later)
     }
   }
 
+// A thread keeps its scratch memory for the next transform, and that of a longer line needs more.
+// If there is none, the old memory is gone, and no later transform may use it or free it again.
+void check_kept_memory_that_cannot_grow()
+  {
+  job shorter(make(kind::c2c, {500}, {0})), longer(make(kind::c2c, {5000}, {0}));
+  const std::vector<double> want_shorter = shorter.run(), want_longer = longer.run();
+  bool failed = true;
+  for (long k = 1; failed; ++k)
+    std::thread(
+        [&]
+        {
+          shorter.run();  // the first transform of this thread
+          bool thrown = false;
+          guard_malloc::fail_allocation(k, false, 0);
+          try
+            {
+            longer.run();
+            }
+          catch (const std::bad_alloc &)
+            {
+            thrown = true;
+            }
+          failed = guard_malloc::stop_failing();
+          const std::string what = "a longer line, no memory for allocation " + std::to_string(k);
+          found.check(thrown == failed, what + ": no exception");
+          found.check(shorter.run() == want_shorter, what + ": another result of the shorter one");
+          found.check(longer.run() == want_longer, what + ": another result afterwards");
+        })
+        .join();
+  }
+
 void check_transform(const transform &t)
   {
   job j(t);
@@ -258,6 +289,7 @@ void check_ends_of_threads()
 int main()
   {
   check_transforms();
+  check_kept_memory_that_cannot_grow();
   for (const size_t n : sizes{2, 3, 13, 46, 62, 101, 1010, 8193})
     check_moved_plans(n);
   check_part_that_two_threads_make();
