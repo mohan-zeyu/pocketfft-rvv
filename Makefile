@@ -18,14 +18,15 @@ RISCV64 := numpy rows arrays rounding fftw inlining code-size compilers
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help check check-riscv64 check-other-architectures check-files check-all bench tables report \
-  dist extension lint format clean
+.PHONY: help check check-riscv64 check-other-architectures check-files check-mistakes check-all bench \
+  tables report dist extension lint format clean
 
 help: ## this list
 	@echo "make <target> [JOBS=n] [UPDATE=1]"
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  %-26s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 check: check-files check-riscv64 check-other-architectures ## what the CI runs (minutes)
+	tests/mistakes.py -j $(JOBS) --sample
 
 check-riscv64: ## the part of `make check` for riscv64 with an emulator
 	scripts/fetch_fftw.py
@@ -36,12 +37,16 @@ check-other-architectures: ## the part of `make check` for x86-64 and AArch64
 
 check-files: ## the driver of the checks, dist/, the numbers in the documents, shared files
 	$(CHECK) driver
+	tests/test_mistakes.py
 	scripts/make_single_header.py --check
 	docs/gen_tables.py --check
 	docs/technical-report/tools/make_tables.py --check
 	cd plugins && sha256sum --check --quiet SHA256SUMS
 
-check-all: check-files ## the complete checks (an hour)
+check-mistakes: ## plant mistakes in copies of the engine, which the checks have to notice
+	tests/mistakes.py -j $(JOBS) $(UPDATE_OPTION)
+
+check-all: check-files check-mistakes ## the complete checks (an hour)
 	scripts/fetch_fftw.py
 	$(CHECK) $(UPDATE_OPTION)
 

@@ -1,0 +1,574 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# Mistakes that the checks have to notice; tests/mistakes.py plants them, one at a time.
+#
+# An entry names the cheapest check that has to notice the mistake. The text `old` occurs exactly
+# once in the file. Leave out what a caller of the library cannot see. If a mistake is not noticed,
+# improve the check, not the list.
+
+sources = [
+  "pocketfft_hdronly.h",
+  "pocketfft_rvv.h",
+  "pocketfft_rvv",
+  "upstream",
+  "dist",
+  "bench",
+  "scripts",
+  "tests",
+]
+
+[checks]
+"arrays" = "tests/run.py --quick arrays --only 'nd_check clang-whole VLEN 256'"
+"arrays, no V" = "tests/run.py --quick arrays --only 'nd_check clang-dispatch no V'"
+"guard pages, arrays" = "tests/run.py --quick arrays --only 'nd_check clang-dispatch VLEN 256 guard-after'"
+"long lines" = "tests/run.py --quick arrays --only 'long_check clang-whole VLEN 256'"
+"guard pages, long lines" = "tests/run.py --quick arrays --only 'long_check clang-dispatch VLEN 256 guard-after'"
+"unusual uses" = "tests/run.py --quick arrays --only 'uses_check clang-whole VLEN 256'"
+"lifetimes" = "tests/run.py --quick arrays --only 'lifetime_check clang-dispatch VLEN 256 guard-after'"
+"draft of V" = "tests/run.py --quick arrays --only 'v071_check clang-dispatch no V'"
+"rounding" = "tests/run.py --quick rounding"
+"switched off" = "tests/run.py --quick numpy --only 'dump clang-dispatch VLEN 256 switched-off'"
+"small functions" = "tests/run.py --quick inlining --only 'GCC -O2'"
+"C++11" = "tests/run.py --quick compilers --only 'gcc-dispatch c++11'"
+
+# ---- butterflies and tables ----------------------------------------------------------------------
+
+[[mistake]]
+name = "radix-7-sign"
+file = "pocketfft_rvv/butterflies.h"
+what = "radix 7: a sine has the wrong sign"
+old = 'sum_products<R>(vl, q1i, s2, q2i, -s3, q3i, -s1)'
+new = 'sum_products<R>(vl, q1i, s2, q2i, s3, q3i, -s1)'
+checks = ["arrays"]
+
+[[mistake]]
+name = "radix-11-root"
+file = "pocketfft_rvv/butterflies.h"
+what = "radix 11: two sines are exchanged"
+old = 'sum_products<R>(vl, q1r, s4, q2r, -s3, q3r, s1, q4r, s5, q5r, -s2)'
+new = 'sum_products<R>(vl, q1r, s4, q2r, -s3, q3r, s5, q4r, s1, q5r, -s2)'
+checks = ["arrays"]
+
+[[mistake]]
+name = "digits-of-a-constant"
+file = "pocketfft_rvv/constants.h"
+what = "sin(2 pi/3) has 13 digits only"
+old = '0.8660254037844386467637231707529362L'
+new = '0.8660254037844L'
+checks = ["arrays"]
+
+[[mistake]]
+name = "one-running-sum"
+file = "pocketfft_rvv/constants.h"
+what = "a long butterfly adds all pairs in one sum, whose rounding errors have one sign"
+old = 'constexpr size_t pairs_per_partial_sum() { return 16; }'
+new = 'constexpr size_t pairs_per_partial_sum() { return 1024; }'
+checks = ["rounding"]
+
+[[mistake]]
+name = "twiddles-of-the-first-vector"
+file = "pocketfft_rvv/passes.h"
+what = "all vectors of a chunk get the twiddle factors of the first one"
+old = 'i < end; i += vl, w += vl)'
+new = 'i < end; i += vl)'
+checks = ["arrays"]
+
+[[mistake]]
+name = "room-for-twiddles"
+file = "pocketfft_rvv/roots.h"
+what = "the table of a pass has no room for its last chunk, which is always a whole one"
+old = 'return 2 * legs * round_up(ido, size_t(twiddle_chunk<T0>()));'
+new = 'return 2 * legs * ido;'
+checks = ["guard pages, arrays"]
+
+[[mistake]]
+name = "coarse-roots-of-leg-0"
+file = "pocketfft_rvv/roots.h"
+what = "a table of twiddle factors: from the second chunk on, a leg has the roots of the one before"
+old = 'coarse + 2 * q * (first + j);'
+new = 'coarse + 2 * q * j;'
+checks = ["long lines"]
+
+[[mistake]]
+name = "low-part-of-the-angle"
+file = "pocketfft_rvv/roots.h"
+what = "the roots of unity: pi/(4 n), the unit of the angles, is rounded to double"
+old = 'R::fma(R::fmsr(x, units, unit, vl), units, unit_low, vl);'
+new = 'R::fmsr(x, units, unit, vl);'
+checks = ["long lines"]
+
+# ---- lines of complex numbers --------------------------------------------------------------------
+
+[[mistake]]
+name = "room-for-long-butterflies"
+file = "pocketfft_rvv/complex_passes.h"
+what = "a long butterfly has scratch memory for half of its vectors"
+old = 'return 2 * largest_any * lanes_per_register<T0>();'
+new = 'return largest_any * lanes_per_register<T0>();'
+checks = ["guard pages, arrays"]
+
+[[mistake]]
+name = "line-in-its-own-buffer"
+file = "pocketfft_rvv/stockham.h"
+what = "a line whose real and imaginary parts are exchanged is overwritten by its first pass"
+old = 'return (line.re == first()) || (line.im == first()) ? second() : first();'
+new = 'return line.re == first() ? second() : first();'
+checks = ["arrays"]
+
+[[mistake]]
+name = "digit-of-the-row-before"
+file = "pocketfft_rvv/complex_lock_step.h"
+what = "lock step: on the way from an element to the one before, a digit that is 0 stays 0"
+old = '''
+        digits[q] = passes[q].ip - 1;
+        current += digits[q] * passes[q].ido;
+'''
+new = '''
+        digits[q] = 0;
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "backward-rows-forward"
+file = "pocketfft_rvv/complex_lock_step.h"
+what = "lock step: the first row of a backward result is that of a forward one"
+old = 'const size_t first_row = fwd ? first : passes.length() - first;'
+new = 'const size_t first_row = first;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "row-0-backward"
+file = "pocketfft_rvv/complex_lock_step.h"
+what = "lock step: element 0 of a backward result goes to the row behind the last one"
+old = 'T0 *const output0 = first == 0 ? target.re : others;'
+new = 'T0 *const output0 = others;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "matrix-row-0-backward"
+file = "pocketfft_rvv/four_step.h"
+what = "a long line as a matrix, backward: row 0 goes behind the last row"
+old = 'const size_t row = fwd || (k == 0) ? k : n1 - k;'
+new = 'const size_t row = fwd ? k : n1 - k;'
+checks = ["long lines"]
+
+[[mistake]]
+name = "matrix-sign-backward"
+file = "pocketfft_rvv/four_step.h"
+what = "a long line as a matrix, backward: one term of the twiddle factors has the forward sign"
+old = 'cy, sign * sin_x, vl)'
+new = 'cy, sin_x, vl)'
+checks = ["long lines"]
+
+[[mistake]]
+name = "matrix-last-strip"
+file = "pocketfft_rvv/four_step.h"
+what = "a long line as a matrix: the last strip of columns has no twiddle factors if it is not full"
+old = 'strips = (n2 + strip - 1) / strip;'
+new = 'strips = n2 / strip;'
+checks = ["long lines"]
+
+[[mistake]]
+name = "matrix-scratch"
+file = "pocketfft_rvv/four_step.h"
+what = "a long line as a matrix: scratch memory for the columns, but not for the longer rows"
+old = 'return std::max(column_passes.rows_scratch(strip), row_passes.rows_scratch(strip));'
+new = 'return column_passes.rows_scratch(strip);'
+checks = ["guard pages, long lines"]
+
+[[mistake]]
+name = "convolution-too-short"
+file = "pocketfft_rvv/bluestein.h"
+what = "Bluestein: the convolution may be one element too short"
+old = 'while (length < 2 * n - 1)'
+new = 'while (length < 2 * n - 2)'
+checks = ["arrays"]
+
+[[mistake]]
+name = "convolution-not-cleared"
+file = "pocketfft_rvv/bluestein.h"
+what = "Bluestein: the convolution begins with old contents of the scratch memory"
+old = '''
+    clear_split(re, im, n, convolution_length);
+'''
+new = '''
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "convolution-parts"
+file = "pocketfft_rvv/bluestein.h"
+what = "Bluestein, backward, to scratch memory: real and imaginary parts stay exchanged"
+old = 'const out_split<R> result = fwd ? out_split<R>{re, im, 0} : out_split<R>{im, re, 0};'
+new = 'const out_split<R> result{re, im, 0};'
+checks = ["arrays"]
+
+[[mistake]]
+name = "prime-scratch"
+file = "pocketfft_rvv/prime.h"
+what = "a prime length: scratch memory for half of the results only"
+old = 'size_t scratch_size() const { return 8 * m; }'
+new = 'size_t scratch_size() const { return 6 * m; }'
+checks = ["guard pages, arrays"]
+
+[[mistake]]
+name = "prime-second-half"
+file = "pocketfft_rvv/prime.h"
+what = "a prime length: the powers g^m, g^(m+1), ... are those of the other sign"
+old = 'next_power == 1 ? k : n - k;'
+new = 'next_power == 1 ? n - k : k;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "prime-order-of-sums"
+file = "pocketfft_rvv/prime.h"
+what = "a prime length: X[0] of a line alone has other last bits than among other lines"
+old = 'for (const size_t end = std::min(k + pairs_per_partial_sum(), m); k < end; ++k)'
+new = 'for (const size_t end = m; k < end; ++k)'
+checks = ["unusual uses"]
+
+# ---- lines of real numbers -----------------------------------------------------------------------
+
+[[mistake]]
+name = "formula-for-5"
+file = "pocketfft_rvv/real_line.h"
+what = "five real numbers: a sign in the imaginary part of X[2]"
+old = '(K::sin2_5() * difference1 - K::sin1_5() * difference2)'
+new = '(K::sin2_5() * difference1 + K::sin1_5() * difference2)'
+checks = ["arrays"]
+
+[[mistake]]
+name = "even-table-of-sines"
+file = "pocketfft_rvv/real_even.h"
+what = "an even length: the sines begin one element too early"
+old = 'return roots.data() + m / 2 + 1; }'
+new = 'return roots.data() + m / 2; }'
+checks = ["arrays"]
+
+[[mistake]]
+name = "even-middle-row"
+file = "pocketfft_rvv/real_even.h"
+what = "an even length, lock step: the middle element of the spectrum is left out"
+old = '''
+    for (size_t k = 1; k <= m / 2; ++k)
+      {
+      index_k.up();
+'''
+new = '''
+    for (size_t k = 1; k < (m + 1) / 2; ++k)
+      {
+      index_k.up();
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "odd-block-0"
+file = "pocketfft_rvv/real_odd.h"
+what = "an odd length, lock step: block 0 has one element less below n/2"
+old = 'below_half = b == 0 ? m / 2 + 1 : m / 2;'
+new = 'below_half = m / 2;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "odd-scratch"
+file = "pocketfft_rvv/real_odd.h"
+what = "an odd length: scratch memory for vectors of one register, but the pass uses two"
+old = 'const size_t vectors = 2 * (ip - 1) * lanes_per_register<T0>();'
+new = 'const size_t vectors = (ip - 1) * lanes_per_register<T0>();'
+checks = ["guard pages, arrays"]
+
+[[mistake]]
+name = "odd-order-of-rows"
+file = "pocketfft_rvv/real_passes.h"
+what = "an odd length, backward, lock step: the rows of a block are read in their natural order"
+old = 'blocks.after(2 * index.row() * lanes)'
+new = 'blocks.after(2 * i * lanes)'
+checks = ["arrays"]
+
+[[mistake]]
+name = "last-element-of-a-plan"
+file = "pocketfft_rvv/real_transform.h"
+what = "a plan of even length that is used by itself: X[n/2] is not stored"
+old = '''
+    if (n % 2 == 0) c[n - 1] = xm;
+'''
+new = '''
+'''
+checks = ["arrays"]
+
+# ---- arrays --------------------------------------------------------------------------------------
+
+[[mistake]]
+name = "left-over-lines"
+file = "pocketfft_rvv/arrays.h"
+what = "threads: the lines that are left over when all threads get equally many are forgotten"
+old = 'remaining = lines_in(units * (thread + 1) / threads) - first;'
+new = 'remaining = lines_in(units / threads);'
+checks = ["arrays"]
+
+[[mistake]]
+name = "choice-by-own-lines"
+file = "pocketfft_rvv/arrays.h"
+what = "threads: each decides by its own few lines whether these go in lock step"
+old = 'current.whole = run_length();  // so that all threads choose the same way'
+new = 'current.whole = current.count;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "merged-axes"
+file = "pocketfft_rvv/arrays.h"
+what = "two axes become one if only the input has no gap between them"
+old = '''
+      if ((outer.in_stride == length * inner.in_stride) &&
+          (outer.out_stride == length * inner.out_stride))
+'''
+new = '''
+      if (outer.in_stride == length * inner.in_stride)
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "buffer-always-full"
+file = "pocketfft_rvv/arrays.h"
+what = "lines through buffers: the last ones are taken for as many as all others"
+old = 'count = std::min(at_once, group.count - begin);'
+new = 'count = at_once;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "misaligned-output"
+file = "pocketfft_rvv/arrays.h"
+what = "lock step although the numbers of the output are not aligned"
+old = 'group.in.aligned() && group.out.aligned();'
+new = 'group.in.aligned();'
+checks = ["arrays"]
+
+[[mistake]]
+name = "misaligned-pairs"
+file = "pocketfft_rvv/array_lines.h"
+what = "complex<float> at multiples of 4 bytes are moved like double"
+old = 'is_aligned(8, first, {stride, line_stride})'
+new = 'is_aligned(4, first, {stride, line_stride})'
+checks = ["arrays"]
+
+[[mistake]]
+name = "real-row-written-first"
+file = "pocketfft_rvv/array_rows.h"
+what = "an element of the spectrum that is one real number is overwritten by its imaginary part"
+old = '''
+    store_lanes<R>(b, lane, stride, R::fms(R::mul(re, sb, vl), im, cb, vl), vl);
+    store_lanes<R>(a, lane, stride, R::fma(R::mul(re, ca, vl), im, sa, vl), vl);
+'''
+new = '''
+    store_lanes<R>(a, lane, stride, R::fma(R::mul(re, ca, vl), im, sa, vl), vl);
+    store_lanes<R>(b, lane, stride, R::fms(R::mul(re, sb, vl), im, cb, vl), vl);
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "transposed-order-of-rows"
+file = "pocketfft_rvv/nd_complex.h"
+what = "transposed lines: the results stay in the order in which the passes leave them"
+old = 'rows + 2 * index.row() * lanes, lanes, fct, fct);'
+new = 'rows + 2 * k * lanes, lanes, fct, fct);'
+checks = ["arrays"]
+
+[[mistake]]
+name = "imaginary-part-of-x0"
+file = "pocketfft_rvv/nd_complex.h"
+what = "real to complex: the imaginary part of X[0] keeps what was in the output"
+old = '''
+    to[1] = T0(0);
+'''
+new = '''
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "second-axis-from-the-input"
+file = "pocketfft_hdronly.h"
+what = "several axes: each one is transformed from the input again"
+old = 'if (rvv::transform_axis(exec, iax==0? in : out, out, axes[iax], *plan, fct)) return;'
+new = 'if (rvv::transform_axis(exec, in, out, axes[iax], *plan, fct)) return;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "misaligned-in-place"
+file = "pocketfft_hdronly.h"
+what = "a line is transformed where it is although its numbers are not aligned"
+old = '''
+          const bool inplace = allow_inplace && it.stride_out() == sizeof(T)
+            && rvv::is_aligned(sizeof(T0), out.data()+it.oofs(0), {});
+'''
+new = '''
+          const bool inplace = allow_inplace && it.stride_out() == sizeof(T);
+'''
+checks = ["arrays"]
+
+# ---- cosine, sine and Hartley transforms ---------------------------------------------------------
+
+[[mistake]]
+name = "sine-as-cosine"
+file = "pocketfft_rvv/nd_cosine.h"
+what = "sine transforms of types 2 and 3 do not change the sign of every other number"
+old = 'T0 sign_of_odds() const { return cosine ? T0(1) : T0(-1); }'
+new = 'T0 sign_of_odds() const { return T0(1); }'
+checks = ["arrays"]
+
+[[mistake]]
+name = "cosine-middle"
+file = "pocketfft_rvv/nd_cosine.h"
+what = "one line of type 2: the middle element gets the cosine of the next one"
+old = 'middle * cosines[n / 2 - 1];'
+new = 'middle * cosines[n / 2];'
+checks = ["arrays"]
+
+[[mistake]]
+name = "last-orthogonal-factor"
+file = "pocketfft_rvv/nd_cosine.h"
+what = "the orthogonal cosine transform of type 1: the last result does not get its factor"
+old = 'const bool at_an_end = (k == 0) || (k == n - 1);'
+new = 'const bool at_an_end = k == 0;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "sine-period"
+file = "pocketfft_rvv/nd_cosine.h"
+what = "the sine transform of type 1: the zero in the middle of the period is not written"
+old = '''
+    std::fill_n(period.row_address(n + 1), lanes, T0(0));
+'''
+new = '''
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "third-quarter"
+file = "pocketfft_rvv/nd_cosine.h"
+what = "type 4 of odd length: the third quarter of the continued line has the wrong sign"
+old = '(quarter == 1) || (quarter == 2) ? T0(-1) : T0(1);'
+new = 'quarter == 1 ? T0(-1) : T0(1);'
+checks = ["arrays"]
+
+[[mistake]]
+name = "hartley-order"
+file = "pocketfft_rvv/nd_real.h"
+what = "the two orders of a Hartley transform are the same"
+old = 'format.order == real_order::hartley ? k : n - k;'
+new = 'k;'
+checks = ["arrays"]
+
+[[mistake]]
+name = "conjugate-half-spectrum"
+file = "pocketfft_rvv/entry.h"
+what = "from FFTPACK's order back to real numbers: the direction counts the other way round"
+old = '/*conj=*/exec.r2h != exec.forward}'
+new = '/*conj=*/!exec.forward}'
+checks = ["arrays"]
+
+# ---- memory and threads --------------------------------------------------------------------------
+
+[[mistake]]
+name = "memory-after-its-thread"
+file = "pocketfft_rvv/memory.h"
+what = "a transform at the end of a thread uses the memory that the thread has given back"
+old = 'if (thread_block::destroyed() || thread_block::mine().in_use) return false;'
+new = 'if (thread_block::mine().in_use) return false;'
+checks = ["lifetimes"]
+
+[[mistake]]
+name = "memory-for-two"
+file = "pocketfft_rvv/memory.h"
+what = "two functions of a thread use the same scratch memory"
+old = '''
+    block->in_use = true;
+'''
+new = '''
+'''
+checks = ["arrays"]
+
+[[mistake]]
+name = "memory-freed-twice"
+file = "pocketfft_rvv/memory.h"
+what = "if there is no memory for a larger block, the old one is freed twice"
+old = '''
+    memory.resize(0);
+'''
+new = '''
+'''
+checks = ["lifetimes"]
+
+[[mistake]]
+name = "slower-thread"
+file = "pocketfft_rvv/made_on_first_use.h"
+what = "two threads make a part of a plan at once: the slower one uses its own, which is gone"
+old = 'return *other;  // that of a faster thread'
+new = 'return *made;'
+checks = ["lifetimes"]
+
+# ---- which code runs, and names ------------------------------------------------------------------
+
+[[mistake]]
+name = "draft-accepted"
+file = "pocketfft_rvv/cpu.h"
+what = "a processor with the draft 0.7.1 of V counts as one with V"
+old = 'return vtype >= 0;'
+new = 'return vtype != 0;'
+checks = ["draft of V"]
+
+[[mistake]]
+name = "hwcap-ignored"
+file = "pocketfft_rvv/cpu.h"
+what = "a vector instruction is used to find out whether the processor has any"
+old = 'return ((getauxval(AT_HWCAP) & v_bit) != 0) && has_ratified_v();'
+new = 'return has_ratified_v();'
+checks = ["arrays, no V"]
+
+[[mistake]]
+name = "variable-ignored"
+file = "pocketfft_rvv/cpu.h"
+what = "POCKETFFT_DISABLE_RVV has no effect"
+old = '''
+  if (std::getenv("POCKETFFT_DISABLE_RVV")) return false;
+'''
+new = '''
+'''
+checks = ["switched off"]
+
+[[mistake]]
+name = "plan-that-is-empty"
+file = "pocketfft_rvv/entry.h"
+what = "complex to real: a processor without V is not taken into account"
+old = '''
+  if (!plan.rvv_plan().available()) return false;
+  c2r_lines(in, out, axis, plan, fct, fwd);
+'''
+new = '''
+  c2r_lines(in, out, axis, plan, fct, fwd);
+'''
+checks = ["arrays, no V"]
+
+[[mistake]]
+name = "name-without-threads"
+file = "pocketfft_rvv/config.h"
+what = "files with and without threads share functions, although their classes differ"
+old = '#    define POCKETFFT_RVV_NAME_THREADS _1thread'
+new = '#    define POCKETFFT_RVV_NAME_THREADS'
+checks = ["unusual uses"]
+
+[[mistake]]
+name = "call-in-a-loop"
+file = "pocketfft_rvv/passes.h"
+what = "a function of the standard library in a vector loop, which GCC does not inline there"
+old = 'end = min_size(begin + chunk, ido); i < end;'
+new = 'end = std::min(begin + chunk, ido); i < end;'
+checks = ["small functions"]
+
+[[mistake]]
+name = "newer-standard"
+file = "pocketfft_rvv/tuning.h"
+what = "a number is written as only C++14 allows it"
+old = 'constexpr size_t small_l2_bytes() { return size_t(1) << 19; }'
+new = "constexpr size_t small_l2_bytes() { return 524'288; }"
+checks = ["C++11"]

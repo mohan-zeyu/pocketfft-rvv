@@ -14,6 +14,7 @@ import fcntl
 import functools
 import hashlib
 import json
+import os
 import sys
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -25,10 +26,11 @@ from toolchain import BUILD, REPO, relative
 
 SHOWN_LINES = 40  # of the messages of a compiler; the rest is in a file
 
-# Warnings are errors in every program, and in the headers that it includes.
+# Warnings are errors in every program, and in the headers that it includes. WERROR= in the
+# environment lets them pass, for the changed engine of tests/mistakes.py.
 WARNINGS = (
     *("-Wall", "-Wextra", "-Wshadow", "-Wconversion", "-Wsign-conversion", "-Wold-style-cast"),
-    "-Werror",
+    *os.environ.get("WERROR", "-Werror").split(),
 )
 # GCC warns about upstream's Bluestein transform, but nothing there is uninitialized.
 FALSE_ALARMS = dict.fromkeys(
