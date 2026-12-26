@@ -18,7 +18,7 @@ Every measured number in this report comes from a file in the repository (\tabre
 a script puts it into the text. The same script checks statements such as ``on every core'' against
 the files.
 
-\begin{table}[!htbp]\centering\small
+\begin{table}[H]\centering\small
 \caption{The files behind the figures, tables and numbers. Those without a directory are in
 \file{results/}.}\label{tab:sources}
 \let\_\plainunderscore
@@ -45,17 +45,17 @@ file & content & used in\\
 \file{torch\_distro\_cycles.csv} & calls from Python in Ubuntu's PyTorch & \figref{fig:pytorch}\\
 \file{instructions.csv}, \file{numpy\_distro\_counts.csv} & executed instructions &
   Sections~\ref{sec:method} and~\ref{sec:ubuntu}\\
+\file{architectures.csv} & the same on x86-64, ARM and RISC-V & \figref{fig:architectures}\\
 \file{numpy\_distro\_builds.csv}, \file{code\_size.csv} & size of modules, and time to compile them
   & \secref{sec:size}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-% on a page with its table
-\Needspace{0.6\textheight}
+\clearpage
 \section{Files of the engine}\label{sec:files}
 
-\begin{table}[!htbp]\centering\small
+\begin{table}[H]\centering\small
 \caption{The engine, in the order in which a program reads its files. All but the first are in
 \file{pocketfft\_rvv/}. The texts are the first lines of the files themselves.}\label{tab:files}
 \tabin{files}
