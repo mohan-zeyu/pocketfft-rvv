@@ -3,27 +3,40 @@
 \toprule
 file & what it is for & lines\\
 \midrule
-\code{pocketfft\_rvv.h} & an engine for pocketfft in RISC-V Vector (RVV 1.0) intrinsics & 92\\
-\code{config.h} & decides whether and how the engine is compiled, and gives it a name & 112\\
-\code{cpu.h} & finds out at run time whether the engine can be used & 35\\
-\code{vectors.h} & vector registers of float and double, and the operations on them & 126\\
-\code{tuning.h} & the numbers that choose between algorithms and limit sizes & 111\\
-\code{constants.h} & cosines and sines of the short transforms & 40\\
-\code{access.h} & how a butterfly reads its inputs, applies its twiddle factors and writes its outputs & 175\\
-\code{butterflies.h} & the complex butterflies, one source for each radix & 453\\
-\code{memory.h} & addresses at a distance in bytes, and scratch memory & 135\\
-\code{roots.h} & roots of unity and tables of them & 204\\
-\code{passes.h} & the passes over one line, and over several lines in lock step & 382\\
-\code{complex\_plan.h} & complex transforms by passes: one line, a long line as a matrix, or lines in lock step & 511\\
-\code{bluestein.h} & Bluestein's algorithm, for lengths with a large prime factor & 179\\
-\code{prime.h} & short prime lengths by the sums of the definition & 203\\
-\code{complex\_line.h} & a complex line of any length, by the cheapest algorithm & 75\\
-\code{real\_even.h} & real transforms of even length & 366\\
-\code{real\_odd.h} & real transforms of odd length & 555\\
-\code{transforms.h} & what the classes pocketfft\_c and pocketfft\_r use & 367\\
-\code{arrays.h} & the lines of an array: which ones together, by which thread, from where to where & 363\\
-\code{nd\_complex.h} & complex transforms, and transforms between real and complex numbers, along one axis of an array & 137\\
-\code{nd\_real.h} & transforms with real results along one axis: cosine, sine, Hartley, FFTPACK's order & 393\\
-\code{entry.h} & entry points for pocketfft\_hdronly.h & 125\\
+\code{pocketfft\_rvv.h} & an engine for pocketfft in RISC-V Vector (RVV 1.0) intrinsics & 105\\
+\code{config.h} & decides whether and how the engine is compiled, and gives it a name & 116\\
+\code{cpu.h} & finds out at run time whether the engine can be used & 38\\
+\code{vectors.h} & vector registers of float and double, and the operations on them & 133\\
+\code{tuning.h} & the numbers that choose between algorithms and limit sizes & 142\\
+\code{constants.h} & cosines and sines of the short transforms & 41\\
+\code{access.h} & how a butterfly reads its inputs, applies its twiddle factors and writes its outputs & 276\\
+\code{butterflies.h} & the complex butterflies, one source for each radix & 395\\
+\code{memory.h} & addresses with offsets in bytes, and scratch memory & 159\\
+\code{roots.h} & roots of unity and tables of them & 305\\
+\code{passes.h} & the passes over one line, in Stockham's order & 154\\
+\code{rows.h} & the passes over several lines in lock step & 149\\
+\code{radices.h} & the radices of a length, and what passes with them cost & 87\\
+\code{complex\_passes.h} & the passes of a complex transform with their tables & 88\\
+\code{stockham.h} & one complex line by passes in Stockham's order & 116\\
+\code{complex\_lock\_step.h} & several complex lines by passes in lock step, one lane for each line & 247\\
+\code{four\_step.h} & a long complex line as a matrix, by the four-step algorithm & 184\\
+\code{complex\_plan.h} & complex transforms by mixed-radix passes, as the rest of the engine uses them & 143\\
+\code{bluestein.h} & Bluestein's algorithm, for lengths with a large prime factor & 205\\
+\code{prime.h} & short prime lengths by the sums of the definition & 253\\
+\code{complex\_line.h} & one complex line of any length, by the cheapest algorithm & 116\\
+\code{made\_on\_first\_use.h} & an object that is made by the first thread that needs it & 50\\
+\code{complex\_transform.h} & the complex transforms of one length, for a line by itself and for lines in lock step & 66\\
+\code{array\_rows.h} & rows of an array, and how they get into and out of scratch memory & 201\\
+\code{real\_line.h} & transforms of one line of real numbers: what all algorithms for them have in common, and those for very short lines, for short prime lengths and for lengths with a large prime factor & 205\\
+\code{real\_even.h} & real transforms of even length, by a complex transform of half the length and one more pass over its result & 327\\
+\code{real\_passes.h} & the pass between a line of real numbers of odd length and the blocks of complex numbers, with its butterflies & 440\\
+\code{real\_odd.h} & real transforms of odd length, by one pass over real numbers and complex transforms of what it leaves & 252\\
+\code{real\_transform.h} & the real transforms of one length, for a line by itself and for lines in lock step & 147\\
+\code{array\_lines.h} & lines of an array that have a constant distance from each other, and copies of them in consecutive memory & 186\\
+\code{arrays.h} & all lines of an input and an output array along one axis & 340\\
+\code{nd\_complex.h} & complex transforms, and transforms between real and complex numbers, of all lines of an array along one axis & 150\\
+\code{nd\_real.h} & transforms between real arrays, of all lines along one axis: what they have in common, Hartley transforms, and spectra in FFTPACK's order & 173\\
+\code{nd\_cosine.h} & cosine and sine transforms of all lines of an array along one axis & 415\\
+\code{entry.h} & what pocketfft\_hdronly.h calls to transform the lines of an array along one axis: transform\_axis in general\_nd, r2c\_axis in general\_r2c, c2r\_axis in general\_c2r & 149\\
 \bottomrule
 \end{tabular}

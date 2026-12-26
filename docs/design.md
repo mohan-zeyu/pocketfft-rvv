@@ -51,11 +51,12 @@ the engine, `pocketfft_rvv.h` with these files, from the inside to the outside:
 | `config.h`, `cpu.h` | how the engine is compiled; whether the processor can run it |
 | `vectors.h`, `constants.h`, `tuning.h` | operations on registers; constants; every number that chooses an algorithm |
 | `access.h`, `butterflies.h` | where a butterfly reads, writes and finds its twiddle factors; the butterflies |
-| `roots.h`, `memory.h` | roots of unity and tables; scratch memory |
-| `passes.h`, `complex_plan.h` | the passes; complex transforms made of them |
-| `bluestein.h`, `prime.h`, `complex_line.h` | lengths with a large prime factor; the choice between the algorithms |
-| `real_even.h`, `real_odd.h`, `transforms.h` | real transforms; what the classes `pocketfft_c` and `pocketfft_r` hold |
-| `arrays.h`, `nd_complex.h`, `nd_real.h`, `entry.h` | the lines of an array; all transforms along one axis; the functions that the hooks call |
+| `roots.h`, `memory.h`, `made_on_first_use.h` | roots of unity and tables; scratch memory; parts of a plan that only some calls need |
+| `passes.h`, `rows.h` | the passes over one line, and over several lines in lock step |
+| `radices.h`, `complex_passes.h`, `stockham.h`, `four_step.h`, `complex_lock_step.h`, `complex_plan.h` | complex transforms made of passes: one line, a long line as a matrix, several lines |
+| `bluestein.h`, `prime.h`, `complex_line.h`, `complex_transform.h` | lengths with a large prime factor; the choice between the algorithms; what the class `pocketfft_c` holds |
+| `real_even.h`, `real_odd.h`, `real_passes.h`, `real_line.h`, `real_transform.h` | real transforms; what the class `pocketfft_r` holds |
+| `arrays.h`, `array_lines.h`, `array_rows.h`, `nd_complex.h`, `nd_real.h`, `nd_cosine.h`, `entry.h` | the lines and rows of an array; all transforms along one axis; the functions that the hooks call |
 
 A butterfly is arithmetic on vectors and nothing else. It asks its context for leg j and hands leg j
 back. The context knows the layout of the memory and the twiddle factors. All combinations are

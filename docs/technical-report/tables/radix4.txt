@@ -1,27 +1,19 @@
 struct radix4
   {
   static constexpr size_t ip = 4, lmul = 2;
-  template<typename C>
-  POCKETFFT_RVV_INLINE void run(const C &c) const
+
+  template<typename IO>
+  POCKETFFT_RVV_INLINE void run(const IO &io) const
     {
-    using R = typename C::R;
+    using R = typename IO::R;
     using vec = typename R::vec;
-    const size_t vl = c.vl;
-    POCKETFFT_RVV_READ(a, 0);
-    POCKETFFT_RVV_READ(e, 2);
-    POCKETFFT_RVV_ADD(p, a, e);
-    POCKETFFT_RVV_SUB(q, a, e);
-    POCKETFFT_RVV_READ(b, 1);
-    POCKETFFT_RVV_READ(f, 3);
-    POCKETFFT_RVV_ADD(s, b, f);
-    POCKETFFT_RVV_SUB(t, b, f);
-    POCKETFFT_RVV_ADD(w, p, s);
-    POCKETFFT_RVV_WRITE_FIRST(w);
-    POCKETFFT_RVV_SUB_I(x, q, t);
-    POCKETFFT_RVV_WRITE(1, x);
-    POCKETFFT_RVV_SUB(y, p, s);
-    POCKETFFT_RVV_WRITE(2, y);
-    POCKETFFT_RVV_ADD_I(z, q, t);
-    POCKETFFT_RVV_WRITE(3, z);
+    const size_t vl = io.vl;
+    vec pr, pi, qr, qi, sr, si, tr, ti;
+    io.read_pair(0, 2, pr, pi, qr, qi);
+    io.read_pair(1, 3, sr, si, tr, ti);
+    io.write_first(R::add(pr, sr, vl), R::add(pi, si, vl));
+    io.write(1, R::add(qr, ti, vl), R::sub(qi, tr, vl));  // q - i*t
+    io.write(2, R::sub(pr, sr, vl), R::sub(pi, si, vl));
+    io.write(3, R::sub(qr, ti, vl), R::add(qi, tr, vl));  // q + i*t
     }
   };
