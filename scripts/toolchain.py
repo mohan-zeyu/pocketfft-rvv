@@ -60,11 +60,17 @@ def exit_with(main: Callable[[], int]) -> NoReturn:
     """Run a program; what is missing or broken gives a message and status 1, no traceback."""
     try:
         sys.exit(main())
-    except (Missing, RuntimeError) as e:
+    except (Missing, RuntimeError, FileNotFoundError) as e:
         sys.exit(f"{Path(sys.argv[0]).name}: {e}")
     except BrokenPipeError:  # the reader of the output, such as head, has seen enough
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         sys.exit(1)
+
+
+def need_plugin(plugin: Path) -> None:
+    """Raise Missing if this plugin of QEMU is not built, before anything is compiled for it."""
+    if not plugin.exists():
+        raise Missing(f"{relative(plugin)} is missing: run plugins/build.sh")
 
 
 def relative(path: Path) -> str:

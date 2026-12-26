@@ -13,9 +13,10 @@ that different algorithms make.
 \subsection{What is compared with what}\label{sec:checks}
 
 Everything ran in the emulator QEMU, which executes RISC-V programs on another processor.
-\tabref{tab:checks} lists the checks. Their references share no code with the engine: NumPy and
-FFTW, or upstream's scalar code, which is compiled separately and calculates in \code{double}, or in
-\code{long double} where rounding errors are measured.
+\tabref{tab:checks} lists the checks. Their references share no code with the engine. Two of them are
+pocketfft itself: upstream's scalar code, which is compiled separately and calculates in
+\code{double}, or in \code{long double} where rounding errors are measured, and NumPy, which contains
+it. The third one, FFTW, is independent of pocketfft.
 
 \begin{table}[!htbp]\centering\small
 \caption{No check found an error above its limit. The last two columns have the engine's largest

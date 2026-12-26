@@ -153,13 +153,16 @@ def wide_strips(prefetching: bool) -> list[float]:
     ]
 
 
-def wide_groups(machine: str, shape: str) -> float:
-    """gem5_width.csv: cycles of columns in groups of 256 bytes over those with 512."""
-    narrow, wide = (
-        row("gem5_width", call="fft", machine=machine, shape=shape, axis="0", group_bytes=size)
-        for size in ("256", "512")
-    )
-    return float(narrow["cycles_per_point"]) / float(wide["cycles_per_point"])
+def wide_groups(rows_of_the_array: Callable[[int], bool]) -> dict[str, list[float]]:
+    """gem5_width.csv: cycles of columns in groups of 256 bytes over those with 512, by machine."""
+    ratios: dict[str, list[float]] = {}
+    for narrow in rows("gem5_width"):
+        if narrow["group_bytes"] == "256" and rows_of_the_array(int(narrow["shape"].split(",")[0])):
+            same = {key: narrow[key] for key in ("call", "machine", "shape", "axis")}
+            wide = row("gem5_width", **same, group_bytes="512")
+            ratio = float(narrow["cycles_per_point"]) / float(wide["cycles_per_point"])
+            ratios.setdefault(narrow["machine"], []).append(ratio)
+    return ratios
 
 
 class Check(NamedTuple):
@@ -507,7 +510,16 @@ def readme() -> Iterator[Claim]:
     wide = "SpacemiT X60 and X100 have vector registers of 256 bits"
     yield wide, bits["x60"] == bits["x100"] == 256
     yield "XuanTie C920v2 and SiFive P870 of 128 bits", bits["c920v2"] == bits["p870"] == 128
+    yield from short_lines()
     yield from growth()
+
+
+def short_lines() -> Iterator[Claim]:
+    short = [c for c in all_calls() if c.startswith("plan") and shape_of(c)[0] <= 15]
+    most = 1 / min(gain(c, core) for c in short for core in CORES) - 1
+    slower = [shape_of(c)[0] for c in slower_calls() if c.startswith("plan")]
+    yield f"Lines of {min(slower)} to {max(slower)} points for which a plan exists"
+    yield f"take up to {percent(most)} more cycles than with scalar code"
 
 
 def growth() -> Iterator[Claim]:
@@ -546,6 +558,12 @@ def design() -> Iterator[Claim]:
     narrow, wide = constant("narrow_bytes"), constant("POCKETFFT_RVV_GROUP_BYTES")
     limit = constant("max_rows_of_narrow_group")
     yield f"fills {narrow} bytes of a row, and {wide} bytes if there are more than {limit} rows"
+    exactly = wide_groups(lambda n: n == limit)
+    in_order = [r for machine in exactly if "in order" in machine for r in exactly[machine]]
+    out_of_order = [r for machine in exactly if "out of order" in machine for r in exactly[machine]]
+    yield "with 512 bytes on one that works in order", max(out_of_order) < 1 < min(in_order)
+    fewer = [r for ratios in wide_groups(lambda n: n < limit).values() for r in ratios]
+    yield f"fewer rows are up to {percent(max(fewer) - 1)} faster with", min(fewer) > 1
     memory = constant("max_group_bytes_columns")
     yield f"Above {memory // wide:,} rows a group is narrower"
     yield f"its scratch memory is limited to {memory >> 20} MiB"
@@ -578,6 +596,7 @@ def performance_summary() -> Iterator[Claim]:
     rows_of_1024 = ("numpy-fft float 64,1024 1", "numpy-fft double 64,1024 1")
     more = all(gain(rows_of_1024[0], core) > gain(rows_of_1024[1], core) for core in CORES)
     yield "The gain grows with the number of elements in a vector register", longer and more
+    yield from short_lines()
 
 
 def performance_model() -> Iterator[Claim]:
@@ -595,8 +614,10 @@ def performance_model() -> Iterator[Claim]:
     yield f"the means above shrink by {percent(min(smaller))} to {percent(max(smaller))}"
     serial, overlapped = means(), means(column="cycles_overlapped")
     yield f"the means above would be {span(overlapped.values())} instead of {span(serial.values())}"
-    changes = [overlapped[key] / serial[key] for key in serial]
-    yield f"a single one changes by up to {max(*changes, *(1 / c for c in changes)):.1f} times"
+    parallel = "cycles_overlapped"
+    changes = [gain(c, k, column=parallel) / gain(c, k) for c in benchmark for k in CORES]
+    largest = max(*changes, *(1 / c for c in changes))
+    yield f"the ratio of a single call changes by up to {largest:.1f} times"
     machines = [simulated_gain(machine, ONE_LINE) for machine in (IN_ORDER, OUT_OF_ORDER)]
     yield "a gain of {:.1f} on an in-order core and of {:.1f} on an out-of-order".format(*machines)
     estimated = [gain(f"numpy-fft double {ONE_LINE}", core) for core in TWO_CORES]
@@ -666,6 +687,12 @@ def performance_memory() -> Iterator[Claim]:
     """Section 5: long lines and columns, compilers."""
     slow_memory = [simulated_gain(SLOW_MEMORY, c) for c in (LONG_LINE, LONGER_LINE, COLUMNS)]
     yield f"With half the memory bandwidth the gains are {span(slow_memory)}"
+    traffic = [
+        simulated(machine, call)[1]
+        for machine in (IN_ORDER, PREFETCHING, OUT_OF_ORDER)
+        for call in (LONG_LINE, LONGER_LINE)
+    ]
+    yield f"The simulation counts {min(traffic):.0f} to {max(traffic):.0f} bytes"
     yield f"up to {max(wide_strips(prefetching=True)):.1f} times as fast as with 256 bytes"
     yield f"they take up to {percent(1 / min(wide_strips(prefetching=False)) - 1)} longer"
     compilers = means(GCC_ENGINE, ENGINE, cores=TWO_CORES).values()
@@ -821,13 +848,18 @@ def guide() -> Iterator[Claim]:
     largest = max(
         (gain(call, core), call.rsplit(" ", 1)[0]) for call in all_calls() for core in CORES
     )
-    yield f"**`{largest[1]}`** has the largest gain in the estimates"
+    by_core = [max(all_calls(), key=lambda call, core=core: gain(call, core)) for core in CORES]
+    three = sum(call.rsplit(" ", 1)[0] == largest[1] for call in by_core) == 3
+    yield f"**`{largest[1]}`** has the largest gain in the estimates on three of the four", three
     narrow, wide = constant("narrow_bytes"), constant("POCKETFFT_RVV_GROUP_BYTES")
     limit = constant("max_rows_of_narrow_group")
     yield f"{wide} bytes for more than {limit} rows and {narrow} bytes for fewer"
     yield f"up to {max(wide_strips(prefetching=True)):.1f} times as fast as {narrow}"
-    images = wide_groups(PREFETCHING, "256,256"), wide_groups(OUT_OF_ORDER, "256,256")
-    yield "For fewer, the simulated cores disagree", images[0] > 1 > images[1]
+    fewer = [r for ratios in wide_groups(lambda n: n < limit).values() for r in ratios]
+    yield "512 bytes are at least as fast for fewer rows, too", min(fewer) >= 1
+    exactly = wide_groups(lambda n: n == limit)
+    both = exactly[PREFETCHING][0] > 1 > exactly[OUT_OF_ORDER][0]
+    yield f"Only for exactly {limit} rows do the cores disagree", both
     tuning = (REPO / "pocketfft_rvv/tuning.h").read_text()
     for name in ("long_line_bytes", "max_real_length", "max_dct_length"):
         yield f"`{name}`", f" {name}()" in tuning
@@ -875,6 +907,15 @@ def wrong_claims(document: str, claims: list[Claim]) -> Iterator[str]:
             yield f"{document} says what results/ does not support: {sentence}"
 
 
+def wrong_list_of_results() -> Iterator[str]:
+    """Files that results/README.md names and that do not exist, and files that it does not name."""
+    directory = REPO / "results"
+    named = set(re.findall(r"\w+\.(?:csv|txt)\b", (directory / "README.md").read_text()))
+    present = {path.name for path in directory.iterdir()} - {"README.md"}
+    yield from (f"results/README.md names {name}, which does not exist" for name in named - present)
+    yield from (f"results/README.md does not name {name}" for name in present - named)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -904,6 +945,7 @@ def main() -> int:
             problems.append(f"{document}: tables are out of date, run docs/gen_tables.py")
         problems += wrong_claims(document, claims.get(document, []))
     problems += [f"no document has the table {name}" for name in sorted(tables.keys() - used)]
+    problems += sorted(wrong_list_of_results())
     print("\n".join(problems) or "all tables and numbers agree with results/")
     return 1 if problems else 0
 

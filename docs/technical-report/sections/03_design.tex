@@ -67,8 +67,10 @@ pass would move all numbers through main memory.
 So the engine treats such a line as a matrix with about $\sqrt n$ rows (\figref{fig:matrix}), if the
 factors of $n$ allow it. It transforms the columns, multiplies by twiddle factors, and transforms
 the rows. In both steps it works on strips that fit the cache, whose lines it transforms in lock
-step (\secref{sec:lockstep}). So the numbers go to main memory and back twice, no matter how many
-passes the transform has. This is the classical four-step algorithm~\cite{bailey}.
+step (\secref{sec:lockstep}). So in principle the numbers go to main memory and back twice, which is
+96~bytes per point, no matter how many passes the transform has. (In the simulation of
+\secref{sec:memory} it is \longTrafficLow{} to \longTrafficHigh.) This is the classical four-step
+algorithm~\cite{bailey}.
 
 \begin{figure}[!htbp]\centering
 \diagram{matrix}
@@ -96,8 +98,8 @@ change its lane, and with enough lines the vectors are full from the first pass 
 \begin{figure}[!htbp]\centering
 \diagram{lockstep}
 \caption{In lock step, a register holds the same element of several lines (a). Scratch memory keeps
-real and imaginary parts close together (b), and finishing one block after the other keeps the work
-in the L1 cache (c).}\label{fig:lockstep}
+real and imaginary parts close together (b), and finishing one block after the other keeps the later
+passes in the L1 cache (c).}\label{fig:lockstep}
 \end{figure}
 
 Element $k$ of all lines of a group is called a \emph{row} (\figref{fig:lockstep}). The passes work

@@ -101,6 +101,7 @@ def main() -> int:
     parser = toolchain.argument_parser(__doc__)
     cases.add_options(parser)
     args = cases.parse(parser)
+    toolchain.need_plugin(rvvcost.PLUGIN)
     wanted = jobs(args)
     if not wanted:
         raise toolchain.Missing(f"nothing contains {args.only}")

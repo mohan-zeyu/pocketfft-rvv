@@ -118,8 +118,10 @@ for the sine transform of type 3. The other six types are between these two.
   their size; the emulator does not. So the check `arrays` looks at the address and the stride of
   every vector load and store of the engine. A deliberate mistake at the end proves that it counts.
 * **No memory.** Every single allocation fails once. The transform then throws `std::bad_alloc`, and
-  the next one is right. With several threads only allocations of 1 KiB and more fail, because
-  upstream's thread pool does not survive a failure.
+  the next one is right. With several threads only allocations of 1 KiB and more fail in the check,
+  because upstream's thread pool does not survive every failure: if there is no memory for a task,
+  it returns while other threads still use its variables. The program can crash then, with and
+  without the engine.
 * **Threads.** Transforms also run in destructors at the end of a thread and of the program. Threads
   may share a plan.
 * **Different options in one program.** Files with and without the engine, and with other options

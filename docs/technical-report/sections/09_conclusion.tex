@@ -10,8 +10,8 @@ and calls of \code{scipy.fft} \scipyLow{} to \scipyHigh{} times. Long lines and 
 are about as accurate as those of the scalar code, and more accurate for sums of similar numbers.
 
 Three decisions carry the gain. Complex numbers are interleaved only where the caller sees them.
-Several lines are transformed in lock step, one in each lane. And long lines go through main memory
-twice, whatever their length is. One program serves registers of any length and processors without
+Several lines are transformed in lock step, one in each lane. And long lines are transformed in two
+steps that suit the caches, whatever their length is. One program serves registers of any length and processors without
 vectors, so a distribution can ship it in one package for all of them: Ubuntu's NumPy and SciPy need
 a new build of one module, and its PyTorch needs none.
 

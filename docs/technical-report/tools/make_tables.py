@@ -92,7 +92,8 @@ def summary_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None
     means = {group: cycles.means(cycles.group(group)) for group in results.GROUPS}
     n.span("numpy", cycles.means(cycles.group("numpy line", "numpy array")))
     n.span("torch", means["torch"])
-    n.span("scipy", means["scipy"])
+    trigonometric = [c for c in cycles.group("scipy") if c.function.startswith(("dct", "dst"))]
+    n.span("scipy", cycles.means(trigonometric))
     say.check(
         "In the mean, every group is faster on all four cores.",
         min(m for group in means.values() for m in group) > 1,
@@ -195,6 +196,9 @@ def design_numbers(n: Numbers, say: Statements) -> None:
     wide = [v for (m, rows), v in groups.items() if rows > limit and "prefetching" in m]
     n["widthGainHigh"] = percent(max(wide) - 1)
     say.check("Above the limit, wide groups are faster on all with a prefetcher.", min(wide) > 1)
+    fewer = [v for (_, rows), v in groups.items() if rows < limit]
+    n.span("widthFewer", [v - 1 for v in fewer], percent)
+    say.check("Below the limit, wide groups are faster on all machines.", min(fewer) > 1)
     without = {r: 1 / v for (m, r), v in groups.items() if m == results.IN_ORDER and r > limit}
     n["widthLoss"] = percent(max(without.values()) - 1)
     say.check(
@@ -294,12 +298,8 @@ def performance_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> 
     )
 
     # the assumptions of the estimate
-    overlapped = [
-        m
-        for g in ("numpy line", "numpy array")
-        for m in cycles.means(cycles.group(g), column="cycles_overlapped")
-    ]
-    n.span("overlapNumpy", overlapped)
+    numpy = cycles.group("numpy line", "numpy array")
+    n.span("overlapNumpy", cycles.means(numpy, column="cycles_overlapped"))
     for group in results.GROUPS:
         calls = cycles.group(group)
         cautious = zip(
@@ -444,6 +444,8 @@ def memory_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:
         for case in shown
     ]
     n.span("traffic", traffic, percent)
+    of_lines = [simulation.get(m, s, "engine", "dram_bytes") for m, s in shown if s in lines]
+    n.span("longTraffic", of_lines, count)
     for machine, name in (
         (results.HALF_BANDWIDTH, "halfBandwidth"),
         (results.PREFETCHING, "fullBandwidth"),
@@ -461,6 +463,9 @@ def compiler_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> Non
     say.check("Compiled upstream code is slower in the mean of each group.", min(compiled) > 1)
     ahead = [r for c in cycles.calls if (r := cycles.ratio(c, "c920v2", slow="compiler")) < 0.995]
     n["compilerAhead"] = word(len(ahead))
+    on_x60 = [c for c in cycles.calls if cycles.ratio(c, "x60", slow="compiler") < 0.995]
+    n["compilerAheadInOrder"] = word(len(on_x60))
+    say.check("On the X60 it is ahead only for a few points.", all(c.points <= 8 for c in on_x60))
     n["compilerAheadBy"] = percent(1 - min(ahead))
 
 
@@ -495,13 +500,20 @@ def slower_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:
         all(c.points < 16 for c in alone),
     )
     say.check(
-        "Whole calls are slower only for odd or very short lines.",
+        "Whole calls are slower only for very short or odd lines or for three columns.",
         all(
-            c.points // c.lines <= 16 or c.points // c.lines % 2 or c.lines == 3
+            c.points // c.lines <= 16
+            or c.points // c.lines % 2
+            or (c.lines == 3 and c.function.startswith("torch"))
             for c in slower
             if c not in alone
         ),
     )
+    for name, compiler in (("Clang", ""), ("Gcc", "GCC, ")):
+        of = {"slow": f"{compiler}scalar", "fast": f"{compiler}engine"}
+        worst = [min(cycles.ratio(c, k, **of) for k in results.TWO_CORES) for c in cycles.calls]
+        n[f"slower{name}"] = count(sum(ratio < 0.995 for ratio in worst))
+        n[f"slower{name}Worst"] = percent(1 / min(worst) - 1)
     odd = [cycles.ratio(Call("numpy-rfft", "double", "1,225", "1"), core) for core in CORES]
     n["slowerOdd"] = percent(1 / min(odd) - 1)
     say.check(

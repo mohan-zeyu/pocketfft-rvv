@@ -30,5 +30,5 @@ found one more flaw: one of NumPy's tests transforms the same numbers in two mem
 of the sums differed in its last bit.
 
 Three rules remain from this. Measure what programs call, not a kernel. Attach a cost to every
-instruction and to every cache miss. And let the users' own tests run before anything is called
+instruction, and count the cache misses. And let the users' own tests run before anything is called
 finished.

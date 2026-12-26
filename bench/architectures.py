@@ -106,8 +106,7 @@ def main() -> int:
     parser = toolchain.argument_parser(__doc__)
     cases.add_options(parser, baseline=False)
     args = cases.parse(parser)
-    if not PLUGIN.exists():
-        raise toolchain.Missing(f"{toolchain.relative(PLUGIN)} is missing: run plugins/build.sh")
+    toolchain.need_plugin(PLUGIN)
     jobs = [Job(code, call, code.program(call)) for code in CODES for call in CALLS]
     jobs = [job for job in jobs if args.only in str(job)]
     if not jobs:

@@ -75,12 +75,15 @@ place of the old one. Nothing else has to be built. The scripts in
 packages, compile the module, and run the project's own tests with it, without installing anything:
 
 ```bash
-scripts/distro/numpy/run.py
+scripts/distro/numpy/run.py sizes tests
 ```
 
 ```bash
-scripts/distro/scipy/run.py
+scripts/distro/scipy/run.py tests   # hours
 ```
+
+On a RISC-V computer, a few commands do it for the installed NumPy
+([hardware-run-guide.md](hardware-run-guide.md), section 6).
 
 Two things are not obvious. SciPy's module needs the options of its build file,
 `-DPOCKETFFT_PTHREADS -DPOCKETFFT_CACHE_SIZE=16`. NumPy's module includes the private header

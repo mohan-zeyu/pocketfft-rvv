@@ -28,6 +28,7 @@ One check or one failed run is faster, see [tests/README.md](tests/README.md).
   another commit beside the present one:
 
   ```bash
+  plugins/build.sh   # once, needs a QEMU with plugins
   bench/cycles.py --baseline HEAD --only "numpy-fft double"
   bench/instructions.py --baseline HEAD --only "clang-dispatch c2c"
   ```

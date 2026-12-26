@@ -95,7 +95,8 @@ environment switches them off.
 
 ## Check
 
-The checks run in an emulator on any computer with Ubuntu 24.04:
+The checks run in an emulator, on an x86-64 computer with Ubuntu 24.04. The first run downloads FFTW
+from Ubuntu's archive:
 
 ```bash
 sudo apt-get install make g++ g++-14-riscv64-linux-gnu g++-14-aarch64-linux-gnu clang-19 \
@@ -137,7 +138,8 @@ changes.
 * The engine is large. NumPy's FFT module grows from 286 KB to 962 KB, 3.4 times. A module with the
   same transforms takes 34 s instead of 12 s to compile (GCC 14, `-O2`). There is no switch for a
   smaller engine.
-* Very short lines gain little or nothing.
+* Lines of 3 to 15 points for which a plan exists take up to 45 % more cycles than with scalar code,
+  by the estimate. A few narrow arrays are slower, too.
 * `long double` uses upstream's scalar code.
 * With registers of 512 bits and more the results are right, but nobody knows whether the engine is
   fast.
