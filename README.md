@@ -24,8 +24,9 @@ How many times fewer cycles than with upstream's scalar code, estimated for four
 SpacemiT X60 and X100 have vector registers of 256 bits, XuanTie C920v2 and SiFive P870 of 128 bits;
 the X60 works in order. **These numbers are estimates**: no RISC-V board was available. They add up
 the published cost of each vector instruction. The [performance report](docs/performance-report.md)
-says how far to trust them and what is not faster. The [hardware guide](docs/hardware-run-guide.md)
-says how to measure on a board.
+says how far to trust them, what is not faster, and how the engine compares with upstream's vector
+code on x86-64 and ARM. The [hardware guide](docs/hardware-run-guide.md) says how to measure on a
+board.
 
 The results agree with NumPy, FFTW and upstream's scalar code to rounding, as the [correctness
 report](docs/correctness-report.md) shows.
