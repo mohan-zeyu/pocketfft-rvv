@@ -94,9 +94,10 @@ with one line.
 
 Libraries with and without the engine, or with different versions of pocketfft, can live in one
 process. All classes of the engine are in one namespace. Its name contains the engine's version and
-the options for threads, plans, memory and exceptions, so the linker does not mix them up. There is
-one rule: files of one program that set `POCKETFFT_THREAD_MAP` or `POCKETFFT_GET_PLAN` must all name
-the same function.
+the options for threads, plans, memory and exceptions, so the linker does not mix them up. There are
+two rules for the files of one program. Those that set `POCKETFFT_THREAD_MAP` or
+`POCKETFFT_GET_PLAN` must all name the same function. And the two macros for experiments,
+`POCKETFFT_RVV_STRIP_BYTES` and `POCKETFFT_RVV_GROUP_BYTES`, have to be the same everywhere.
 
 ## 6. What callers can do themselves
 
@@ -136,7 +137,7 @@ the same function.
 | `POCKETFFT_USE_POSIX_MEMALIGN` | macro | upstream's: memory comes from `posix_memalign` |
 | `POCKETFFT_NO_EXCEPTIONS` | macro | upstream's: an error ends the program |
 | `POCKETFFT_NAMESPACE` | macro | upstream's: another name for the namespace `pocketfft` |
-| `POCKETFFT_RVV_STRIP_BYTES`, `POCKETFFT_RVV_GROUP_BYTES` | macro | for experiments: how many bytes of a row are transformed together (`pocketfft_rvv/tuning.h`). The first is a power of two from 256 on, the second a multiple of 256; both the same for all files of a program |
+| `POCKETFFT_RVV_STRIP_BYTES`, `POCKETFFT_RVV_GROUP_BYTES` | macro | for experiments: how many bytes of a row are transformed together (`pocketfft_rvv/tuning.h`). The first is a power of two from 256 on, the second a multiple of 256 |
 
 The header defines `POCKETFFT_RVV` as 1 if it contains the engine, and
 `POCKETFFT_RVV_VERSION_MAJOR`, `_MINOR` and `_PATCH`.

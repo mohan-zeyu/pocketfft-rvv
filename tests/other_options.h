@@ -17,8 +17,8 @@ struct other_file
   std::string (*name_of_engine)();
   };
 
-extern const other_file one_thread, memalign, pthreads, no_exceptions, plan_cache, own_plans,
-    own_threads_and_plans;
+extern const other_file one_thread, memalign, pthreads, no_exceptions, plan_cache, small_plan_cache,
+    own_plans, own_threads_and_plans;
 
 // In the last of these files, whether the program's functions for threads and plans were called;
 // and whether the caller of such a function is an ordinary thread afterwards, even if a part threw
