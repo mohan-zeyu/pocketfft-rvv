@@ -220,8 +220,8 @@ def slower_calls(cycles: Cycles, limit: float = 0.995) -> list[Call]:
 class PreviousVersion(NamedTuple):
     """Version 1.1 of the engine against the scalar code, for the calls of numpy.fft on one core."""
 
-    cycles: float  # so many times fewer estimated cycles than the scalar code
-    instructions: float  # and executed instructions
+    cycles: float  # estimated cycles of the scalar code over those of version 1.1
+    instructions: float  # the same with executed instructions
 
 
 def previous_version(core: str) -> PreviousVersion:
@@ -398,8 +398,8 @@ def rounding_errors() -> dict[tuple[str, str, str], dict[str, float]]:
     return dict(result)
 
 
-def scipy_errors() -> dict[tuple[str, int], dict[str, float]]:
-    """Mean error of SciPy's float32 transforms in units of 1e-7 of the largest result.
+def scipy_errors(column: str = "mean_error_1e-7") -> dict[tuple[str, int], dict[str, float]]:
+    """Mean or largest error of SciPy's float32 transforms in units of 1e-7 of the largest result.
 
     {("dct" or "dst", type): {"scalar": error, "engine": error}}
     """
@@ -407,7 +407,7 @@ def scipy_errors() -> dict[tuple[str, int], dict[str, float]]:
     for r in rows("scipy_distro_float.csv"):
         if int(r["lengths"]) > 1:
             code = "scalar" if r["module"].startswith("scalar") else "engine"
-            result[r["transform"], int(r["type"])][code] = float(r["mean_error_1e-7"])
+            result[r["transform"], int(r["type"])][code] = float(r[column])
     return dict(result)
 
 

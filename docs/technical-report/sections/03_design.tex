@@ -9,8 +9,8 @@ a hook asks the engine to do the work. The engine consists of layers (\figref{fi
 
 \begin{figure}[!htbp]\centering
 \diagram{structure}
-\caption{Each layer has one task and uses only the layers below it. \tabref{tab:files} in the
-appendix lists the files.}\label{fig:structure}
+\caption{Each layer has one task and uses only its own parts and the layers below it.
+\tabref{tab:files} in the appendix lists the files.}\label{fig:structure}
 \end{figure}
 
 A butterfly is arithmetic on vectors and nothing else (\figref{fig:radix4}). It asks its
@@ -77,7 +77,7 @@ it fast: the first step writes it so that the second one reads it from front to 
 strips of columns.}\label{fig:matrix}
 \end{figure}
 
-How the matrix is stored between the steps decides about the speed. In a plain matrix, the rows of a
+How the matrix is stored between the steps determines the speed. In a plain matrix, the rows of a
 strip would be spread over addresses about $\sqrt n$ elements apart. If $n$ is a power of two, these
 compete for a few places in the cache, and a prefetcher, which loads data in advance, hardly
 recognizes the pattern. So the first step writes the matrix in the order in which the second one
@@ -138,9 +138,9 @@ call. Without vector code upstream's header says 1, which means never. The engin
 
 A real line of even length is read as half as many complex numbers (\figref{fig:real}). One more
 pass over the spectrum separates the transforms of the even and the odd elements and combines them.
-This replaces a second set of butterflies for real numbers, and it works for single lines and in
-lock step alike. A line of odd length begins with a pass over real numbers whose radix is its
-largest prime factor $p$. The spectrum of a real line repeats itself in mirror image, so the engine
+For even lengths this replaces a second set of butterflies for real numbers, and it works for single
+lines and in lock step alike. A line of odd length begins with a pass over real numbers whose radix
+is its largest prime factor $p$. This pass has butterflies of its own. The spectrum of a real line repeats itself in mirror image, so the engine
 calculates only $(p+1)/2$ of the $p$ remaining transforms. Up to five points it uses plain formulas.
 
 \begin{figure}[!htbp]\centering

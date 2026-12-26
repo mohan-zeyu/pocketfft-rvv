@@ -2,11 +2,11 @@
 % Copyright (C) 2026 the pocketfft-rvv authors
 \section{Building and testing}\label{sec:building}
 
-With the packages \code{g++-14-riscv64-linux-gnu}, \code{clang-19}, \code{qemu-user} and
-\code{python3-numpy} of Ubuntu 24.04:
+\file{README.md} lists the packages for Ubuntu 24.04. The first \code{make check} also downloads the
+sources of FFTW.
 \begin{lstlisting}
 make check        # the checks that run on every change, in some minutes
-make check-all    # all checks of this report, in some hours
+make check-all    # all checks of this report, in about an hour
 make bench        # estimated cycles of all calls; needs QEMU with plugins
 make tables       # the tables of the documents from results/
 make report       # this report from results/
@@ -18,12 +18,12 @@ Every measured number in this report comes from a file in the repository (\tabre
 a script puts it into the text. The same script checks statements such as ``on every core'' against
 the files.
 
-\begin{table}[H]\centering\small
+\begin{table}[H]\centering\footnotesize
 \caption{The files behind the figures, tables and numbers. Those without a directory are in
 \file{results/}.}\label{tab:sources}
 \let\_\plainunderscore
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-\begin{tabular}{@{}L{5.9cm}L{5.6cm}L{4.1cm}@{}}
+\begin{tabular}{@{}L{5.3cm}L{6.3cm}L{4.1cm}@{}}
 \toprule
 file & content & used in\\
 \midrule

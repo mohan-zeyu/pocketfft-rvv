@@ -5,7 +5,7 @@
 \begin{keybox}[Result]
 The results agree with NumPy, FFTW and the scalar code to rounding: at register lengths from 128 to
 1,024 bits, with GCC~\gccVersion{} and clang~\clangVersion, and on a processor without vectors. For
-numbers that are hard on sums, the engine is more exact than the scalar code. The FFT tests of NumPy
+numbers that are hard on sums, the engine is more accurate than the scalar code. The FFT tests of NumPy
 and PyTorch pass with it. Two tests of SciPy fail, because they allow less than the rounding errors
 that different algorithms make.
 \end{keybox}
@@ -64,13 +64,17 @@ alike, with at most \otherScalar{} epsilon for the scalar code and \otherEngine{
 The cosine and sine transforms of SciPy show the average instead of the worst case
 (\figref{fig:rounding}b). In single precision, the engine's mean error is larger than that of the
 scalar code for \scipyWorse{} of \scipyTransforms{} transforms, by up to \scipyWorseBy, and smaller
-for one, by \scipyBetterBy. These are differences of a fraction of a unit in the last place.
+for one, by \scipyBetterBy. These are differences of a fraction of a unit in the last place. The
+largest error of a single number grows for \scipyLargestMore{} transforms and shrinks for
+\scipyLargestLess. It grows most for the cosine transform of type 4, from \scipyLargestMostScalar{}
+to \scipyLargestMostEngine{} units of $10^{-7}$ of the largest result, and shrinks most for the sine
+transform of type 3, from \scipyLargestLeastScalar{} to \scipyLargestLeastEngine.
 
 \begin{figure}[!htbp]\centering
 \plot{rounding_errors}
 \caption{The engine's largest errors stay at a few units of epsilon, also for constant lines, where
 the scalar code reaches \constantScalar{} (a). On average, SciPy's transforms are about equally
-exact with both (b). In (a), each point is the largest root mean square (rms) error of one
+accurate with both (b). In (a), each point is the largest root mean square (rms) error of one
 transform, input and type over all lengths; (b) has means over 1,099 lengths.}\label{fig:rounding}
 \src{\file{results/check\_rounding.csv}, \file{results/scipy\_distro\_float.csv}}
 \end{figure}
@@ -87,7 +91,7 @@ Two tests of SciPy fail at every register length. Both allow less than rounding 
   single precision and allows a difference of 1.0, in units of $10^{-7}$ of the largest result. That
   of the engine is \sineDifference{}. FFTW's own result is off by \sineFftw{} and the engine's by
   \sineEngine{}, in the opposite direction; the scalar code errs like FFTW. On average, the engine
-  is the more exact one for this transform (\figref{fig:rounding}b).
+  is the more accurate one for this transform (\figref{fig:rounding}b).
 \item \code{test\_roundtrip\_scaling} transforms the signal 2, 0, $-2$, 0, \dots\ to a spectrogram
   and back and expects exact zeros. The scalar code keeps the samples with odd numbers apart, so
   that zeros stay zeros. An algorithm that reads a real line as pairs does not. SciPy has corrected

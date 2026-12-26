@@ -3,12 +3,11 @@
 \section{Conclusion}\label{sec:conclusion}
 
 pocketfft can use the vector registers of RISC-V processors without any change in the programs that
-call it. By published instruction costs, calls of \code{numpy.fft} take \numpyLow{} to \numpyHigh{}
-times fewer cycles than with the scalar code, calls of \code{torch.fft} \torchLow{} to \torchHigh{}
-times fewer, and calls of \code{scipy.fft} \scipyLow{} to \scipyHigh{} times fewer. Long lines and
-columns are \simulatedLow{} to \simulatedHigh{} times as fast in a simulation with caches and DRAM.
-The results are about as exact as those of the scalar code, and more exact for sums of similar
-numbers.
+call it. By published instruction costs, calls of \code{numpy.fft} are \numpyLow{} to \numpyHigh{}
+times as fast as with the scalar code, calls of \code{torch.fft} \torchLow{} to \torchHigh{} times,
+and calls of \code{scipy.fft} \scipyLow{} to \scipyHigh{} times. Long lines and columns are
+\simulatedLow{} to \simulatedHigh{} times as fast in a simulation with caches and DRAM. The results
+are about as accurate as those of the scalar code, and more accurate for sums of similar numbers.
 
 Three decisions carry the gain. Complex numbers are interleaved only where the caller sees them.
 Several lines are transformed in lock step, one in each lane. And long lines go through main memory

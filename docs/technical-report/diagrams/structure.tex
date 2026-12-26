@@ -26,7 +26,7 @@
     {\textbf{\name}\\[-1pt]{\smallsans \text}};
 \foreach \i/\width/\name/\text in {
   0/3.3/Loops/{which lane does what},
-  3.45/3.95/Butterflies/{arithmetic, one source per radix},
+  3.45/3.95/Butterflies/{the arithmetic of each radix},
   7.55/3.85/Access/{numbers and twiddle factors}}
   \node[layer,minimum width=\width cm,text width=\width cm-0.3cm] at (5.0+\i,-3.45)
     {\textbf{\name}\\[-1pt]{\smallsans \text}};
@@ -36,6 +36,6 @@
 \draw[newflow] (public) -- node[lab,above] {hooks} (arrays);
 \draw[newflow] (plans) -- node[lab,above] {hooks} (lines);
 \node[lab,align=left,anchor=north west,text width=4.4cm] at (0,-2.45)
-  {Each layer uses only what is below it.\\[3pt]Without vectors, and for \code{long double}, the
+  {No layer uses one above it.\\[3pt]Without vectors, and for \code{long double}, the
    hooks do nothing, and upstream's code runs.};
 \end{tikzpicture}

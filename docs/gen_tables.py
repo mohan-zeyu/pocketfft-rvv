@@ -85,7 +85,7 @@ def cycles(call: str, core: str, code: str = ENGINE, column: str = "cycles") -> 
 def gain(
     call: str, core: str, old: str = SCALAR, new: str = ENGINE, column: str = "cycles"
 ) -> float:
-    """How many times fewer cycles the new program needs."""
+    """How many times as fast the new program is by its cycles, or another column of the file."""
     return cycles(call, core, old, column) / cycles(call, core, new, column)
 
 
@@ -201,13 +201,13 @@ def rounding_errors(code: str, number: str) -> dict[str, float]:
     return errors
 
 
-def float_cosines(module: str) -> dict[str, float]:
-    """scipy_distro_float.csv: the mean error of each cosine and sine transform of float32."""
+def float_cosines(module: str, column: str = "mean_error_1e-7") -> dict[str, float]:
+    """scipy_distro_float.csv: the mean or largest error of each cosine and sine transform."""
     errors = {}
     for transform in ("dct", "dst"):
         for number in "1234":
             r = row("scipy_distro_float", module=module, transform=transform, type=number, note="")
-            errors[f"{transform} {number}"] = float(r["mean_error_1e-7"])
+            errors[f"{transform} {number}"] = float(r[column])
     return errors
 
 
@@ -633,7 +633,7 @@ def performance_torch() -> Iterator[Claim]:
         for core in CORES
     }
     yield "Six typical calls from Python", len(CALLS_IN_PYTHON) == 6
-    yield f"need {span(gains.values())} times fewer cycles with the extension"
+    yield f"are {span(gains.values())} times as fast with the extension"
     least = all(gains[STFT, core] <= gains[call, core] for call, core in gains)
     yield "`torch.stft` gains least", least
     frames = 80000 // 160 + 1  # of 400 samples
@@ -651,7 +651,7 @@ def performance_price() -> Iterator[Claim]:
     faster = all(gain("numpy-fft double 1,8 1", core) > 1 for core in CORES)
     yield "lines of 8 points are faster on all four cores", faster
     with_vectors = means(WITH_V, ENGINE, cores=TWO_CORES).values()
-    yield f"The engine needs {span(with_vectors)} times fewer cycles in the mean of each group"
+    yield f"In the mean of each group, this code takes {span(with_vectors)} times as many cycles"
     ahead = 1 / gain("torch-r2c float 128,400 1", "c920v2", WITH_V, ENGINE) - 1
     yield f"`float` numbers on the C920v2, by {percent(ahead)}"
     yield from growth()
@@ -742,8 +742,13 @@ def correctness_cosines() -> Iterator[Claim]:
     lengths = int(row("scipy_distro_float", module="engine", transform="dct", type="1")["lengths"])
     yield f"Over {lengths:,} lengths, the mean error of the engine is between"
     yield f"{percent(1 - min(ratios))} smaller and {percent(max(ratios) - 1)} larger"
-    exact = new["dst 3"] < old["dst 3"]
-    yield "Over all lengths, the engine is more exact than the scalar code for this type", exact
+    accurate = new["dst 3"] < old["dst 3"]
+    yield "Over all lengths, the engine is more accurate than the scalar code for this", accurate
+    old, new = (float_cosines(c, "largest_error_1e-7") for c in ("scalar code", "engine"))
+    growth = sorted(new, key=lambda transform: new[transform] / old[transform])
+    yield "The other six types are between these two", (growth[0], growth[-1]) == ("dst 3", "dct 4")
+    yield f"grows from {old['dct 4']:.1f}e-7 to {new['dct 4']:.1f}e-7 of the largest result"
+    yield f"shrinks from {old['dst 3']:.1f}e-7 to {new['dst 3']:.1f}e-7"
     own, fftw, difference = strict_sine_test("engine")
     yield f"The engine differs by {float(difference):.1f}e-7"
     yield f"FFTW's own error is {fftw}e-7, the engine's is {own}e-7"

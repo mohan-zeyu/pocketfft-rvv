@@ -5,8 +5,7 @@
 The first engine, in versions 1.0 and 1.1, was made in November 2026. It vectorized every pass of a
 line with segment loads and stores, and it was tuned by counting instructions, the only measure that
 an emulator offers by itself. By this measure it was a success. For the calls of \code{numpy.fft},
-it executed \oldInstructionsLow{} to \oldInstructionsHigh{} times fewer instructions than the scalar
-code.
+the scalar code executed \oldInstructionsLow{} to \oldInstructionsHigh{} times as many instructions.
 
 Then the costs of the instructions were attached. Version 1.1 turned out to need \oldCyclesLow{} to
 \oldCyclesHigh{} times as many cycles as the scalar code for these calls (\figref{fig:history}). The
@@ -17,8 +16,8 @@ instruction.
 \begin{figure}[!htbp]\centering
 \plot{previous_version}
 \caption{Fewer instructions are not fewer cycles: version 1.1 executed fewer instructions than the
-scalar code, but needed more cycles. Geometric means over \callsNumpy{} calls of \code{numpy.fft},
-relative to the scalar code.}\label{fig:history}
+scalar code, but needed more cycles. The bars show how many times as much the scalar code needs, as
+geometric means over \callsNumpy{} calls of \code{numpy.fft}.}\label{fig:history}
 \src{\file{results/previous\_version.csv}, \file{results/cycles.csv}}
 \end{figure}
 

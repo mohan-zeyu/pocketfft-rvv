@@ -90,7 +90,7 @@ def summary_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None
     n["gccVersion"] = results.compiler_version("gcc")
     n["clangVersion"] = results.compiler_version("clang")
     means = {group: cycles.means(cycles.group(group)) for group in results.GROUPS}
-    n.span("numpy", means["numpy line"] + means["numpy array"])
+    n.span("numpy", cycles.means(cycles.group("numpy line", "numpy array")))
     n.span("torch", means["torch"])
     n.span("scipy", means["scipy"])
     say.check(
@@ -195,6 +195,13 @@ def design_numbers(n: Numbers, say: Statements) -> None:
     wide = [v for (m, rows), v in groups.items() if rows > limit and "prefetching" in m]
     n["widthGainHigh"] = percent(max(wide) - 1)
     say.check("Above the limit, wide groups are faster on all with a prefetcher.", min(wide) > 1)
+    without = {r: 1 / v for (m, r), v in groups.items() if m == results.IN_ORDER and r > limit}
+    n["widthLoss"] = percent(max(without.values()) - 1)
+    say.check(
+        "Without a prefetcher both widths are about equally fast up to 1,024 rows, and wide groups "
+        "are slower beyond.",
+        all(v > 1 if r > 1024 else abs(v - 1) < 0.055 for r, v in without.items()),
+    )
     n["widthInOrder"] = percent(groups[results.PREFETCHING, limit] - 1)
     out_of_order = [v for (m, r), v in groups.items() if r == limit and m.startswith("out")]
     n["widthOutOfOrder"] = percent(1 / min(out_of_order) - 1)
@@ -231,6 +238,18 @@ def verification_numbers(n: Numbers, say: Statements) -> None:
         "Of SciPy's transforms only the sine transform of type 3 has a smaller mean error.",
         [k for k, e in scipy.items() if e["engine"] < e["scalar"]] == [("dst", 3)],
     )
+    largest = results.scipy_errors("largest_error_1e-7")
+    n["scipyLargestMore"] = word(sum(e["engine"] > e["scalar"] for e in largest.values()))
+    n["scipyLargestLess"] = word(sum(e["engine"] < e["scalar"] for e in largest.values()))
+    by_growth = sorted(largest, key=lambda k: largest[k]["engine"] / largest[k]["scalar"])
+    say.check(
+        "SciPy's largest error grows most for the cosine transform of type 4, and shrinks most for "
+        "the sine transform of type 3.",
+        (by_growth[0], by_growth[-1]) == (("dst", 3), ("dct", 4)),
+    )
+    for transform, name in ((("dct", 4), "Most"), (("dst", 3), "Least")):
+        for code in ("scalar", "engine"):
+            n[f"scipyLargest{name}{code.title()}"] = f"{largest[transform][code]:.1f}"
     sine = results.scipy_failing_transform()
     n["sineFftw"], n["sineEngine"], n["sineDifference"] = (f"{v:.2f}" for v in sine)
     failed = results.project_tests("scipy").failed
@@ -395,12 +414,7 @@ def share_numbers(n: Numbers, cycles: results.Cycles) -> None:
         return part / cycles.get(call, "engine", core)
 
     cases = [(c, core) for _, c in results.CALLS_BY_COST for core in results.TWO_CORES]
-    left = [
-        sum(cycles.get(call, "engine", core, c) for c in ("scalar_memory", "scalar_other"))
-        / cycles.get(call, "scalar", core)
-        for call, core in cases
-    ]
-    n.span("scalarLeft", left, percent)
+    n.span("scalarLeft", [share(*x, "scalar_memory", "scalar_other") for x in cases], percent)
     n.span("memoryShare", [share(*x, "vload", "vstore", "scalar_memory") for x in cases], percent)
     n.span("arithmeticShare", [share(*x, "varith") for x in cases], percent)
 
@@ -488,6 +502,18 @@ def slower_numbers(n: Numbers, say: Statements, cycles: results.Cycles) -> None:
             if c not in alone
         ),
     )
+    odd = [cycles.ratio(Call("numpy-rfft", "double", "1,225", "1"), core) for core in CORES]
+    n["slowerOdd"] = percent(1 / min(odd) - 1)
+    say.check(
+        "A real line of 225 points is slower on the two cores with registers of 128 bits.",
+        [core for core, ratio in zip(CORES, odd, strict=True) if ratio < 0.995]
+        == [core for core in CORES if results.core_model(core).vlen == 128],
+    )
+    one_line = [c for c in slower if c not in alone and c.lines == 1]
+    say.check(
+        "It is the only call for one line of more than a few points that is slower.",
+        [c.shape for c in one_line if c.points > 16] == ["1,225"],
+    )
     eight = [cycles.ratio(Call("numpy-fft", "double", "1,8", "1"), core) for core in CORES]
     say.check("A NumPy call for one line gains already at 8 points.", min(eight) > 1.3)
 
@@ -574,7 +600,7 @@ def cores_table() -> str:
 
 
 def checks_table() -> str:
-    """What was compared with what, in how many cases, and the largest errors."""
+    """What was compared with what, and the largest errors."""
     arrays, lines, life, uses = map(results.check_arrays, ("arrays", "lines", "life", "uses"))
     entries = (
         (
@@ -622,10 +648,10 @@ def checks_table() -> str:
         if check.failed:
             raise results.MissingResult(f"the check {name} has {check.failed} failures")
         errors = [scientific(e) if e else "--" for e in (check.double, check.float)]
-        body.append([name, reference, content, count(check.cases), *errors])
-    head = ("check", "reference", "what it covers", "cases", r"\code{double}", r"\code{float}")
+        body.append([name, reference, content, *errors])
+    head = ("check", "reference", "what it covers", r"\code{double}", r"\code{float}")
     left = r">{\raggedright\arraybackslash}"
-    columns = rf"l{left}p{{2.2cm}}{left}p{{6.0cm}}rrr"
+    columns = rf"l{left}p{{2.2cm}}{left}p{{7.6cm}}rr"
     return tabular(columns, head, body)
 
 

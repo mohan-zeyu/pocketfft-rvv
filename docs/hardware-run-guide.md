@@ -57,7 +57,7 @@ numpy-fft` measures only one kind of call, and `--help` explains the rest.
 
 ## 4. What to look at first
 
-1. **`numpy-fft double 1,1024`** is one line of 1,024 points, which stays in the L1 cache. If its
+1. **`numpy-fft double 1,1024`** is one line of 1,024 points, which stays in the L2 cache. If its
    ratio is far from the estimate, all others are doubtful, too.
 2. **`numpy-fft double 1,65536` and `plan-c2c double 262144`** are long lines. The estimate has no
    time for cache misses. The engine moves fewer bytes through the main memory. On the X60 this

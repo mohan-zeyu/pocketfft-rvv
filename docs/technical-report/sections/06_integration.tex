@@ -59,9 +59,9 @@ header, by GCC~\gccVersion{} and for the same baseline, and PyTorch got the exte
 So one file served processors with and without vectors, and the projects' own tests ran on both
 (\secref{sec:projects}). As a control, NumPy's module was also compiled with its original header. It
 gave the same bits as the module of the package and executed the same number of instructions, within
-\controlDifference{}. With the engine, \ubuntuCalls{} whole calls of \code{numpy.fft} from Python
-execute \ubuntuShort{}, \ubuntuMedium{} and \ubuntuLong{} times fewer instructions with registers of
-128, 256 and 512 bits (geometric means).
+\controlDifference{}. For \ubuntuCalls{} whole calls of \code{numpy.fft} from Python, it executes
+\ubuntuShort{}, \ubuntuMedium{} and \ubuntuLong{} times as many instructions as the module with the
+engine at 128, 256 and 512 bits (geometric means).
 
 \subsection{What callers can do in addition}\label{sec:callers}
 

@@ -395,7 +395,8 @@ def memory_bound_calls() -> Figure:
             ax = axes[row, column]
             for position, shape in enumerate(cases):
                 if not simulation.has(machine, shape):
-                    ax.text(0.02, position, "not simulated", va="center", color=style.INK2)
+                    note = "scalar code not simulated"
+                    ax.text(0.02, position, note, va="center", fontsize=7, color=style.INK2)
                     continue
                 scalar = simulation.get(machine, shape, "scalar", measure)
                 engine = simulation.get(machine, shape, "engine", measure)
@@ -528,16 +529,20 @@ def previous_version() -> Figure:
     """Version 1.1 and the present engine: fewer instructions are not fewer cycles."""
     cycles = results.Cycles()
     calls = cycles.group("numpy line", "numpy array")
-    measures = {
-        "instructions": "(a) Executed instructions, times fewer",
-        "cycles": "(b) Estimated cycles, times fewer",
-    }
-    fig, axes = plt.subplots(1, 2, figsize=(style.TEXT_WIDTH, 1.9), sharey=True)
-    fig.subplots_adjust(left=0.045, right=0.995, top=0.89, bottom=0.11, wspace=0.06)
-    x = np.arange(len(CORES))
-    for ax, (measure, title) in zip(axes, measures.items(), strict=True):
-        old = [getattr(results.previous_version(core), measure) for core in CORES]
-        new = [cycles.mean(calls, core, column=measure) for core in CORES]
+    # The number of instructions depends on the length of the registers only.
+    panels = (
+        ("instructions", "(a) Instructions", {"x60": "256 bits", "c920v2": "128 bits"}),
+        ("cycles", "(b) Estimated cycles", CORES),
+    )
+    widths = [len(groups) + 0.35 for _, _, groups in panels]
+    fig, axes = plt.subplots(
+        1, 2, figsize=(style.TEXT_WIDTH, 1.95), sharey=True, width_ratios=widths
+    )
+    fig.subplots_adjust(left=0.045, right=0.995, top=0.8, bottom=0.11, wspace=0.06)
+    for ax, (measure, title, groups) in zip(axes, panels, strict=True):
+        x = np.arange(len(groups))
+        old = [getattr(results.previous_version(core), measure) for core in groups]
+        new = [cycles.mean(calls, core, column=measure) for core in groups]
         versions = ((-0.19, old, style.OLDER, style.INK), (0.19, new, style.ENGINE, "white"))
         for offset, values, colour, ink in versions:
             ax.bar(x + offset, values, width=0.36, color=colour)
@@ -553,17 +558,17 @@ def previous_version() -> Figure:
                     color=ink,
                 )
         ax.axhline(1, color=style.INK, linewidth=0.8, dashes=(5, 3))
-        ax.text(3.46, 1, "scalar\ncode", va="center", fontsize=7, backgroundcolor="white")
         ax.set_title(title, pad=4)
-        ax.set_xticks(x, CORES.values())
-        ax.set_xlim(-0.5, 3.95)
+        ax.set_xticks(x, groups.values())
+        ax.set_xlim(-0.5, len(groups) - 0.15)
         ax.set_ylim(0, 3.1)
         ax.yaxis.set_major_locator(FixedLocator(range(4)))
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: style.ratio(v)))
         ax.grid(False, axis="x")
         ax.spines["left"].set_visible(False)
-    for offset, text, ink in ((-0.19, "version 1.1", style.INK), (0.19, "this engine", "white")):
-        axes[0].text(offset, 0.08, text, rotation=90, fontsize=7, ha="center", color=ink)
+    axes[1].text(3.44, 1, "scalar\ncode", va="center", fontsize=7, backgroundcolor="white")
+    keys = [plt.Rectangle((0, 0), 1, 1, color=c) for c in (style.OLDER, style.ENGINE)]
+    legend_above(fig, keys, ["version 1.1", "this engine"])
     return fig
 
 

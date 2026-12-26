@@ -8,7 +8,7 @@ other architectures.
 
 ## Speed
 
-How many times fewer cycles than with upstream's scalar code, estimated for four cores:
+How many times as fast as upstream's scalar code, estimated for four cores:
 
 <!-- gen:speed -->
 | call | X60 | C920v2 | X100 | P870 |
@@ -121,7 +121,7 @@ report](docs/correctness-report.md) says what is checked and what is not.
 | [`upstream/`](upstream) | upstream's header, unchanged |
 | [`docs/design.md`](docs/design.md) | how the engine works and why |
 | [`docs/performance-report.md`](docs/performance-report.md) | how fast it is, and how far to trust the estimates |
-| [`docs/correctness-report.md`](docs/correctness-report.md) | how exact it is, and how it was checked |
+| [`docs/correctness-report.md`](docs/correctness-report.md) | how accurate it is, and how it was checked |
 | [`docs/integration.md`](docs/integration.md) | how to use it in other projects; all switches |
 | [`docs/hardware-run-guide.md`](docs/hardware-run-guide.md) | how to measure on a board |
 | [`docs/related-work.md`](docs/related-work.md) | other FFTs for RISC-V vectors |

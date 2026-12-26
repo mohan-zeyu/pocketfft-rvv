@@ -1,8 +1,8 @@
 # Performance report
 
-With the engine, calls of NumPy, PyTorch and SciPy need fewer cycles than with upstream's scalar
-code, on all four cores of this estimate. The table shows how many times fewer, as geometric means
-over the 89 calls of the benchmark:
+With the engine, calls of NumPy, PyTorch and SciPy are faster than with upstream's scalar code, on
+all four cores of this estimate. The table shows how many times as fast, as geometric means over the
+89 calls of the benchmark:
 
 <!-- gen:mean-gains -->
 | calls | X60 | C920v2 | X100 | P870 |
@@ -57,10 +57,10 @@ instructions and no time for memory. Five observations help to judge the result:
 * **Overlap.** Memory, vector and scalar units of a core can work at the same time. If they
   overlapped perfectly, the means above would be 1.9 to 4.8 instead of 1.5 to 4.8; a single one
   changes by up to 1.4 times.
-* **Another simulator.** A line of 1,024 points stays in the L1 cache. For this line the timing
-  simulation of section 5 finds a gain of 3.0 on an in-order core and of 2.2 on an out-of-order
-  core. The estimates for the X60 and the C920v2, whose vector length and cache sizes these cores
-  have, are 2.3 and 1.3.
+* **Another simulator.** A line of 1,024 points stays in the L2 cache. For this line the timing
+  simulation of section 5, which knows how long a core waits for that cache, finds a gain of 3.0 on
+  an in-order core and of 2.2 on an out-of-order core. The estimates for the X60 and the C920v2,
+  whose vector length and cache sizes these cores have, are 2.3 and 1.3.
 * **Real chips.** This engine keeps real and imaginary parts in separate arrays between the passes.
   Seibel et al. compared this with segment loads and stores in every pass ([arXiv
   2612.15532](https://arxiv.org/abs/2612.15532), numbers read off figure 2). It was 1.04 to 1.5
@@ -127,8 +127,8 @@ PyTorch's numbers are `float32` here, SciPy's `float64` if nothing else is said.
   tensor and back. The engine transforms many of them together, and reads and writes them where they
   lie.
 * **An installed PyTorch** need not be built again: [pytorch/](../pytorch/README.md) has an
-  extension for it. Six typical calls from Python with Ubuntu's PyTorch 2.6.0 need 1.4 to 13.1 times
-  fewer cycles with the extension. `torch.stft` gains least. There, most of the remaining time is
+  extension for it. Six typical calls from Python with Ubuntu's PyTorch 2.6.0 are 1.4 to 13.1 times
+  as fast with the extension. `torch.stft` gains least. There, most of the remaining time is
   PyTorch's own work around the transform: it cuts the signal into frames and applies the window.
 * **SciPy** keeps 16 plans, so making them does not count. SciPy 1.18 changed to another FFT
   library; the numbers are for older versions, which distributions still ship.
@@ -167,9 +167,9 @@ Of all 141 measured calls, 13 need more cycles than scalar code on at least one 
   are transformed one by one.
 
 **Upstream's code compiled with V.** If the whole program is compiled with V, clang makes vector
-code from upstream's header, too, for several lines at once. The engine needs 1.3 to 3.1 times fewer
-cycles in the mean of each group (X60 and C920v2). Some calls are faster with upstream's code, for
-example 128 rows of 400 `float` numbers on the C920v2, by 9 %.
+code from upstream's header, too, for several lines at once. In the mean of each group, this code
+takes 1.3 to 3.1 times as many cycles as the engine (X60 and C920v2). Some calls are faster with it,
+for example 128 rows of 400 `float` numbers on the C920v2, by 9 %.
 
 **Size.** The engine is large. It has its passes several times: for both types of numbers, for one
 line and for rows, and for each way to read and write them. NumPy's FFT module in Ubuntu 25.04 grows

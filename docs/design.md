@@ -14,8 +14,8 @@ how to use it.
 * **Nothing changes for anyone else.** The interface stays. On other architectures the preprocessor
   produces upstream's text.
 * **Results as accurate as upstream's.**
-* **Maintainable.** Every butterfly is written once. C++11 and intrinsics, no kernels in assembly,
-  no tricks for a single core.
+* **Maintainable.** The arithmetic of each complex radix is written once. C++11 and intrinsics, no
+  kernels in assembly, no tricks for a single core.
 
 What the callers do decides what has to be fast:
 
@@ -95,7 +95,7 @@ columns in lock step, then a multiplication by twiddle factors, then its rows. S
 the memory bus twice, whatever the number of passes is. (The length needs four radices for this, two
 for each side of the matrix.)
 
-How the matrix is stored between the two steps decides about the speed. In a plain matrix, the rows
+How the matrix is stored between the two steps determines the speed. In a plain matrix, the rows
 that are transformed together would be spread over addresses √n elements apart. For powers of two
 these compete for a few places in the cache, and they are hard to prefetch. So the first step writes
 the matrix in the order in which the second one reads it, from front to back, one strip of rows

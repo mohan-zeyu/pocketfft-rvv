@@ -20,7 +20,7 @@
     {{\sffamily\color{white}\fontsize{34}{38}\selectfont\bfseries pocketfft\enspace}%
      {\sffamily\colorbox{rvblue}{\color{white}\fontsize{30}{34}\selectfont\bfseries RVV}}};
   \node[text=white,font=\sffamily\large,text width=10.6cm] at (2.25,-4.75)
-    {Vector code for the FFT inside NumPy, SciPy, PyTorch and ITK on RISC-V};
+    {Vector code for the FFT inside NumPy, SciPy\\and PyTorch on RISC-V};
   \node[text=rvlightblue,font=\sffamily\footnotesize] at (2.25,-6.55)
     {one program with and without vectors \quad$\cdot$\quad registers of any length
      \quad$\cdot$\quad no caller changes};
@@ -32,16 +32,16 @@
 
 \begin{keybox}[Abstract]
 pocketfft is the fast Fourier transform inside NumPy, SciPy (up to version 1.17), ITK, and
-PyTorch on processors without Intel's MKL. On RISC-V it runs scalar code; only its newest version
-can leave several lines at once to the vectors of the compiler. This report describes an engine for
+PyTorch on processors without Intel's MKL. On RISC-V it runs scalar code; only the newest version
+lets the compiler make vector code, for several lines at once. This report describes an engine for
 pocketfft that uses the RISC-V Vector extension. It transforms single lines, columns, images, real
 data, cosine transforms and lengths with large prime factors with vector registers of any length.
 The interface stays the same, and one program runs on processors with and without vectors.
 
-Estimated from the published costs of instructions on four cores, a call of \code{numpy.fft} takes
-\numpyLow{} to \numpyHigh{} times fewer cycles than with the scalar code, a call of \code{torch.fft}
-\torchLow{} to \torchHigh{} times fewer and a call of \code{scipy.fft} \scipyLow{} to \scipyHigh{}
-times fewer (geometric means over typical calls, lowest and highest core). For long lines and
+Estimated from the published costs of instructions on four cores, calls of \code{numpy.fft} are
+\numpyLow{} to \numpyHigh{} times as fast as with the scalar code, calls of \code{torch.fft}
+\torchLow{} to \torchHigh{} times and calls of \code{scipy.fft} \scipyLow{} to \scipyHigh{} times
+(geometric means over all calls that were estimated, lowest and highest core). For long lines and
 columns, a timing simulation with caches and DRAM gives factors of \simulatedLow{} to
 \simulatedHigh{}. The results agree with NumPy and FFTW to rounding, with registers of 128 to 1,024
 bits: the largest error against FFTW is \fftwDouble{} in double and \fftwFloat{} in single

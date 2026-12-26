@@ -19,9 +19,9 @@ opinion.}\label{fig:estimate}
 \end{figure}
 
 The four cores have registers of 128 and 256 bits. For longer ones there is only a count of
-instructions: for a line of 65,536 points, the engine executes \instructionsLong{} times fewer than
-the scalar code at 512 bits, \instructionsMedium{} times at 256 and \instructionsShort{} times at
-128 bits. What this is worth in time depends on the processor.
+instructions: for a line of 65,536 points, the scalar code executes \instructionsLong{} times as many
+as the engine at 512 bits, \instructionsMedium{} times at 256 and \instructionsShort{} times at 128
+bits. What this is worth in time depends on the processor.
 
 \begin{caveat}[What an estimate can say]
 \small
@@ -36,8 +36,9 @@ the scalar code at 512 bits, \instructionsMedium{} times at 256 and \instruction
 \item It is better at ranking two versions of vector code than at comparing vector code with scalar
   code, and it knows neither latencies nor cache misses.
 \item The timing simulation of \secref{sec:memory} is a second opinion. For a line of 1,024 points,
-  which stays in the L1 cache, it gives \shortInOrder{} in order and \shortOutOfOrder{} out of
-  order; the estimates are \shortXsixty{} for the X60 and \shortCnine{} for the C920v2.
+  which stays in the L2 cache, it gives \shortInOrder{} in order and \shortOutOfOrder{} out of
+  order; the estimates are \shortXsixty{} for the X60 and \shortCnine{} for the C920v2. The
+  simulation contains the time for loading from the L2 cache, the estimates do not.
 \item Measurements on chips by others show a smaller gain from separate arrays than the model does:
   none on the X60 and the X100, a clear one on the C920v2, and a loss on a SiFive X280 with
   registers of 512 bits~\cite{seibel}. The gains from the order of the loops, the plans and the
@@ -89,9 +90,9 @@ times in the mean.
 
 \subsection{What the time is spent on}\label{sec:where}
 
-The scalar code moves and calculates one number at a time (\figref{fig:where}). With the engine, the
-scalar instructions that are left take \scalarLeftLow{} to \scalarLeftHigh{} of those cycles. Vector
-and scalar memory accesses together take \memoryShareLow{} to \memoryShareHigh{} of the cycles, and
+The scalar code moves and calculates one number at a time (\figref{fig:where}). With the engine,
+scalar instructions take \scalarLeftLow{} to \scalarLeftHigh{} of the cycles that are left. Memory
+accesses, vector and scalar ones together, take \memoryShareLow{} to \memoryShareHigh{} of them, and
 arithmetic \arithmeticShareLow{} to \arithmeticShareHigh{}. This is why the format in memory and the
 number of passes over the data count for more than the arithmetic of the butterflies.
 
@@ -125,9 +126,10 @@ the factors for the machine in order with prefetching are \halfBandwidthLow{} to
 
 The best width of a group of columns depends on the caches. For more than \narrowRows{} rows, groups
 of \wideBytes{} bytes were faster than narrow ones on every simulated machine with a prefetcher, by
-up to \widthGainHigh{}. For exactly \narrowRows{} rows they were \widthInOrder{} faster in order and
-up to \widthOutOfOrder{} slower out of order. The engine changes the width there; a board has to
-confirm it.
+up to \widthGainHigh{}. Without a prefetcher the width made little difference up to 1,024 rows, and
+beyond that wide groups were up to \widthLoss{} slower. For exactly \narrowRows{} rows they were
+\widthInOrder{} faster in order and up to \widthOutOfOrder{} slower out of order. The engine changes
+the width there; a board has to confirm it.
 
 \subsection{Compilers}\label{sec:compilers}
 
@@ -142,7 +144,7 @@ needs fewer cycles than the engine in \compilerAhead{} of \callsTotal{} calls, u
 
 \begin{table}[!htbp]\centering\small
 \caption{The gain over the scalar code is about the same with both compilers, and the engine is also
-ahead of upstream's code compiled for V. Times fewer cycles with the engine, geometric
+ahead of upstream's code compiled for V. Cycles relative to those of the engine, geometric
 means.}\label{tab:compilers}
 \tabin{compilers}
 \end{table}
@@ -173,13 +175,14 @@ A transform of a few points contains little arithmetic, and most of the work is 
 plan exists already, the scalar code is faster by up to \slowerCycles{} cycles in a call
 (\figref{fig:slower}). A call of NumPy, which makes a plan, gains already at 8 points. Arrays of
 eight very short rows gain little or lose a little, because the call of the public function costs
-more than these transforms. Odd lengths gain least on cores with registers of 128 bits.
+more than these transforms. Odd lengths gain least on cores with registers of 128 bits; there a real
+line of 225 points takes \slowerOdd{} longer.
 
 \begin{figure}[!htbp]\centering
 \plot{slower_calls}
 \caption{\slowerAll{} of \callsTotal{} calls take more cycles than the scalar code on at least one
-core: transforms of a few points, and small arrays of odd or very short lines. No other call was
-slower.}\label{fig:slower}
+core: transforms of a few points, one real line of 225 points, and small arrays of odd or very short
+lines. No other call was slower.}\label{fig:slower}
 \src{\file{results/cycles.csv}}
 \end{figure}
 

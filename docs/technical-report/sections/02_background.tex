@@ -20,7 +20,7 @@ first pass stores its results four elements apart. From the second pass on, all 
 of neighbours, and the result comes out in natural order.}\label{fig:passes}
 \end{figure}
 
-Two properties of this scheme decide about vector code. The butterflies of a pass do not depend on
+Two properties of this scheme matter for vector code. The butterflies of a pass do not depend on
 each other. So a vector register can hold the same leg of several butterflies, one in each
 \emph{lane}. And every pass reads and writes all $n$ numbers: a line that does not fit the cache
 crosses the memory bus in every pass.
@@ -46,7 +46,7 @@ instruction can use a group of registers as one operand. (c) The last turn of a 
 processes fewer elements.}\label{fig:rvv}
 \end{figure}
 
-Beside plain loads of consecutive elements there are \emph{strided} loads for elements at a constant
+Besides plain loads of consecutive elements there are \emph{strided} loads for elements at a constant
 distance, and \emph{segment} loads. A segment load with two fields reads interleaved complex numbers
 and puts the real and the imaginary parts into two registers.
 

@@ -22,8 +22,9 @@ cosine and sine transforms. ITK transforms images with several threads that shar
 \begin{figure}[!htbp]\centering
 \diagram{callers}
 \caption{What the callers do decides what has to be fast: plans, lines side by side in memory,
-cosine transforms, and work with several threads. All four projects reach the engine (blue) through
-hooks in their copy of the header; nothing changes in their own code.}\label{fig:callers}
+cosine transforms, and work with several threads. Hooks in the header lead to the engine (blue), so
+nothing changes in the projects' own code. NumPy, SciPy and PyTorch were tried with it, ITK was
+not.}\label{fig:callers}
 \end{figure}
 
 \subsection{What was missing}
@@ -47,8 +48,8 @@ which always works with four lanes~\cite{pffft}; and juFFTe, a Fortran library~\
 \item \textbf{Nothing changes for anyone else.} The interface stays. On other architectures the
   preprocessor produces upstream's text.
 \item \textbf{Results as accurate as those of the scalar code.}
-\item \textbf{Code that others can maintain.} Every butterfly is written once, in C++11 with
-  intrinsics instead of assembly, and nothing is tuned for a single core.
+\item \textbf{Code that others can maintain.} The arithmetic of each complex radix is written once,
+  in C++11 with intrinsics instead of assembly, and nothing is tuned for a single core.
 \end{itemize}
 
 The engine does not cover \code{long double}, for which there are no vector instructions, and it

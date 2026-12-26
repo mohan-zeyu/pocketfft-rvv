@@ -106,9 +106,11 @@ Equal numbers are the hard case for lengths with a large prime factor, because X
 sum. Upstream adds one number after the other. The engine adds partial sums ([design.md](design.md),
 section 8).
 
-For cosine and sine transforms of `float32` numbers, the scalar code is often a little more exact.
-Over 1,099 lengths, the mean error of the engine is between 21 % smaller and 22 % larger, depending
-on the type of the transform.
+For cosine and sine transforms of `float32` numbers, the scalar code is often a little more
+accurate. Over 1,099 lengths, the mean error of the engine is between 21 % smaller and 22 % larger,
+depending on the type of the transform. The largest error of a single number grows from 2.3e-7 to
+3.5e-7 of the largest result for the cosine transform of type 4, and shrinks from 3.5e-7 to 1.6e-7
+for the sine transform of type 3. The other six types are between these two.
 
 ## 5. Robustness
 
@@ -145,7 +147,7 @@ tests of SciPy fail with the engine:
   compares with FFTW in single precision. It allows 1.0e-7 of the largest result, 1.4 units in the
   last place. The engine differs by 1.1e-7. FFTW's own error is 0.72e-7, the engine's is 0.75e-7 in
   the other direction, and the scalar code errs like FFTW. Over all lengths, the engine is more
-  exact than the scalar code for this type.
+  accurate than the scalar code for this type.
 * `TestSTFT::test_roundtrip_scaling` expects exact zeros after a transform and its inverse. The
   engine transforms a real line as a complex one of half the length and returns rounding errors
   there. SciPy has corrected the test: the release candidate 2.0.0rc1 allows 1e-15.
