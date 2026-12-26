@@ -2,9 +2,9 @@
 // Copyright (C) 2026 the pocketfft-rvv authors
 //
 // lifetime_check.cpp - what happens around the transforms: memory that runs out at any point, plans
-// that are moved, transforms in destructors at the end of a thread or of the program, and files
-// with and without the engine in one program. It is linked with guard_malloc.cpp, so that any use
-// of freed memory ends it.
+// that are moved, two threads that make a part of a plan at once, transforms in destructors at the
+// end of a thread or of the program, and files with and without the engine in one program. It is
+// linked with guard_malloc.cpp, so that any use of freed memory ends it.
 #include "pocketfft_hdronly.h"
 
 #include "common.h"
@@ -14,6 +14,7 @@
 #include "guard_malloc.h"
 #include "without_engine.h"
 
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <new>
@@ -173,6 +174,43 @@ void check_moved_plans(size_t n)
   found.check_error<double>(difference(r, want), limit, "real" + what);
   }
 
+// ---- two threads make a part of a plan at once ----
+
+std::atomic<int> parts(0);  // that exist
+struct counted_part
+  {
+  counted_part() { ++parts; }
+  ~counted_part() { --parts; }
+  counted_part(const counted_part &) = delete;
+  counted_part &operator=(const counted_part &) = delete;
+  };
+
+// Neither thread is ready with its part when the other one looks. Both have to get the same one,
+// and the one that nobody gets has to go.
+void check_part_that_two_threads_make()
+  {
+    {
+    const pocketfft::detail::rvv::made_on_first_use<counted_part> part;
+    std::atomic<int> making(0);
+    const auto make = [&]
+    {
+      ++making;
+      while (making < 2)
+        std::this_thread::yield();
+      return new counted_part;
+    };
+    const counted_part *others = nullptr;
+    std::thread other([&] { others = &part.get(make); });
+    const counted_part *const mine = &part.get(make);
+    other.join();
+    found.check(
+        mine == others, "two threads that make a part of a plan at once get different ones");
+    found.check(mine == part.if_made(), "a part of a plan is not the one that two threads made");
+    found.check(parts == 1, "two threads made a part, and " + std::to_string(parts) + " are left");
+    }
+  found.check(parts == 0, std::to_string(parts) + " parts are left after the end of their plan");
+  }
+
 // ---- the end of a thread and of the program ----
 
 // Transforms in its destructor, before or after the memory is gone that the thread keeps for its
@@ -222,6 +260,7 @@ int main()
   check_transforms();
   for (const size_t n : sizes{2, 3, 13, 46, 62, 101, 1010, 8193})
     check_moved_plans(n);
+  check_part_that_two_threads_make();
   check_ends_of_threads();
   return found.summary(code_in_use());
   }
