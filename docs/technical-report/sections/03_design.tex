@@ -1,216 +1,244 @@
-\needspace{12\baselineskip}
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
 \section{Design}\label{sec:design}
 
-\subsection{Where the code plugs in}\label{sec:plug}
+\subsection{Structure}\label{sec:structure}
 
-The backend is two headers -- \file{pocketfft\_rvv.h} (856 lines: gate, helper layer, complex passes, Bluestein,
-twiddles, copies) and \file{pocketfft\_rvv\_real.h} (912 lines: real passes) -- and hooks in \file{pocketfft\_hdronly.h}
-that add 261 and remove 44 lines against upstream \code{4d865cb} (\file{dist/pocketfft\_hdronly.rvv.patch}; line counts
-by \code{wc -l} at 6b12aae). The single-file form \file{dist/pocketfft\_hdronly\_rvv.h} inlines both headers; CI checks
-that it is current. \figref{fig:callgraph} shows every entry point and \tabref{tab:hooks} the hooks: every pass a 1-D
-transform can execute, the twiddle fill, the copies, the half-complex repacking and Bluestein's multiplications.
+The public functions and the plan classes of pocketfft stay what they are. Where a transform begins,
+a hook asks the engine to do the work. The engine consists of layers (\figref{fig:structure}).
 
 \begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{callgraph}}
-\caption{Every entry point of the RVV backend (line numbers of \file{pocketfft\_hdronly.h} at 6b12aae). Grey: upstream
-functions whose logic is unchanged; blue: the RVV implementations; blue arrows carry their dispatch condition.}
-\label{fig:callgraph}
+\diagram{structure}
+\caption{Each layer has one task and uses only the layers below it. \tabref{tab:files} in the
+appendix lists the files.}\label{fig:structure}
 \end{figure}
 
-\begin{table}[!htbp]\centering\small
-\caption{The hooks in \file{pocketfft\_hdronly.h} (line numbers at 6b12aae).}\label{tab:hooks}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.3cm}X@{}}
-\toprule
-hook & lines & change\\\midrule
-gate, includes & 160--195, 355--357, 1838--1839 & \file{pocketfft\_rvv.h} at global scope decides the build mode; then inside \code{namespace pocketfft::detail}; the real header after \code{cfftp}; RISC-V \code{VLEN} entry replaced by \code{POCKETFFT\_NO\_VECTORS} when the kernels are compiled in\\
-\code{sincos\_2pibyn::fill} & 436--443 & fills an arithmetic index sequence of twiddles, vector path first\\
-\code{cfftp::passN\_d}, \code{pass\_all} & 1685--1758 & RVV overload on \code{cmplx<rvv::real\_t<T0>>*} for radix 2/3/4/5/7/8/11 and the generic pass; \code{scale\_copy\_d}\\
-\code{rfftp::radfN\_d/radbN\_d} & 2545--2588 & radix 2/3/4/5 and generic, forward and backward; \code{copy\_and\_norm\_d}\\
-\code{comp\_twiddle} (both plans) & 1813, 1818, 2702 & \code{fill(...)} instead of element-wise loops\\
-\code{fftblue} & 2767--2785 & \code{mul\_in}, \code{mul\_conv}, \code{mul\_out} call \code{rvv::mul\_arrays(\_rev)}\\
-copies, repacking & 3504--3534, 3745--3820 & \code{rvv::copy\_bytes} for contiguous lines; \code{rvv::unpack/pack\_halfcomplex}\\
-\bottomrule
-\end{tabularx}
-\end{table}
+A butterfly is arithmetic on vectors and nothing else (\figref{fig:radix4}). It asks its
+surroundings for a leg and hands a leg back. The surroundings know how the numbers lie in memory and
+where the twiddle factors come from. The compiler puts both together, so one source serves single
+lines, lines in lock step, and both formats of complex numbers. There is also only a forward
+transform. The backward one exchanges real and imaginary parts at both ends, or stores its results
+in reverse order.
 
-Dispatch is by \emph{overload resolution on the element type}: each \code{passN\_d} is a generic member template that
-forwards to the unchanged scalar \code{passN}, plus a non-template overload taking \code{cmplx<rvv::real\_t<T0>>*}.
-\code{rvv::real\_t<T>} is \code{T} for \code{float} and \code{double} and an unusable tag type otherwise, so the
-\code{long double} plans NumPy builds compile to exactly the old code, without \code{if constexpr} surgery in upstream
-templates. RVV vector types are sizeless (they cannot be struct members or deduced template arguments), so the helper
-layer is static member functions that take \code{vl} explicitly, and a complex vector is the intrinsics' two-register
-tuple returned by \code{vlseg2e}. Every helper is \code{always\_inline}: GCC otherwise emits calls for functions taking
-tuple types (\secref{sec:dev}).
+\begin{figure}[!htbp]
+\lstinputlisting[style=cpp]{tables/radix4.txt}
+\caption{The butterfly of radix 4 as it stands in the source: it reads four legs, adds and
+subtracts, and writes four legs. The object that it receives knows the memory and the twiddle
+factors.}\label{fig:radix4}
+\end{figure}
 
-\subsection{Two build modes and the run-time decision}\label{sec:gates}
+The numbers that choose between algorithms stand in one file, \file{pocketfft\_rvv/tuning.h}, each
+with its unit and its reason.
 
-The gate at the top of \file{pocketfft\_rvv.h} chooses one of two modes (\figref{fig:buildmodes}). \textbf{(a) Whole-program
-V}: the unit is compiled with V (\code{-march=rv64gcv}, or the RVA23 default of Ubuntu 25.10+); the compiler may use V
-anywhere, so the binary needs V. It requires \code{\_\_riscv\_v\_intrinsic}\,$\ge$\,12000 (GCC\,$\ge$\,14, clang\,$\ge$\,17).
-\textbf{(b) Function-level dispatch}: the unit is compiled for \code{rv64gc} (Debian, Fedora, Ubuntu before 25.10); every
-function of namespace \code{rvv} carries \code{target("arch=+v")}, nothing else in the unit contains a vector
-instruction, and every call into the namespace is guarded by \code{rvv::enabled()}. It requires Linux, rv64 with D and
-GCC\,$\ge$\,14 or clang\,$\ge$\,19. Three obstacles had to be solved: GCC 14 has no usable \code{\#pragma GCC target} on
-RISC-V, so the attribute is per function; clang 19/20 hide the 64-bit-element \code{vsetvl} macros behind a preprocessor
-test that a function target cannot satisfy, so the gate supplies them; and lambdas inside kernels do not inherit the
-target in GCC 14, so they carry the attribute and \code{always\_inline} (\file{docs/design.md} \S2.2).
+\subsection{One line}\label{sec:line}
+
+\paragraph{Two formats} Callers store complex numbers interleaved. Segment instructions take them
+apart and put them together again, but they are expensive. So the engine uses them at the two ends
+of a line only (\figref{fig:line}). In between, real and imaginary parts are in separate arrays.
 
 \begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{buildmodes}}
-\caption{The two build modes and the run-time decision. Both modes share the hooks and the kernels and execute the same
-instructions where V exists (\secref{sec:dev}); mode (b) costs a few percent where it does not
-(\secref{sec:perf-dispatch}).}\label{fig:buildmodes}
+\diagram{line}
+\caption{Only the first pass reads interleaved numbers, and only the last one writes them. Between
+them, real and imaginary parts lie in separate arrays, which plain loads and stores can
+handle.}\label{fig:line}
 \end{figure}
 
-\code{rvv::enabled()} is \code{getauxval(AT\_HWCAP)} bit \code{'V'-'A'} (Linux\,$\ge$\,6.5), evaluated once into a
-function-local static -- one predictable branch per pass, copy and twiddle fill. The environment variable
-\code{POCKETFFT\_DISABLE\_RVV} makes it false, which gives an A/B comparison with one binary (\secref{sec:hardware}).
-\code{POCKETFFT\_NO\_RVV} compiles the paths out (the baseline of every measurement), \code{POCKETFFT\_RVV\_NO\_DISPATCH}
-disables mode (b) only.
+\paragraph{Order of the numbers} Every pass reads one array and writes another one, in the order of
+\figref{fig:passes}, which is known as Stockham's~\cite{vanloan}. The result comes out in natural
+order, and no pass has to rearrange anything. From the second pass on, the lanes of a register are
+butterflies with the same twiddle factor, which stays in scalar registers. In the first pass each
+lane has a twiddle factor of its own, and the results are stored with strides. Later passes do the
+same where the other way would leave most lanes empty.
 
-\subsection{Split real and imaginary parts, and the loop shapes}\label{sec:loops}
+\paragraph{Order of the factors} Factors 8 and 4 come first, then the odd ones from the largest to
+the smallest, and a single 2 last. The second pass has as many lanes to fill as the first factor
+says, so a 2 would be a bad beginning.
 
-The passes vectorise \emph{across butterflies}: the lanes are different $(i,k)$ pairs executing the same arithmetic.
-Registers are planar -- one vector of real parts, one of imaginary parts -- loaded and stored with nf\,=\,2 segment
-accesses, so a complex addition is two instructions, a twiddle multiplication four, multiplication by
-$\pm\mathrm{i}$ a register swap and one negation, and conjugation nothing: \code{twmul} picks the
-\code{vfmacc}/\code{vfnmsac} arrangement at compile time (\figref{fig:cmul}). No pass uses \code{vrgather},
-\code{vslide} or masked permutations.
+\paragraph{Register groups} Between the two ends, the butterflies of radix 2, 3 and 4 use groups of
+two registers. The others need the registers for themselves. A loop whose elements fit one register
+uses one, because on most cores the price of a group does not depend on how full it is.
+
+\subsection{Long lines}\label{sec:long}
+
+A line of \longPoints{} points in double precision takes \longBytes{}, and with the scratch arrays
+of the passes four times that: a small L2 cache of \smallCache{} is full. From this length on, every
+pass would move all numbers through main memory.
+
+So the engine treats such a line as a matrix with about $\sqrt n$ rows (\figref{fig:matrix}), if the
+factors of $n$ allow it. It transforms the columns, multiplies by twiddle factors, and transforms
+the rows. In both steps it works on strips that fit the cache, whose lines it transforms in lock
+step (\secref{sec:lockstep}). So the numbers go to main memory and back twice, no matter how many
+passes the transform has. This is the classical four-step algorithm~\cite{bailey}.
 
 \begin{figure}[!htbp]\centering
-\resizebox{0.95\textwidth}{!}{\diagram{cmul}}
-\caption{Complex arithmetic on split registers: (a) twiddle multiplication as \code{vfmul}\,+\,\code{vfmacc} and
-\code{vfmul}\,+\,\code{vfnmsac}; (b) multiplication by $-\mathrm{i}$ is a renaming plus one negation; (c) instruction
-costs.}\label{fig:cmul}
+\diagram{matrix}
+\caption{A long line is transformed as a matrix, and the order of the matrix in memory is what makes
+it fast: the first step writes it so that the second one reads it from front to back. Colours mark
+strips of columns.}\label{fig:matrix}
 \end{figure}
 
-The driver \code{drive<fwd,T0,LMUL,BF>} picks, per pass, which index runs across the lanes (\figref{fig:loopshapes},
-\tabref{tab:loopshapes}). Every chunk is \code{vl = vsetvl(remaining)} long, so there is no scalar remainder loop and no
-\vlen{} constant; the only \vlen{}-dependent decision, mode A or B, reads \code{vsetvlmax} at run time. The access pattern
-is a template parameter of the context \code{ctx<T0,LM,TWM,SI,SO>}, so butterfly bodies contain no run-time stride
-tests. For the lengths measured here almost every twiddled pass runs in mode A; mode B appears where \code{ido} is small
-against the vector, e.g.\ the $\mathtt{ido}=4$ radix-8 pass of $n=2^{20}$ at \vlen{} 512.
+How the matrix is stored between the steps decides about the speed. In a plain matrix, the rows of a
+strip would be spread over addresses about $\sqrt n$ elements apart. If $n$ is a power of two, these
+compete for a few places in the cache, and a prefetcher, which loads data in advance, hardly
+recognizes the pattern. So the first step writes the matrix in the order in which the second one
+reads it.
+
+As a rule, strips are \wideBytes{} bytes wide. In the simulation of a core that works in order and
+has a prefetcher, this takes \stripGainLow{} to \stripGainHigh{} less time than strips of
+\narrowBytes{} bytes. Without a prefetcher it takes up to \stripLoss{} more, because wide strips
+need more of the L2 cache.
+
+\subsection{Several lines in lock step}\label{sec:lockstep}
+
+If several lines are to be transformed, every lane can hold a line of its own. No number ever has to
+change its lane, and with enough lines the vectors are full from the first pass to the last.
 
 \begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{loopshapes}}
-\caption{The four loop shapes of \code{drive} on the $(i,k)$ grid of one pass; coloured runs are vector chunks of
-\code{vl} lanes. Mode A is preferred: unit-stride segment loads and twiddle vectors straight from memory.}
-\label{fig:loopshapes}
+\diagram{lockstep}
+\caption{In lock step, a register holds the same element of several lines (a). Scratch memory keeps
+real and imaginary parts close together (b), and finishing one block after the other keeps the work
+in the L1 cache (c).}\label{fig:lockstep}
 \end{figure}
 
-\begin{table}[!htbp]\centering\small
-\caption{Loop shapes of the complex passes (\file{docs/design.md} \S2.4).}\label{tab:loopshapes}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.3cm}
-  >{\raggedright\arraybackslash}p{2.0cm}XX>{\raggedright\arraybackslash}p{1.9cm}@{}}
-\toprule
-shape & when & lanes & input & output & twiddles\\\midrule
-W: \code{ido}\,=\,1 & last pass & consecutive $k$ & strided segment, stride $ip$ & \textbf{unit-stride} segment & none\\
-$i=0$ column & before the twiddled columns & consecutive $k$ & strided & strided & none\\
-mode A & $\mathtt{ido}-1\ge(\mathrm{vlmax}+1)/2$ & consecutive $i$ & \textbf{unit-stride} segment & \textbf{unit-stride} segment & vectors\\
-mode B & otherwise & consecutive $k$ & strided & strided & broadcast\\
-\bottomrule
-\end{tabularx}
-\end{table}
+Element $k$ of all lines of a group is called a \emph{row} (\figref{fig:lockstep}). The passes work
+in place: after the first pass, which goes through all rows, the blocks are finished one after the
+other. The last pass writes every result to its place in the caller's array. A group of columns
+fills several cache lines of a row, so nearly all numbers that are loaded with a cache line are
+used.
 
-\subsection{The butterflies, radix 2 to 11 and generic}\label{sec:butterflies}
+Lines side by side, such as the columns of an array, are ready for lock step, and the engine uses it
+as a rule if they fill more than half a register. Lines one after the other have to be transposed on
+the way in and out. This pays for short lines only, because long ones fill the vectors by
+themselves. With double precision and registers of 256 bits, the engine transposes eight or more
+complex lines of fewer than \rowsComplex{} points, and real ones of up to \rowsReal{}. A pass with a
+prime factor $p$ costs $O(p)$ operations per number. So lengths with one above \lockStepFactor{} are
+normally done line by line.
 
-Each butterfly \code{bf2}, \code{bf3}, \code{bf4}, \code{bf5}, \code{bf7}, \code{bf8}, \code{bf11} is one
-\code{always\_inline} function on \code{vl} lanes that receives base pointers and $j$-strides instead of
-$(i,k,\mathtt{ido},l_1)$; the bodies transcribe pocketfft's scalar \code{pass2}\dots\code{pass11}. Radix 3, 5, 7 and 11
-share one structure (\figref{fig:bf7}): with $s_j=\mathrm{CC}(j)+\mathrm{CC}(ip{-}j)$ and $d_j=\mathrm{CC}(j)-\mathrm{CC}(ip{-}j)$,
-the outputs $u$ and $ip{-}u$ are $c_a\pm c_b$ with $c_a=\mathrm{CC}(0)+\sum_j\cos\frac{2\pi uj}{ip}s_j$ and
-$c_b=\mathrm{i}\sum_j\sin\frac{2\pi uj}{ip}d_j$, each sum a chain of vector-scalar FMAs with the coefficient order of the
-scalar macros. Radix 8 implements pocketfft's \code{ROTX45}/\code{ROTX135}. These factors matter beyond their own
-lengths: 44{,}100 has two factors 7, and because $n_2$ of Bluestein is 11-smooth, prime lengths usually run radix 7 or 11
-too (4099 has $n_2=8232=2^3\,3\,7^3$).
+A constant in the header tells NumPy from how many lines on it should hand over all of them in one
+call. Without vector code upstream's header says 1, which means never. The engine says
+\numpyLines{}.
+
+\begin{rules}{One call from beginning to end: \code{numpy.fft.fft(x, axis=0)} of
+  1,024 \x\ 64 numbers in double precision}
+\small
+\begin{enumerate}
+\item NumPy finds 64 lines, which is \numpyLines{} or more, and hands over all of them. A plan is
+  made for the length $1{,}024=8\cdot8\cdot4\cdot4$.
+\item The lines are columns, so lock step needs no transposition. There are more than \narrowRows{}
+  rows. So a group fills \wideBytes{} bytes of a row, which are \exampleColumns{} columns.
+\item The first pass, of radix 8, reads all rows of the group and leaves eight blocks of 128 rows in
+  scratch memory, \exampleBlock{} each.
+\item The other passes finish one block after the other. The last one stores each row where it
+  belongs in the result.
+\item The next group follows, until all 64 columns are done.
+\end{enumerate}
+\end{rules}
+
+\subsection{Real numbers, cosines and sines}\label{sec:real}
+
+A real line of even length is read as half as many complex numbers (\figref{fig:real}). One more
+pass over the spectrum separates the transforms of the even and the odd elements and combines them.
+This replaces a second set of butterflies for real numbers, and it works for single lines and in
+lock step alike. A line of odd length begins with a pass over real numbers whose radix is its
+largest prime factor $p$. The spectrum of a real line repeats itself in mirror image, so the engine
+calculates only $(p+1)/2$ of the $p$ remaining transforms. Up to five points it uses plain formulas.
 
 \begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{bf7}}
-\caption{Structure of \code{bf7} (\code{bf11} with $h=5$; \code{bf3}, \code{bf5} likewise): symmetric sums and differences,
-one FMA-chain step per output pair $(u,ip{-}u)$, then the twiddles.}\label{fig:bf7}
+\diagram{real}
+\caption{A real transform needs complex transforms of about half its size, and one more pass after
+them (even length) or before them (odd length). The way back is the mirror image.}\label{fig:real}
 \end{figure}
 
-Every other prime goes through the generic pass \code{drive\_g} (\figref{fig:generic}), the vector form of
-\code{passg}. Its scalar code is the slowest pocketfft has -- about 280 instructions per point at $n=4199$ against 75 at
-$n=4096$ (\file{docs/performance-report.md} \S11.3) -- and the vector version keeps its four steps and its use of the
-input as scratch space, with every loop over $i$, $k$ or the flattened $ik$ a strip-mined vector loop.
+Cosine, sine and Hartley transforms are real or complex transforms between two rearrangements.
+Element $k$ of the spectrum turns into two real numbers, each a sum of its real and imaginary part
+with two factors. In lock step, the last step of the real transform writes its results in this form
+at once, so nothing has to go over them once more.
+
+\subsection{Large prime factors}\label{sec:primes}
+
+For a length with a prime factor above 11 the engine has three ways and takes the one that costs
+least by its estimates:
+
+\begin{itemize}
+\item \textbf{Passes.} The general butterfly takes any odd radix $p$, with $O(p)$ operations per
+  number.
+\item \textbf{Sums.} If the length itself is a prime, a single line gives the passes nothing to
+  vectorize. Up to \primeComplex{} points (\primeReal{} for real numbers) the engine evaluates the
+  definition instead, a matrix times a vector, with a lane for each result. Rader's order of the
+  indices~\cite{rader} makes every row of the matrix a stretch of one short table
+  (\figref{fig:sums}).
+\item \textbf{Convolution.} Bluestein's algorithm~\cite{bluestein} turns the transform into a
+  convolution of a convenient length, a power of two times 1, 3, 5, 9 or 15.
+\end{itemize}
 
 \begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{generic}}
-\caption{The generic-radix pass \code{drive\_g}: four sweeps, each a vector loop; the $ip\times ip$ rotation keeps its
-accumulators in registers. The real generic pass \code{rg<>} has the same structure.}\label{fig:generic}
+\diagram{sums}
+\caption{Rader's order turns the irregular matrix of cosines into stretches of one table. Example:
+11 points. The number $e$ stands for $\cos(2\pi e/11)$; $e$ and $11-e$ have the same cosine. The
+sines have a table of the same kind.}\label{fig:sums}
 \end{figure}
 
-\subsection{Real passes}\label{sec:real}
+The first result of a transform is the plain sum of all numbers, and a long sum collects rounding
+errors. The engine therefore adds partial sums of \partialSum{} pairs first and then these sums
+(\secref{sec:rounding}).
 
-\file{pocketfft\_rvv\_real.h} implements all ten real passes: \code{radf}/\code{radb} for radix 2, 3, 4, 5 and the generic
-\code{radfg}/\code{radbg}. In the main loop, lane $m$ handles the pair $(i{-}1,i)$, $i=2m+2$, and its mirror pair
-(\figref{fig:halfcomplex}): consecutive lanes are consecutive pairs in one column and reverse pairs in the other, which RVV
-expresses as a segment access with stride $-2$ elements -- no permutation. The main loop runs across $m$ when a column
-holds enough pairs and across $k$ otherwise; the edge loops (element 0, Nyquist) run across $k$ at LMUL 4. The generic
-pass \code{rg<>} uses that \code{ido} is odd there (the factors 2 and 4 come first), so the columns form pairs that an
-nf\,=\,2 segment access loads directly, and its mirrored columns become negative-stride segment stores.
+\subsection{Plans}\label{sec:plans}
+
+A plan is made for almost every call, so its tables are calculated with vectors, too. Sines and
+cosines come from polynomials for one eighth of the circle, with an argument in twice the usual
+precision; symmetry gives the rest. The table of a long pass is the product of two much shorter
+ones, with one complex multiplication for each entry.
+
+Tables consist of pieces of 1,024 bits, whatever the length of a register is. A plan that was made
+on one core therefore works on any other one. This matters for processors with two kinds of cores,
+such as the SpacemiT K3.
+
+\subsection{Memory and threads}\label{sec:threads}
+
+The scratch arrays of a line begin 1~KiB apart, counted modulo 4~KiB. Otherwise the real and
+imaginary parts of input and output would compete for the same places in the cache. Up to 4~KiB of
+scratch memory are on the stack. For more, each thread keeps one block of up to 1~MiB, because the C
+library would give the memory back to the system, and the system would map and clear its pages again
+for every call.
+
+A plan has no scratch memory, so threads can share it. Parts of a plan that only some calls need are
+made by the first thread that needs them. Which lines form a group does not depend on the number of
+threads, and therefore neither do the results, to the last bit. The exception is an array with fewer
+vectors of lines than threads.
+
+\subsection{One program for all processors}\label{sec:dispatch}
+
+A file that is compiled for \code{rv64gc} gets the engine through an attribute on each of its
+functions (\figref{fig:dispatch}). The kernel tells the program whether it may use vectors. Some
+kernels also report V for the draft version 0.7.1, whose instructions differ. One \code{vsetvli}
+finds that out: the draft does not know the settings of V~1.0. The environment variable
+\code{POCKETFFT\_DISABLE\_RVV} selects the scalar code, which allows comparisons with one program.
 
 \begin{figure}[!htbp]\centering
-\resizebox{0.94\textwidth}{!}{\diagram{halfcomplex}}
-\caption{(a) Lane $m$ of a real pass reads the pair $(i{-}1,i)$, $i=2m+2$, forwards and the mirror pair backwards:
-a strided segment access with negative stride. (b) The structure of the radix-2/3/4/5 passes.}\label{fig:halfcomplex}
+\diagram{dispatch}
+\caption{One program serves processors with and without vectors: a file that is compiled for the
+baseline of a distribution contains the scalar code and the engine, and the first call
+decides.}\label{fig:dispatch}
 \end{figure}
 
-\subsection{Twiddles, copies and Bluestein}\label{sec:plan}
+Three pitfalls cost time in this kind of code, and the source explains each of them where it
+matters. GCC does not inline a function without vectors into one with them, so every helper carries
+the attribute, too, and a check looks for calls that were missed. GCC~14 moves all loads of a
+butterfly to its beginning and all stores to its end, and then runs out of registers; an empty
+\code{asm} statement after each of them keeps the order. And the linker keeps one copy of a function
+that several files contain, even if they were compiled with different options. So the name of the
+engine's namespace contains its version and every option that changes a plan.
 
-Because NumPy and PyTorch build a plan on every call, the code around the passes counts as much as the passes. The plan
-constructors fill per-pass twiddles along arithmetic index sequences, which \code{rvv::fill\_twiddles} computes with
-\code{vid}, a vector compare for the symmetry, \textbf{indexed segment loads} from the two tables and a masked sign fix
-(\figref{fig:twiddle}). Contiguous lines are copied by \code{rvv::copy\_bytes} (an \code{e8m8} copy), the scale factor
-is applied at LMUL 4, and \code{r2c}/\code{c2r} repack the half-complex array with one unit-stride segment copy, since its
-interior already has the memory layout of interleaved complex numbers shifted by one element.
+\subsection{What was left out}\label{sec:leftout}
 
-\begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{twiddle}}
-\caption{\code{rvv::fill\_twiddles}. Blue: vector arithmetic; yellow: mask operations for the conjugate symmetry; orange:
-memory operations (indexed segment gathers from the two tables, interleaving segment store).}\label{fig:twiddle}
-\end{figure}
-
-Bluestein's three chirp multiplications are vector loops (\code{rvv::mul\_arrays} at LMUL 2; \code{mul\_arrays\_rev}
-reads the transformed chirp backwards through a negative-stride segment load), and its two inner FFTs run on the passes
-above (\figref{fig:bluestein}). Its plan constructor -- the chirp table, whose index sequence is quadratic, and its
-transform -- stays scalar, as do the factorisation and the real plan's generic-factor constants.
-
-\begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{bluestein}}
-\caption{Bluestein's algorithm in \code{fftblue}: the five steps of a transform run on vector code; the plan constructor
-is scalar and is rebuilt on every NumPy or PyTorch call.}\label{fig:bluestein}
-\end{figure}
-
-\subsection{Batched calls}\label{sec:batched}
-
-In a unit compiled with V, upstream's \code{VLEN<double>::val}\,=\,4 makes \code{general\_nd} transpose groups of four
-lines into 256-bit compiler-generated vectors, and NumPy's batched branch keys on the same constant, so batches would
-bypass the kernels except for leftover lines. Measured, that route needs 1.5\x\ to 5.1\x\ more instructions than going
-line by line through the kernels in every case (\secref{sec:perf-batch}). The header therefore defines
-\code{POCKETFFT\_NO\_VECTORS} on RISC-V when the kernels are compiled in, and every line of a batched or
-multi-dimensional call goes through them (\figref{fig:batched}); \code{POCKETFFT\_RVV\_KEEP\_GENERIC\_VECTORS} restores the
-upstream route. In mode (b) \code{VLEN} is 1 anyway.
-
-\begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{batched}}
-\caption{Routes of a batched call in a unit compiled with V: upstream groups four lines into generic vectors; this header
-sends every line through the RVV kernels.}\label{fig:batched}
-\end{figure}
-
-\subsection{LMUL and register budget}\label{sec:lmul}
-
-A larger LMUL means fewer instructions but LMUL times the register footprint. The defaults are 4/2/2/1/1/1/1 for complex
-radix 2/3/4/5/7/8/11, 4/2/2/1 for real radix 2--5, and 4 for both generic passes and the real edge loops
-(\code{POCKETFFT\_RVV\_LMUL*}, \code{POCKETFFT\_RVV\_RLMUL*}); \figref{fig:regbudget} shows why. They are tuned for
-instruction count, not for a core: LMUL 1 everywhere costs 10\,\% at $n=65{,}536$, LMUL 2 for radix 8 costs 21--24\,\%
-because the eight-input butterfly spills (clang 23, \file{results/lmul\_experiment.txt}), and LMUL 4 instead of 2 saves
-44\,\% in the complex generic pass ($n=4199$) and 22\,\% in the real one (\code{r2c}, $n=4410$; clang 19.1,
-\file{results/lmul\_generic\_experiment.txt}).
-
-\begin{figure}[!htbp]\centering
-\resizebox{0.95\textwidth}{!}{\diagram{regbudget}}
-\caption{Register budget of the complex butterflies at their default LMUL (counts from \file{docs/design.md} \S2.6 and
-\S2.10; placement within v0--v31 illustrative).}\label{fig:regbudget}
-\end{figure}
+\begin{itemize}
+\item \textbf{Permutations} within registers are slow on several cores, and this order of the loops
+  does not need them.
+\item \textbf{Radix 16 and larger register groups:} there are not enough registers, or the estimates
+  show no gain.
+\item \textbf{Prefetching, non-temporal stores, assembly} would tie the code to one core.
+\item \textbf{Fixed register lengths} would let the compiler do more, but one program has to serve
+  all processors.
+\item \textbf{Rader's algorithm with a fast convolution:} where a convolution pays, Bluestein's
+  works for every length.
+\end{itemize}

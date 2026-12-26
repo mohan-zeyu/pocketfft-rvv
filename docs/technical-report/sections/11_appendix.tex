@@ -1,68 +1,62 @@
-\section{Build and run commands}\label{app:build}
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+\section{Building and testing}\label{sec:building}
 
-With Ubuntu 24.04 packages (\code{g++-14-riscv64-linux-gnu clang-19 qemu-user python3-numpy}); compilers and emulator are
-found by \file{scripts/toolchain.py} (\code{RV\_GXX}, \code{RV\_CLANGXX}, \code{QEMU\_RV}, \code{PLUGIN\_INSN}).
-Instruction counts need QEMU's \code{libinsn.so} plugin, which distributions do not ship. The scripts behind the clang
-23.1 / GCC 15.3 numbers (\file{scripts/build.sh}, \file{insncount.sh}, \file{measure\_all.sh},
-\file{run\_correctness.sh}) expect that machine's toolchain paths (\file{scripts/common.sh}).
-\begin{lstlisting}[style=sh]
-python3 scripts/check_numpy.py              # NumPy matrix -> results/check_numpy.csv (--quick: CI tier)
-python3 scripts/check_batch.py              # batched calls vs NumPy (+ counts with PLUGIN_INSN) -> results/batch_insns.csv
-PLUGIN_INSN=/path/to/libinsn.so python3 scripts/count_lengths.py --clang clang++-19   # -> results/lengths_insns.csv
-scripts/numpy_distro/run_all.sh             # Ubuntu 25.04 NumPy with the FFT module rebuilt -> results/numpy_distro_*.csv
-scripts/check_other_isa.sh                  # the same test program on x86-64 and AArch64
-clang++-19 --target=riscv64-linux-gnu -O3 -std=c++17 -static -march=rv64gc -I. tests/fftdump.cpp -o fftdump
-qemu-riscv64 -cpu rv64,v=true,vlen=256 ./fftdump c2c double 44100 1 /tmp/x && python3 tests/compare_numpy.py c2c double 44100 1 /tmp/x
-cd docs/technical-report && python3 tools/make_figures.py && python3 tools/make_tables.py && latexmk -xelatex main.tex
+With the packages \code{g++-14-riscv64-linux-gnu}, \code{clang-19}, \code{qemu-user} and
+\code{python3-numpy} of Ubuntu 24.04:
+\begin{lstlisting}
+make check        # the checks that run on every change, in some minutes
+make check-all    # all checks of this report, in some hours
+make bench        # estimated cycles of all calls; needs QEMU with plugins
+make tables       # the tables of the documents from results/
+make report       # this report from results/
 \end{lstlisting}
-Macros: \code{POCKETFFT\_NO\_RVV}, \code{POCKETFFT\_RVV\_NO\_DISPATCH}, \code{POCKETFFT\_RVV\_KEEP\_GENERIC\_VECTORS},
-\code{POCKETFFT\_RVV\_LMUL\{2,3,4,5,7,8,11,G\}}, \code{POCKETFFT\_RVV\_RLMUL\{2,3,4,5,G,\_EDGE\}}, \code{POCKETFFT\_RVV\_NOSCHED},
-\code{POCKETFFT\_CACHE\_SIZE}; at run time \code{POCKETFFT\_DISABLE\_RVV}.
 
-\section{Data provenance}\label{app:provenance}
+\section{Where the numbers come from}\label{sec:sources}
 
-\begin{table}[H]\centering\footnotesize
-\caption{Raw files behind the figures and tables; the commit is the one that last changed the file.}\label{tab:provenance}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{2.3cm}X
-  >{\raggedright\arraybackslash}p{2.8cm}@{}}
+Every measured number in this report comes from a file in the repository (\tabref{tab:sources}), and
+a script puts it into the text. The same script checks statements such as ``on every core'' against
+the files.
+
+\begin{table}[!htbp]\centering\small
+\caption{The files behind the figures, tables and numbers. Those without a directory are in
+\file{results/}.}\label{tab:sources}
+\let\_\plainunderscore
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{tabular}{@{}L{5.9cm}L{5.6cm}L{4.1cm}@{}}
 \toprule
-file & compilers & content & used in\\\midrule
-\file{results/lengths\_insns.csv} (ed96bad) & clang 19.1, GCC 14.2 & 19 lengths, kernel and public calls, scalar and dispatch builds & \figref{fig:headline}, \ref{fig:lengths-api}, \ref{fig:gcc-clang}, \ref{fig:dispatch-cost}, \tabref{tab:lengths-kernel}\\
-\file{results/lengths\_insns\_before.csv} & clang 19.1, GCC 14.2 & the same lengths, header of \code{a583b75} & \figref{fig:dev-before-after}\\
-\file{results/batch\_insns.csv} (1b61131) & clang 19.1, GCC 14.2 & batched calls, counts and errors & \figref{fig:batch}, \ref{fig:margin}\\
-\file{results/check\_numpy.csv} & clang 19.1, GCC 14.2 & NumPy matrix & \figref{fig:check-numpy}, \ref{fig:margin}\\
-\file{results/numpy\_distro\_*.csv} (67e91ce) & GCC 14.2 & Ubuntu NumPy: builds, tests, counts, accuracy & \figref{fig:numpy-calls}, \ref{fig:margin}\\
-\file{results/kernel\_insns.txt} & clang 23.1, GCC 15.3 & kernel, 6 sizes up to $2^{20}$ & \figref{fig:vlen}, \ref{fig:xisa}\\
-\file{results/final\_insns.csv} (d1a003c) & clang 23.1, GCC 15.3 & matrix with and without plan cache, float and double & \figref{fig:overhead}, \ref{fig:heatmap}, \ref{fig:xisa}\\
-\file{results/xisa\_insns.txt}, \file{xisa\_api\_insns.txt} & GCC 13 (x86-64, aarch64) & the same header on other ISAs & \figref{fig:xisa}\\
-\file{results/correctness\_*.csv} (d1a003c) & clang 23.1 & FFTW check, per case & \figref{fig:margin}\\
-\file{results/lmul\_*experiment.txt} & both pairs & LMUL sweeps & \secref{sec:lmul}\\
+file & content & used in\\
+\midrule
+\file{cycles.csv} & estimated cycles, instructions and memory traffic of \callsTotal{} calls &
+  Figures~\ref{fig:typical}, \ref{fig:calls}--\ref{fig:where}, \ref{fig:slower}
+  and~\ref{fig:history}, \tabref{tab:compilers}\\
+\file{previous\_version.csv} & the same of version 1.1, as means & \figref{fig:history}\\
+\file{plugins/costs/*.tsv} & published costs of vector instructions & \figref{fig:costs}\\
+\file{plugins/rvvcost.py} & assumptions about the four cores & \tabref{tab:cores}\\
+\file{gem5.csv}, \file{gem5\_matrix.csv}, \file{gem5\_width.csv} & timing simulation; widths of
+  strips and groups & \figref{fig:memory}, Sections~\ref{sec:long} and~\ref{sec:memory}\\
+\file{check\_arrays.csv}, \file{check\_numpy.csv}, \file{check\_rows.csv}, \file{check\_fftw.csv} &
+  cases and largest errors of the checks & \tabref{tab:checks}\\
+\file{check\_rounding.csv}, \file{scipy\_distro\_float.csv} & rounding errors &
+  \figref{fig:rounding}\\
+\file{*\_distro\_tests.csv}, \file{torch\_distro\_ops.csv} & the projects' own tests &
+  \tabref{tab:projects}\\
+\file{mistakes.csv} & versions with one wrong line & \secref{sec:mistakes}\\
+\file{torch\_distro\_cycles.csv} & calls from Python in Ubuntu's PyTorch & \figref{fig:pytorch}\\
+\file{instructions.csv}, \file{numpy\_distro\_counts.csv} & executed instructions &
+  Sections~\ref{sec:method} and~\ref{sec:ubuntu}\\
+\file{numpy\_distro\_builds.csv}, \file{code\_size.csv} & size of modules, and time to compile them
+  & \secref{sec:size}\\
 \bottomrule
-\end{tabularx}
+\end{tabular}
 \end{table}
 
-\section{Glossary}\label{app:glossary}
+% on a page with its table
+\Needspace{0.6\textheight}
+\section{Files of the engine}\label{sec:files}
 
-\begin{description}[leftmargin=2.6cm,style=sameline,itemsep=0pt,font=\normalfont\bfseries]
-\item[\vlen{}, SEW, LMUL] bits per vector register; element width (32 float, 64 double); register-group multiplier.
-\item[\code{vsetvl}] sets the active vector length $\mathtt{vl}\le\vlen/\mathrm{SEW}\cdot\mathrm{LMUL}$.
-\item[segment load] \code{vlseg2e64}: loads \code{vl} pairs into two registers, de-interleaving real and imaginary parts.
-\item[\code{ido}, $l_1$, $ip$] FFTPACK pass geometry, $n=ip\cdot l_1\cdot\mathtt{ido}$.
-\item[half-complex] FFTPACK's packed real layout $r_0,r_1,i_1,r_2,i_2,\dots$
-\item[mode A / B] lanes across $i$ (unit stride) / across $k$ (strided); W: the \code{ido}\,=\,1 pass.
-\item[mode (a) / (b)] whole-program V / function-level dispatch in an \code{rv64gc} unit.
-\item[kernel measure] \code{plan->exec} on a cached plan, in place -- NumPy's per-row path.
-\end{description}
-
-\section{References}\label{app:refs}
-
-\begin{enumerate}[leftmargin=1.6em,label={[\arabic*]},itemsep=0pt]\small
-\item M.~Reinecke, pocketfft (C++), \url{https://github.com/mreineck/pocketfft}, branch \code{cpp}, commit \code{4d865cb}; PR\,\#31, \url{https://github.com/mreineck/pocketfft/pull/31}.
-\item FFTW PRs \#279, \#377, \#408 and issue \#371, \url{https://github.com/FFTW/fftw3}.
-\item PFFFT PR\,\#110, \url{https://github.com/marton78/pffft/pull/110}; juFFTe, arXiv 2608.28076.
-\item camel-cdr, rvv-bench results for the BPI-F3, \url{https://camel-cdr.github.io/rvv-bench-results/bpi_f3/index.html}.
-\item GCC 14 release notes, \url{https://gcc.gnu.org/gcc-14/changes.html}; LLVM PR \#83674, \url{https://github.com/llvm/llvm-project/pull/83674}.
-\item Linux RISC-V hardware probing, \url{https://docs.kernel.org/arch/riscv/hwprobe.html}.
-\item Ubuntu 25.04 riscv64 archive, \url{http://ports.ubuntu.com/ubuntu-ports} (packages and hashes in \file{docs/numpy-distro.md}).
-\item Repository documents: \file{docs/design.md}, \file{correctness-report.md}, \file{performance-report.md}, \file{integration.md}, \file{numpy-distro.md}, \file{hardware-run-guide.md}, \file{related-work.md}.
-\end{enumerate}
+\begin{table}[!htbp]\centering\small
+\caption{The engine, in the order in which a program reads its files. All but the first are in
+\file{pocketfft\_rvv/}. The texts are the first lines of the files themselves.}\label{tab:files}
+\tabin{files}
+\end{table}

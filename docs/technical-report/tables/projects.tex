@@ -1,0 +1,11 @@
+% Written by tools/make_tables.py from results/. Do not edit.
+\begin{tabular}{@{}lllr@{}}
+\toprule
+package & tests of & registers & passed\\
+\midrule
+NumPy 2.2.3 & \code{numpy.fft} & 128 to 1,024 bits & 156 of 156\\
+SciPy 1.14.1 & \code{scipy.fft}, \code{scipy.fftpack}, spectra of \code{scipy.signal} & 128 to 1,024 bits & 6,773 of 6,775\\
+PyTorch 2.6.0 & \code{torch.fft}, \code{torch.stft}, \code{torch.istft} & 128 to 1,024 bits & 324 of 324\\
+ & the same functions: gradients, compiled code, views & 256 bits & 1,463 of 1,463\\
+\bottomrule
+\end{tabular}

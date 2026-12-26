@@ -1,0 +1,14 @@
+% Written by tools/make_tables.py from results/. Do not edit.
+\begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{1.35cm}>{\raggedleft\arraybackslash}p{1.35cm}>{\raggedleft\arraybackslash}p{1.35cm}>{\raggedleft\arraybackslash}p{1.35cm}>{\raggedleft\arraybackslash}p{1.35cm}>{\raggedleft\arraybackslash}p{1.35cm}@{}}
+\toprule
+ & \multicolumn{2}{c}{scalar code, clang} & \multicolumn{2}{c}{scalar code, GCC} & \multicolumn{2}{c}{upstream's vectors, clang}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+calls & X60 & C920v2 & X60 & C920v2 & X60 & C920v2\\
+\midrule
+\code{numpy.fft}, one line & 2.06 & 1.50 & 1.94 & 1.42 & 2.26 & 1.66\\
+\code{numpy.fft}, arrays & 2.17 & 1.50 & 2.11 & 1.46 & 2.27 & 1.51\\
+\code{torch.fft} & 4.82 & 2.78 & 4.38 & 2.55 & 3.13 & 1.73\\
+\code{scipy.fft}, \code{scipy.fftpack} & 3.05 & 1.96 & 2.81 & 1.86 & 2.15 & 1.33\\
+one line, plan made before & 2.61 & 1.53 & 2.48 & 1.48 & 2.73 & 1.68\\
+\bottomrule
+\end{tabular}

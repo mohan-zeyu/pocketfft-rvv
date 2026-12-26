@@ -1,0 +1,28 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% The way of a call in an installed PyTorch, without and with the extension.
+\begin{tikzpicture}[x=1cm,y=1cm,thing/.style={minimum height=1.05cm,inner sep=3pt}]
+\node[okbox,thing,text width=2.7cm] (python) at (0,0)
+  {\textbf{Python}\\[-1pt]{\smallsans \code{torch.fft}, \code{torch.stft}, \code{torch.istft}}};
+\node[oldbox,thing,text width=2.7cm] (dispatcher) at (3.95,0)
+  {\textbf{PyTorch's dispatcher}\\[-1pt]{\smallsans three operators\\on the CPU}};
+\node[oldbox,thing,text width=3.6cm] (own) at (8.6,0.85)
+  {\textbf{PyTorch's own kernels}\\[-1pt]{\smallsans a new plan for every call,\\one thread}};
+\node[newbox,thing,text width=3.6cm] (plugin) at (8.6,-0.85)
+  {\textbf{the extension}\\[-1pt]{\smallsans plans are kept for each thread,\\large tensors use
+    several threads}};
+\node[oldbox,thing,text width=2.5cm] (scalar)
+  at (13.6,0.85) {\textbf{pocketfft}\\[-1pt]{\smallsans scalar code}};
+\node[newbox,thing,text width=2.5cm] (engine)
+  at (13.6,-0.85) {\textbf{the engine}\\[-1pt]{\smallsans vector code}};
+\draw[flow] (python) -- (dispatcher);
+\draw[flow] (dispatcher.east) -- ++(0.35,0) |- (own.west);
+\draw[newflow] (dispatcher.east) -- ++(0.35,0) |- (plugin.west);
+\draw[flow] (own) -- (scalar);
+\draw[newflow] (plugin) -- (engine);
+\node[lab,anchor=north,text width=6.0cm] at (2.0,-0.95)
+  {\code{torch.ops.load\_library("./fft\_plugin.so")}\\registers the extension's kernels for these
+    operators};
+\draw[rvblue,densely dashed,line width=0.6pt,->] (5.05,-1.35) -- (6.62,-1.2);
+\end{tikzpicture}

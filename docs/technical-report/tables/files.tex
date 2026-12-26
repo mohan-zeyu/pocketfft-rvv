@@ -1,0 +1,29 @@
+% Written by tools/make_tables.py from results/. Do not edit.
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{11.4cm}r@{}}
+\toprule
+file & what it is for & lines\\
+\midrule
+\code{pocketfft\_rvv.h} & an engine for pocketfft in RISC-V Vector (RVV 1.0) intrinsics & 92\\
+\code{config.h} & decides whether and how the engine is compiled, and gives it a name & 112\\
+\code{cpu.h} & finds out at run time whether the engine can be used & 35\\
+\code{vectors.h} & vector registers of float and double, and the operations on them & 126\\
+\code{tuning.h} & the numbers that choose between algorithms and limit sizes & 111\\
+\code{constants.h} & cosines and sines of the short transforms & 40\\
+\code{access.h} & how a butterfly reads its inputs, applies its twiddle factors and writes its outputs & 175\\
+\code{butterflies.h} & the complex butterflies, one source for each radix & 453\\
+\code{memory.h} & addresses at a distance in bytes, and scratch memory & 135\\
+\code{roots.h} & roots of unity and tables of them & 204\\
+\code{passes.h} & the passes over one line, and over several lines in lock step & 382\\
+\code{complex\_plan.h} & complex transforms by passes: one line, a long line as a matrix, or lines in lock step & 511\\
+\code{bluestein.h} & Bluestein's algorithm, for lengths with a large prime factor & 179\\
+\code{prime.h} & short prime lengths by the sums of the definition & 203\\
+\code{complex\_line.h} & a complex line of any length, by the cheapest algorithm & 75\\
+\code{real\_even.h} & real transforms of even length & 366\\
+\code{real\_odd.h} & real transforms of odd length & 555\\
+\code{transforms.h} & what the classes pocketfft\_c and pocketfft\_r use & 367\\
+\code{arrays.h} & the lines of an array: which ones together, by which thread, from where to where & 363\\
+\code{nd\_complex.h} & complex transforms, and transforms between real and complex numbers, along one axis of an array & 137\\
+\code{nd\_real.h} & transforms with real results along one axis: cosine, sine, Hartley, FFTPACK's order & 393\\
+\code{entry.h} & entry points for pocketfft\_hdronly.h & 125\\
+\bottomrule
+\end{tabular}

@@ -1,54 +1,90 @@
-\needspace{12\baselineskip}
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
 \section{Background}\label{sec:background}
 
-\subsection{The mixed-radix FFT in pocketfft}\label{sec:bg-fft}
+\subsection{How a mixed-radix FFT works}\label{sec:fft}
 
-For $x_0,\dots,x_{n-1}$ the transform is $X_k=\sum_j x_j\,e^{\mp2\pi\mathrm{i}\,jk/n}$. pocketfft uses FFTPACK's
-Cooley--Tukey formulation: the length is factorised as $n=\prod_k ip_k$ and the transform runs one \emph{pass} per factor.
-The complex plan \code{cfftp} takes factors 8 first, then 4, at most one 2 (moved to the front), then odd divisors and a
-remaining prime -- for example $4096=8\cdot8\cdot8\cdot8$, $1000=8\cdot5^3$, $44{,}100=4\cdot3^2\cdot5^2\cdot7^2$,
-$4199=13\cdot17\cdot19$; the real plan \code{rfftp} does the same with 4 instead of 8. A pass of radix $ip$ works on
-$l_1$ groups of \code{ido} elements, $n=ip\cdot l_1\cdot\mathtt{ido}$; \code{ido} shrinks from pass to pass to 1. With
-$\mathrm{CC}(i,j,k)=\mathtt{cc}[i+\mathtt{ido}(j+ip\,k)]$ and $\mathrm{CH}(i,k,j)=\mathtt{ch}[i+\mathtt{ido}(k+l_1 j)]$, a
-butterfly reads $ip$ inputs \code{ido} apart, combines them with a DFT of size $ip$, and writes $ip$ outputs
-$\mathtt{ido}\cdot l_1$ apart, multiplying output $x{+}1$ by a twiddle $\mathrm{WA}(x,i)$ (\figref{fig:passgeom}).
-pocketfft has dedicated passes for 2, 3, 4, 5, 7, 8 and 11 and a generic pass for every other prime.
+The discrete Fourier transform of $x_0,\dots,x_{n-1}$ is
+\[X_k=\sum_{j=0}^{n-1}x_j\,e^{-2\pi\mathrm{i}\,jk/n},\qquad 0\le k<n .\] Evaluated like this, it
+takes $n^2$ complex multiplications. An FFT splits $n$ into factors and works in \emph{passes}, one
+for each factor. A pass of \emph{radix} $p$ consists of $n/p$ \emph{butterflies}. Each takes $p$
+numbers, its \emph{legs}, calculates their short transform, and multiplies the results by
+\emph{twiddle factors}, roots of unity that depend on the position. The work falls to the order of
+$n\log n$. \figref{fig:passes} shows both passes for $12=4\cdot3$ points.
 
 \begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{passgeom}}
-\caption{FFTPACK pass geometry for $ip=4$, $l_1=2$, $\mathtt{ido}=3$. One butterfly $(i{=}1,k{=}1)$ is outlined: its
-inputs are \code{ido}\,=\,3 elements apart in \code{cc}, its outputs $\mathtt{ido}\cdot l_1=6$ apart in \code{ch}.
-Consecutive $i$ of the same $(j,k)$ are adjacent in both arrays -- the property ``mode A'' exploits
-(\secref{sec:loops}).}\label{fig:passgeom}
+\diagram{passes}
+\caption{Two passes transform $12=4\cdot3$ points; one butterfly of each pass is drawn. Numbers of
+one colour are the same leg of all butterflies of a pass, and they share a vector register. The
+first pass stores its results four elements apart. From the second pass on, all loads and stores are
+of neighbours, and the result comes out in natural order.}\label{fig:passes}
 \end{figure}
 
-\paragraph{Real transforms} \code{rfftp} works in place on FFTPACK's half-complex layout $r_0,r_1,i_1,r_2,i_2,\dots$.
-Inside a real pass element 0 of each column is real, element $\mathtt{ido}-1$ (even \code{ido}) is the Nyquist term,
-and the others form pairs $(i{-}1,i)$ with mirror pairs $(ic{-}1,ic)$, $ic=\mathtt{ido}-i$, that run \emph{backwards} in
-memory as $i$ grows. The public \code{r2c}/\code{c2r} repack between this layout and interleaved complex numbers.
+Two properties of this scheme decide about vector code. The butterflies of a pass do not depend on
+each other. So a vector register can hold the same leg of several butterflies, one in each
+\emph{lane}. And every pass reads and writes all $n$ numbers: a line that does not fit the cache
+crosses the memory bus in every pass.
 
-\paragraph{Plans, twiddles and Bluestein} \code{pocketfft\_c<T0>} holds a \code{cfftp} or, when the largest prime factor
-is large, an \code{fftblue}: Bluestein's algorithm turns the transform into a convolution of the 11-smooth length
-$n_2=$\,\code{good\_size\_cmplx}$(2n-1)$ -- three element-wise chirp multiplications and two FFTs of length $n_2$. The
-plan constructor computes the twiddles $e^{2\pi\mathrm{i}\,\mathrm{idx}/N}$ from two tables (\code{sincos\_2pibyn}).
-\code{get\_plan} caches \code{POCKETFFT\_CACHE\_SIZE} plans, 0 by default, so in NumPy and PyTorch every call recomputes
-them.
+pocketfft has butterflies for the radices 2, 3, 4, 5, 7, 8 and 11 and a general one for other odd
+numbers. A large prime number has no small factors; \secref{sec:primes} shows what the engine does
+then.
 
-\subsection{RISC-V Vector 1.0 in brief}
+\subsection{RISC-V Vector in brief}\label{sec:rvv}
 
-Each of the 32 vector registers has \vlen{} bits, a property of the core: 128 on the XuanTie C920v2 (SG2044), 256 on
-the SpacemiT X60/X100, 512 on SiFive X280, 1024 on the K3's AI cores. Software chooses the element width SEW and a
-register-group multiplier LMUL and asks for an active length with \code{vl = vsetvl(remaining)}, at most
-$\vlen/\mathrm{SEW}\cdot\mathrm{LMUL}$ (\figref{fig:rvvregs}); a loop written this way never mentions \vlen{}, and one
-binary uses all lanes of any core. Segment loads with nf\,=\,2 (\code{vlseg2e64}) de-interleave complex numbers into a
-register of real parts and one of imaginary parts in one instruction; strided (\code{vlsseg2e64}) and indexed
-(\code{vluxseg2ei64}) forms exist. A compiler emits vector instructions only where the target includes V -- normally
-decided per translation unit by \code{-march}, but GCC\,$\ge$\,14 and clang\,$\ge$\,19 also accept
-\code{target("arch=+v")} on single functions that use the intrinsics.
+A processor with the vector extension (RVV 1.0, or V) has 32 vector registers of \vlen{} bits.
+\vlen{} is a property of the processor: 128 on the SG2044, 256 on the SpacemiT K1 and in the main
+cores of the K3. A program asks \code{vsetvl} for a number of elements and learns how many the next
+instructions will process. A loop of this kind runs with any register length (\figref{fig:rvv}).
+Registers can be used in groups of two, four or eight (\lmul{}), which saves instructions but leaves
+fewer registers.
 
 \begin{figure}[!htbp]\centering
-\resizebox{\textwidth}{!}{\diagram{rvvregs}}
-\caption{The RVV programming model used throughout the backend: (a) elements per register depend on SEW, (b) LMUL groups
-registers so that one instruction covers LMUL registers, at the price of fewer operands, (c) strip-mining with
-\code{vsetvl} makes loops independent of \vlen{}.}\label{fig:rvvregs}
+\diagram{rvv}
+\caption{One program serves every register length, because each turn of a loop asks how many
+elements it may process. (a) The number of lanes depends on the width of the elements. (b) An
+instruction can use a group of registers as one operand. (c) The last turn of a loop simply
+processes fewer elements.}\label{fig:rvv}
 \end{figure}
+
+Beside plain loads of consecutive elements there are \emph{strided} loads for elements at a constant
+distance, and \emph{segment} loads. A segment load with two fields reads interleaved complex numbers
+and puts the real and the imaginary parts into two registers.
+
+Most Linux distributions compile their packages for \code{rv64gc}, which does not contain V. GCC~14
+and clang~19 accept vector instructions in single functions of such a program if these carry an
+attribute. \secref{sec:dispatch} makes use of that.
+
+\subsection{What instructions and memory cost}\label{sec:costs}
+
+An instruction is not a unit of time. rvv-bench~\cite{rvvbench} publishes how many cycles each
+vector instruction takes on various processors. This report uses its numbers for four cores
+(\tabref{tab:cores}). \figref{fig:costs} shows the instructions that matter for complex numbers. A
+segment load does the work of two plain loads, so whoever counts instructions prefers it. But on
+three of the four cores it takes \segmentLoadLow{} to \segmentLoadHigh{} times as long as these two
+loads, and a segment store takes up to \segmentStoreHigh{} times as long as two plain stores.
+Permutations are as uneven: \code{vrgather} on one register takes from \gatherLow{} to \gatherHigh{}
+cycles.
+
+\begin{figure}[!htbp]\centering
+\plot{instruction_costs}
+\caption{One segment instruction replaces two plain ones, but on most cores it takes longer than
+both together. Strided accesses cost \stridedLow{} to \stridedHigh{} times as much as plain ones.
+Measured cycles per instruction in a steady stream of them, for one register of 64-bit elements
+(segment accesses: two registers).}\label{fig:costs}
+\src{\file{plugins/costs/*.tsv}, from rvv-bench~\cite{rvvbench}}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{The four cores of the estimates. The costs of vector instructions are measured, those of
+scalar instructions (cycles of an integer, a memory, a floating-point and a branch instruction) are
+assumptions, and so are the caches of the P870, of which no board is on sale.}\label{tab:cores}
+\tabin{cores}
+\end{table}
+
+Memory counts as much. In a timing simulation of a simple core without a prefetcher
+(\secref{sec:memory}), the scalar code takes \waitShort{} cycles per point for a line of 1,024
+points and \waitLong{} for 262,144 points, although it executes only \waitInstructions{} more
+instructions per point. The rest is waiting for memory.
+
+Both observations shape the engine: it uses few segment and strided accesses and no permutations,
+and it goes to main memory as seldom as possible.

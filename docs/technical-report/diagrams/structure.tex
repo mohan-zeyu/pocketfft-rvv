@@ -1,0 +1,41 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% The layers of the engine. The files behind them are in the generated table of the appendix.
+\begin{tikzpicture}[x=1cm,y=1cm,
+  layer/.style={newbox,anchor=north west,align=left,inner sep=4pt,minimum height=0.95cm},
+  up/.style={oldbox,anchor=north west,align=left,inner sep=4pt,minimum height=0.95cm}]
+\node[panel] at (0,0.4) {pocketfft (upstream)};
+\node[panel] at (5.0,0.4) {the engine};
+\node[up,minimum width=3.9cm,text width=3.6cm] (public) at (0,0)
+  {public functions for arrays\\[-1pt]{\smallsans \code{c2c}, \code{r2c}, \code{c2r}, \code{dct},
+    \code{dst}, \dots}};
+\node[up,minimum width=3.9cm,text width=3.6cm] (plans) at (0,-1.15)
+  {plan classes\\[-1pt]{\smallsans NumPy calls them directly, too}};
+\node[layer,minimum width=11.4cm,text width=11.1cm] (arrays) at (5.0,0)
+  {\textbf{Arrays}\\[-1pt]{\smallsans which lines to transform together, by which thread,
+    from where to where}};
+\node[layer,minimum width=11.4cm,text width=11.1cm] (lines) at (5.0,-1.15)
+  {\textbf{Lines}\\[-1pt]{\smallsans real transforms made of complex ones; for a complex line the
+    cheapest of three ways}};
+\foreach \i/\width/\name/\text in {
+  0/4.4/Passes/{small factors; long lines as a matrix},
+  4.55/2.85/Sums/{short prime lengths},
+  7.55/3.85/Convolution/{lengths with other large primes}}
+  \node[layer,minimum width=\width cm,text width=\width cm-0.3cm] at (5.0+\i,-2.3)
+    {\textbf{\name}\\[-1pt]{\smallsans \text}};
+\foreach \i/\width/\name/\text in {
+  0/3.3/Loops/{which lane does what},
+  3.45/3.95/Butterflies/{arithmetic, one source per radix},
+  7.55/3.85/Access/{numbers and twiddle factors}}
+  \node[layer,minimum width=\width cm,text width=\width cm-0.3cm] at (5.0+\i,-3.45)
+    {\textbf{\name}\\[-1pt]{\smallsans \text}};
+\node[layer,fill=white,minimum width=16.4cm,text width=16.1cm] at (0,-4.6)
+  {\textbf{Foundation}\\[-1pt]{\smallsans vector registers; sines and cosines; scratch memory; the
+    choice between engine and scalar code; all numbers that choose an algorithm}};
+\draw[newflow] (public) -- node[lab,above] {hooks} (arrays);
+\draw[newflow] (plans) -- node[lab,above] {hooks} (lines);
+\node[lab,align=left,anchor=north west,text width=4.4cm] at (0,-2.45)
+  {Each layer uses only what is below it.\\[3pt]Without vectors, and for \code{long double}, the
+   hooks do nothing, and upstream's code runs.};
+\end{tikzpicture}

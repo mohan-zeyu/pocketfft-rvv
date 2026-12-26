@@ -1,27 +1,32 @@
-# Technical report (LaTeX)
+# Technical report
 
-`main.pdf` is the technical report of pocketfft-RVV, the RISC-V Vector backend of the pocketfft FFT used by NumPy,
-PyTorch and ITK: problem, design, verification, performance (QEMU instruction counts), integration (including
-Ubuntu's NumPy rebuilt on the header), hardware protocol, limitations and the development steps. 30 pages,
-34 figures (13 matplotlib plots, 21 TikZ diagrams), 8 tables. It draws on the documents in `docs/` and on the result
-files in `results/`.
+[main.pdf](main.pdf) explains the RISC-V Vector engine for pocketfft: what it does and why it is
+built that way, how it was checked, how fast it is by estimate, how to use it, and what is not
+known. It is for readers who know programming, but neither FFTs nor RISC-V vectors in depth.
 
-It is styled as a sibling of the gf-complete RVV technical report (same fonts, palette, title page, headers, boxes,
-captions and table style; `style.tex` and `tools/style.py` were adapted from that report, not shared with it).
+## Build
 
-Build from this directory:
+`make report` at the top of the repository, or `make` here, writes `tables/`, `figures/` and
+`main.pdf`. It needs XeLaTeX, latexmk, four fonts, and Python 3.12 with matplotlib and fontTools
+(tried with versions 3.11 and 4.69). The packages of Ubuntu 24.04:
 
 ```bash
-python3 tools/make_figures.py      # results/* -> figures/*.pdf (matplotlib; PREVIEW=<dir> also writes PNGs)
-python3 tools/make_tables.py       # results/* -> tables/t_lengths_kernel.tex and tables/numbers.tex (macros used in the text)
-latexmk -xelatex main.tex          # needs TeX Live with XeLaTeX, siunitx, tcolorbox; fonts TeX Gyre Pagella (+Math), Inter, Inconsolata
+sudo apt-get install latexmk texlive-xetex texlive-latex-extra texlive-pictures fonts-inter \
+  fonts-inconsolata fonts-texgyre fonts-texgyre-math python3-matplotlib python3-fonttools
 ```
 
-Layout: `main.tex` + `style.tex`; `sections/` (one file per chapter); `diagrams/` (TikZ); `figures/` (generated
-plots); `tables/` (generated LaTeX); `tools/` (generators; `data.py` is the access layer to the raw files and mirrors
-pocketfft's factorisation for the pass counts of one plot).
+## Where the numbers come from
 
-Every number in a plot or generated table is read from a file under `../../results/`. Numbers quoted from a repository
-document cite that document. The compilers behind each number are named in the performance chapter's method box and
-in the captions: clang 19.1.1 / GCC 14.2.0 and clang 23.1.6 / GCC 15.3. Requires Python 3 with matplotlib, numpy and
-fontTools (Inter is converted once to TrueType outlines in `tools/.fontcache/`, as in the gf-complete report).
+No measured number is typed into the text. After new measurements, build the report, look at its
+pages, and commit all that has changed.
+
+* `tools/make_tables.py` reads `results/`, `plugins/` and the source of the engine. It writes the
+  tables and `tables/numbers.tex`, which has a macro for every number in the text. It also checks
+  what the text says in words, such as "on every core", and stops if the results do not support it.
+* `make check` fails if `tables/` is out of date, if no text uses a macro, or if the text names a
+  file that does not exist. It needs nothing but Python.
+* `tools/make_figures.py` draws the plots. The diagrams are TikZ code in `diagrams/`.
+* `tools/results.py` alone knows the names and columns of the result files.
+
+`style.tex` and `tools/style.py` have the fonts and colours. The report on erasure coding
+(gf-complete-rvv) looks the same.
