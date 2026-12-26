@@ -18,8 +18,8 @@ RISCV64 := numpy rows arrays rounding fftw inlining code-size compilers
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help check check-riscv64 check-other-architectures check-files check-all bench tables dist \
-  extension lint format clean
+.PHONY: help check check-riscv64 check-other-architectures check-files check-all bench tables report \
+  dist extension lint format clean
 
 help: ## this list
 	@echo "make <target> [JOBS=n] [UPDATE=1]"
@@ -34,10 +34,12 @@ check-riscv64: ## the part of `make check` for riscv64 with an emulator
 check-other-architectures: ## the part of `make check` for x86-64 and AArch64
 	$(CHECK) --quick other-architectures
 
-check-files: ## the driver of the checks, dist/, the tables in the documents
+check-files: ## the driver of the checks, dist/, the numbers in the documents, shared files
 	$(CHECK) driver
 	scripts/make_single_header.py --check
 	docs/gen_tables.py --check
+	docs/technical-report/tools/make_tables.py --check
+	cd plugins && sha256sum --check --quiet SHA256SUMS
 
 check-all: check-files ## the complete checks (hours)
 	scripts/fetch_fftw.py
@@ -51,6 +53,9 @@ bench: ## estimated cycles, instructions and size of the code (an hour; QEMU wit
 
 tables: ## write the tables in the documents from results/
 	docs/gen_tables.py
+
+report: ## write the technical report from results/ (matplotlib, XeLaTeX)
+	$(MAKE) -C docs/technical-report
 
 dist: ## write dist/: the library in one file, and as a patch for upstream's
 	scripts/make_single_header.py
