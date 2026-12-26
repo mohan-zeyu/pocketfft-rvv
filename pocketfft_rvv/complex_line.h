@@ -54,7 +54,11 @@ class complex_line_plan
     }
 
   public:
-  // The plan for length 0 is empty.
+  // An empty plan. Even a CPU without V can make it: none of the constructors that run for it asks
+  // for the length of a vector register.
+  complex_line_plan() : how(by_passes), distance(0) {}
+
+  // The plan for length 0 is empty, too.
   explicit complex_line_plan(size_t n) : complex_line_plan(radices(n)) {}
 
   // Bluestein's algorithm with a convolution of this length or, if that is 0, passes

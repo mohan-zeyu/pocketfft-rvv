@@ -31,7 +31,10 @@ class complex_transform<T0, true>
     }
 
   public:
-  explicit complex_transform(size_t length) : n(length), line(enabled() ? n : 0) {}
+  explicit complex_transform(size_t length)
+      : n(length), line(enabled() ? complex_line_plan<T0>(n) : complex_line_plan<T0>())
+    {
+    }
 
   // False: pocketfft_c has to use its scalar code, and nothing else here may be called.
   bool available() const { return !line.empty(); }
