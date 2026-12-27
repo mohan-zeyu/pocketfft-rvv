@@ -1,0 +1,8 @@
+module,cpu,passed,failed,errors,skipped,xfailed,failed_tests
+distro,novec,6775,0,0,0,1,
+norvv,novec,6775,0,0,0,1,
+rvv,novec,6775,0,0,0,1,
+rvv,vlen128,6773,2,0,0,1,test_real_transforms.py::test_definition[13-3-float32] ::TestSTFT::test_roundtrip_scaling
+rvv,vlen256,6773,2,0,0,1,test_real_transforms.py::test_definition[13-3-float32] ::TestSTFT::test_roundtrip_scaling
+rvv,vlen512,6773,2,0,0,1,test_real_transforms.py::test_definition[13-3-float32] ::TestSTFT::test_roundtrip_scaling
+rvv,vlen1024,6773,2,0,0,1,test_real_transforms.py::test_definition[13-3-float32] ::TestSTFT::test_roundtrip_scaling

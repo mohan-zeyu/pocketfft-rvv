@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# In which situations tests/run.py runs the test programs that need an emulator. One line for each
+# check, program and build:
+#
+#   program   tests/<program>.cpp
+#   build     compiler and mode (scripts/toolchain.py). dispatch: compiled without V, the choice is
+#             at run time, as in the packages of Linux distributions. whole: compiled with V.
+#             scalar: upstream's code without the engine
+#   quick     processors of a quick run: bits of a vector register, or noV for a processor without
+#             V, where a vector instruction ends the program. Both compilers have a line for it,
+#             because GCC may remove an instruction that clang keeps when nothing uses its result
+#   more      processors that only a complete run has
+#   special   what else is different:
+#               all-ones      the processor writes ones into all elements that it may overwrite:
+#                             those behind the end of a vector and those that are masked off
+#               half-vl       vsetvl gives half of the elements that are left where it may do so
+#               switched-off  POCKETFFT_DISABLE_RVV is set
+#               guard-after   every heap block ends where an inaccessible page begins
+#               guard-before  every heap block begins where an inaccessible page ends
+
+# check     program         build           quick             more                   special
+
+numpy       dump            gcc-dispatch    128,256,1024,noV  512                    -
+numpy       dump            clang-dispatch  256,512,noV       128,1024               -
+numpy       dump            clang-dispatch  256               -                      switched-off
+numpy       dump            gcc-whole       256               -                      -
+numpy       dump            clang-whole     256               -                      -
+numpy       dump            gcc-scalar      -                 noV                    -
+numpy       dump            clang-dispatch  128               512                    guard-after
+numpy       dump            clang-dispatch  128               512                    guard-before
+numpy       dump            gcc-dispatch    256               1024                   guard-after
+numpy       dump            gcc-dispatch    256               1024                   guard-before
+
+rows        dump            gcc-scalar      noV               -                      -
+rows        dump            gcc-dispatch    128,256,512       -                      -
+rows        dump            gcc-whole       256               -                      -
+rows        dump            clang-scalar    noV               -                      -
+rows        dump            clang-dispatch  128,256,512       -                      -
+rows        dump            clang-whole     256               -                      -
+
+arrays      nd_check        clang-whole     256,1024          128,512                -
+arrays      nd_check        clang-whole     256               -                      all-ones
+arrays      nd_check        clang-whole     256               -                      half-vl
+arrays      nd_check        gcc-dispatch    128,512,noV       256,1024               -
+arrays      nd_check        gcc-dispatch    256               -                      all-ones
+arrays      nd_check        gcc-dispatch    256               -                      half-vl
+arrays      nd_check        clang-dispatch  noV               128,256,512,1024       -
+arrays      nd_check        gcc-whole       -                 128,256,512,1024       -
+arrays      nd_check        clang-dispatch  256               -                      guard-after
+arrays      nd_check        clang-dispatch  256               -                      guard-before
+arrays      nd_check        gcc-dispatch    -                 128                    guard-after
+arrays      nd_check        gcc-dispatch    -                 128                    guard-before
+arrays      long_check      clang-whole     256,1024          128,512                -
+arrays      long_check      clang-whole     -                 128                    all-ones
+arrays      long_check      clang-whole     -                 1024                   half-vl
+arrays      long_check      gcc-dispatch    128,512           256,1024               -
+arrays      long_check      gcc-dispatch    -                 128                    all-ones
+arrays      long_check      gcc-dispatch    -                 1024                   half-vl
+arrays      long_check      clang-dispatch  256               -                      guard-after
+arrays      long_check      clang-dispatch  -                 256                    guard-before
+arrays      long_check      gcc-dispatch    -                 128                    guard-after
+arrays      long_check      gcc-dispatch    -                 128                    guard-before
+arrays      uses_check      clang-whole     256               128,1024               -
+arrays      uses_check      gcc-dispatch    256               128,1024,noV           -
+arrays      uses_check      clang-dispatch  -                 128,256,1024,noV       -
+arrays      uses_check      gcc-whole       -                 128,256,1024           -
+arrays      lifetime_check  clang-dispatch  256               128,1024,noV           guard-after
+arrays      lifetime_check  gcc-dispatch    -                 128,256,1024,noV       guard-after
+arrays      v071_check      gcc-dispatch    noV               -                      -
+arrays      v071_check      clang-dispatch  noV               -                      -
+
+rounding    rounding_check  gcc-dispatch    256               128                    -
+rounding    rounding_check  clang-whole     -                 512                    -
+rounding    rounding_check  gcc-scalar      -                 noV                    -
+
+fftw        fftw_check      gcc-scalar      -                 noV                    -
+fftw        fftw_check      clang-whole     256               128,512,1024           -
+fftw        fftw_check      gcc-whole       -                 128,256,512,1024       -
+fftw        fftw_check      clang-dispatch  -                 128,256,512,1024,noV   -
+fftw        fftw_check      gcc-dispatch    128,1024          256,512,noV            -

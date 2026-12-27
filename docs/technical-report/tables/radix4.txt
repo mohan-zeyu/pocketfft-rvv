@@ -1,0 +1,19 @@
+struct radix4
+  {
+  static constexpr size_t ip = 4, lmul = 2;
+
+  template<typename IO>
+  POCKETFFT_RVV_INLINE void run(const IO &io) const
+    {
+    using R = typename IO::R;
+    using vec = typename R::vec;
+    const size_t vl = io.vl;
+    vec pr, pi, qr, qi, sr, si, tr, ti;
+    io.read_pair(0, 2, pr, pi, qr, qi);
+    io.read_pair(1, 3, sr, si, tr, ti);
+    io.write_first(R::add(pr, sr, vl), R::add(pi, si, vl));
+    io.write(1, R::add(qr, ti, vl), R::sub(qi, tr, vl));  // q - i*t
+    io.write(2, R::sub(pr, sr, vl), R::sub(pi, si, vl));
+    io.write(3, R::sub(qr, ti, vl), R::add(qi, tr, vl));  // q + i*t
+    }
+  };

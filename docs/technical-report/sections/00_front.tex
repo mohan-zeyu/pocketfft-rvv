@@ -1,0 +1,135 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+%
+% Title page with abstract, results at a glance, contents and the words of this report.
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay,shift={(current page.north west)},
+  every node/.style={anchor=north west,inner sep=0pt,align=left}]
+  \fill[rvnavy] (0,0) rectangle (\paperwidth,-9.6);
+  \fill[rvblue] (0,0) rectangle (0.32,-9.6);
+  % a spectrum, and above it the lanes of a loop whose last turn is shorter
+  \foreach \i/\h in {0/0.9,1/1.6,2/0.7,3/2.1,4/1.2,5/2.6,6/0.8,7/1.9,8/0.6,9/2.3,
+      10/1.3,11/0.9,12/1.8,13/1.1,14/1.5}
+    \fill[white,opacity=0.13] (13.4+0.405*\i,-9.6) rectangle +(0.3,\h);
+  \foreach \i in {0,...,14}{
+    \pgfmathsetmacro\op{\i<4 ? 0.5 : (\i<8 ? 0.34 : (\i<12 ? 0.22 : 0.12))}
+    \fill[white,opacity=\op] (13.4+0.405*\i,-6.35) rectangle +(0.3,0.3);}
+  \node[text=rvlightblue,font=\sffamily\small\bfseries] at (2.25,-2)
+    {RISC-V VECTOR 1.0 \,$\cdot$\, FAST FOURIER TRANSFORM \,$\cdot$\, TECHNICAL REPORT};
+  \node at (2.25,-2.9)
+    {{\sffamily\color{white}\fontsize{34}{38}\selectfont\bfseries pocketfft\enspace}%
+     {\sffamily\colorbox{rvblue}{\color{white}\fontsize{30}{34}\selectfont\bfseries RVV}}};
+  \node[text=white,font=\sffamily\large,text width=10.6cm] at (2.25,-4.75)
+    {Vector code for the FFT inside NumPy, SciPy\\and PyTorch on RISC-V};
+  \node[text=rvlightblue,font=\sffamily\footnotesize] at (2.25,-6.55)
+    {one program with and without vectors \quad$\cdot$\quad registers of any length
+     \quad$\cdot$\quad no caller changes};
+  \node[text=rvlightblue,font=\smallsans] at (2.25,-7.6)
+    {version \engineVersion{} of the engine, on pocketfft revision 4d865cb $\cdot$ December 2026\\
+     compilers GCC \gccVersion{} and clang \clangVersion{} $\cdot$ emulator QEMU 11.1.3};
+\end{tikzpicture}
+\vspace*{8.2cm}
+
+\begin{keybox}[Abstract]
+pocketfft is the fast Fourier transform inside NumPy, SciPy (up to version 1.17), ITK, and
+PyTorch on processors without Intel's MKL. On RISC-V it runs scalar code; only the newest version
+lets the compiler make vector code, for several lines at once. This report describes an engine for
+pocketfft that uses the RISC-V Vector extension. It transforms single lines, columns, images, real
+data, cosine transforms and lengths with large prime factors with vector registers of any length.
+The interface stays the same, and one program runs on processors with and without vectors.
+
+Estimated from the published costs of instructions on four cores, calls of \code{numpy.fft} are
+\numpyLow{} to \numpyHigh{} times as fast as with the scalar code, calls of \code{torch.fft}
+\torchLow{} to \torchHigh{} times and calls of \code{scipy.fft} \scipyLow{} to \scipyHigh{} times
+(geometric means over all calls that were estimated, lowest and highest core). For long lines and
+columns, a timing simulation with caches and DRAM gives factors of \simulatedLow{} to
+\simulatedHigh{}. The results agree with NumPy and FFTW to rounding, with registers of 128 to 1,024
+bits: the largest error against FFTW is \fftwDouble{} in double and \fftwFloat{} in single
+precision. The engine also works inside the NumPy, SciPy and PyTorch packages of Ubuntu.
+
+No RISC-V board was available, so all speeds are estimates. One command measures the same calls on a
+board.
+\end{keybox}
+\newpage
+
+% ---- results ----
+\section*{Results at a glance}
+\markboth{Results at a glance}{}
+\addcontentsline{toc}{section}{Results at a glance}
+\noindent
+\tile{\code{numpy.fft}}{\numpyLow--\numpyHigh\x}{as fast as the scalar code: means over all calls,
+  lowest and highest core}\hfill
+\tile{\code{torch.fft}}{\torchLow--\torchHigh\x}{as fast, mostly in single precision: images, frames
+  of sound, batches}\hfill
+\tile{\code{scipy.fft}}{\scipyLow--\scipyHigh\x}{as fast: cosine and sine transforms of rows and
+  images}\hfill
+\tile{Ubuntu's PyTorch, from Python}{\extensionLow--\extensionHigh\x}{as fast in six calls with the
+  extension that this work adds}
+
+\vspace{7pt}
+\noindent
+\tile{Columns of a large array}{\columnsLow--\columnsHigh\x}{as fast, simulated with caches and
+  DRAM: 1,024 \x\ 256 points, cores in order}\hfill
+\tile{One long line}{\longLineLow--\longLineHigh\x}{as fast, simulated: 65,536 points, cores in and
+  out of order}\hfill
+\tile{Largest error}{\fftwDoubleTile}{against FFTW in double precision; the scalar code has
+  \fftwScalarDouble}\hfill
+\tile{One program for}{128--1,024}{bits in a vector register, and for processors without vectors; it
+  chooses its code at run time}
+
+\vspace{2pt}
+\begin{figure}[!htbp]\centering
+\plot{typical_calls}
+\caption{In \typicalCalls{} typical calls the engine is \typicalLow{} to \typicalHigh{} times as
+fast as the scalar code, on every core. Each bar compares the estimated cycles of a whole call, with
+its plan and its copies; the line at 1\x\ is upstream's scalar code. NumPy and SciPy calls are in
+double precision, PyTorch calls in single precision. Compiler:
+clang~\clangVersion.}\label{fig:typical}
+\src{\file{results/cycles.csv}}
+\end{figure}
+
+\begin{caveat}[What these numbers are, and what they are not]
+\small
+\begin{itemize}
+\item \textbf{Speeds are estimates.} Every executed vector instruction is charged what it costs on
+  the core, by published measurements. Scalar instructions get assumed costs, and waiting for memory
+  is left out (\secref{sec:method}). The simulated numbers contain the waiting, but for generic
+  cores. Nothing has run on a RISC-V processor yet (\secref{sec:board}).
+\item \textbf{How much could they be off?} If the units of a core overlapped perfectly,
+  \code{numpy.fft} would gain \overlapNumpyLow{} to \overlapNumpyHigh{}. If scalar instructions cost
+  \scalarDiscount{} less than assumed, the engine would still be ahead in every mean, by
+  \discountedLow{} or more.
+\item \textbf{Not everything is faster.} Transforms of up to about 15 points whose plan exists
+  already take longer on some cores, and so do some small arrays (\secref{sec:slower}). And the code
+  grows: NumPy's FFT module becomes \moduleGrowth{} times as large (\secref{sec:size}).
+\item \textbf{Correctness is not an estimate.} The results were compared with NumPy, FFTW and the
+  scalar code (\secref{sec:verification}).
+\end{itemize}
+\end{caveat}
+\newpage
+
+% ---- contents and words ----
+\markboth{Contents}{}
+\setlength{\columnsep}{2em}
+\begin{multicols}{2}[\section*{Contents}]
+\small\setlength{\parskip}{0pt}
+\makeatletter\@starttoc{toc}\makeatother
+\end{multicols}
+
+\begin{rules}{Words of this report}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.3cm}>{\raggedright\arraybackslash}X@{}}
+line & the numbers of a one-dimensional transform, wherever they lie in memory\\
+plan & what depends only on the length of a transform: its tables of sines and cosines, and the way
+  it is calculated\\
+pass, radix & one step of a transform, and the factor of the length that it deals with\\
+butterfly, leg & the arithmetic of a pass: a short transform of a few numbers, its legs\\
+twiddle factor & a root of unity with which a leg is multiplied\\
+lane & one element of a vector register\\
+lock step & several lines are transformed together, each in a lane of its own\\
+interleaved & complex numbers with real and imaginary parts in turn; the opposite: separate arrays\\
+\vlen, \lmul & bits of a vector register, and the number of registers that an instruction uses as
+  one\\
+\end{tabularx}
+\end{rules}
+\newpage

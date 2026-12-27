@@ -1,0 +1,19 @@
+module,transform,type,lengths,above_1e-7,mean_error_1e-7,largest_error_1e-7,note
+scalar code,dct,1,1099,18,0.29,1.63,
+scalar code,dct,2,1099,20,0.33,1.74,
+scalar code,dct,3,1099,142,0.69,2.14,
+scalar code,dct,4,1099,214,0.77,2.33,
+scalar code,dst,1,1099,163,0.67,2.59,
+scalar code,dst,2,1099,224,0.74,4.08,
+scalar code,dst,3,1099,152,0.63,3.47,
+scalar code,dst,4,1099,104,0.57,2.47,
+scalar code,dst,3,1,0,0.72,0.72,n = 1024 only: error 0.72; error of FFTW's result 0.72; difference between the two 0.37
+engine,dct,1,1099,25,0.35,1.77,
+engine,dct,2,1099,22,0.34,1.53,
+engine,dct,3,1099,290,0.84,3.09,
+engine,dct,4,1099,363,0.90,3.55,
+engine,dst,1,1099,225,0.74,3.04,
+engine,dst,2,1099,269,0.82,4.63,
+engine,dst,3,1099,70,0.50,1.62,
+engine,dst,4,1099,175,0.65,2.79,
+engine,dst,3,1,1,0.75,0.75,n = 1024 only: error 0.75; error of FFTW's result 0.72; difference between the two 1.10

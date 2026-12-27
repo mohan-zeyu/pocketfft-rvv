@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# The calls that bench/cycles.py and bench/board.py measure. A line has a function of
+# bench/calls.cpp, its types, the axes that are transformed, and all shapes.
+
+# function   type          axes  shapes
+
+# the transform alone, with a plan that exists: products of small primes, and the primes 1009, 9973
+plan-c2c     double,float  0     16 64 256 1024 4096 16384 65536
+plan-c2c     double        0     3 5 8 11 60 1000 1001 1009 4410 9973 262144
+plan-r2c     double,float  0     64 256 1024 4096 65536
+plan-r2c     double        0     5 9 15 225 1001 1155 44100
+plan-c2r     double,float  0     64 256 1024 4096 65536
+
+# numpy.fft: one line, few and many short lines, rows, columns, an axis in the middle
+numpy-fft    double        1     1,1 1,8 1,13 1,16 1,17 1,61 1,64 1,127 1,251 1,256 1,1024 1,4096 1,65536
+numpy-fft    double        1     4,8 4,12 4,16 8,4 8,8 8,15 8,17 16,16 100,1 100,17 1000,8 1000,16
+numpy-fft    double        1     64,1000 64,1024 100,64,3
+numpy-fft    double        0     1024,64 1024,256
+numpy-fft    float         1     64,1024
+numpy-ifft   double        1     64,1024
+numpy-rfft   double        1     1,16 1,26 1,29 1,34 1,37 1,61 1,64 1,151 1,225 1,961 1,1024 1,4096
+numpy-rfft   double        1     8,12 100,2 1000,16 32,2048
+numpy-rfft   double        0     1024,64
+numpy-rfft   float         1     1,1763
+numpy-irfft  double        1     1,26 1,37 1,1024 1000,16 32,2048
+
+# torch.fft and torch.stft: frames of sound, images, layers of neural networks
+torch-c2c    float         1     2,512,96 64,1155
+torch-c2c    float         0,1   256,256
+torch-c2c    float         1,2   8,16,16,64
+torch-r2c    float         1     64,1024 128,400
+torch-r2c    float         0     225,2 1000,2
+torch-r2c    float         1,2   64,8,8 4,14,14,384
+torch-r2c    float         2,3   64,3,32,32 4,32,64,64
+torch-r2c    double        0     100,3 225,2
+torch-c2r    float         1,2   4,14,14,384
+torch-c2r    float         2,3   4,32,64,64
+torch-istft  float         1     64,1024 256,400
+
+# scipy.fft and scipy.fftpack: cosine and sine transforms of lines, images and blocks of 8 x 8
+dct1         double        1     100,8 100,16
+dct2         double        0,1   8,8 256,256
+dct2         double        1,2   512,8,8
+dct2         double        0     200,3
+dct2         float         1     100,40
+dct3         double        0,1   256,256
+dct4         double        1     64,256 100,8 100,16
+dct4         float         1     9,129
+dst1         double        0,1   127,127
+dst2         double        1     64,256
+fftpack      double        1     64,256
+fftpack      float         1     12,200

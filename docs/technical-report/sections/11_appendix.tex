@@ -1,0 +1,65 @@
+% SPDX-License-Identifier: BSD-3-Clause
+% Copyright (C) 2026 the pocketfft-rvv authors
+\section{Building and testing}\label{sec:building}
+
+\file{README.md} lists the packages for Ubuntu 24.04. The first \code{make check} also downloads the
+sources of FFTW.
+\begin{lstlisting}
+make check        # the checks that run on every change, in some minutes
+make check-all    # the same checks in their complete form, in about an hour
+make bench        # estimated cycles of all calls; needs QEMU with plugins
+make tables       # the tables of the documents from results/
+make report       # this report from results/
+\end{lstlisting}
+\code{make check-mistakes} plants the mistakes of \secref{sec:mistakes}. The projects' own tests
+(\secref{sec:projects}) take hours and have commands of their own, \code{run.py} in the directories of
+\file{scripts/distro/}.
+
+\section{Where the numbers come from}\label{sec:sources}
+
+Every measured number in this report comes from a file in the repository (\tabref{tab:sources}), and
+a script puts it into the text. The same script checks statements such as ``on every core'' against
+the files.
+
+\begin{table}[H]\centering\footnotesize
+\caption{The files behind the figures, tables and numbers. Those without a directory are in
+\file{results/}.}\label{tab:sources}
+\let\_\plainunderscore
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{tabular}{@{}L{5.3cm}L{6.3cm}L{4.1cm}@{}}
+\toprule
+file & content & used in\\
+\midrule
+\file{cycles.csv} & estimated cycles, instructions and memory traffic of \callsTotal{} calls &
+  Figures~\ref{fig:typical}, \ref{fig:calls}--\ref{fig:where}, \ref{fig:slower}
+  and~\ref{fig:history}, \tabref{tab:compilers}\\
+\file{previous\_version.csv} & the same of version 1.1, as means & \figref{fig:history}\\
+\file{plugins/costs/*.tsv} & published costs of vector instructions & \figref{fig:costs}\\
+\file{plugins/rvvcost.py} & assumptions about the four cores & \tabref{tab:cores}\\
+\file{gem5.csv}, \file{gem5\_matrix.csv}, \file{gem5\_width.csv} & timing simulation; widths of
+  strips and groups & \figref{fig:memory}, Sections~\ref{sec:long} and~\ref{sec:memory}\\
+\file{check\_arrays.csv}, \file{check\_numpy.csv}, \file{check\_rows.csv}, \file{check\_fftw.csv} &
+  cases and largest errors of the checks & \tabref{tab:checks}\\
+\file{check\_rounding.csv}, \file{scipy\_distro\_float.csv} & rounding errors &
+  \figref{fig:rounding}\\
+\file{*\_distro\_tests.csv}, \file{torch\_distro\_ops.csv} & the projects' own tests &
+  \tabref{tab:projects}\\
+\file{mistakes.csv} & planted mistakes & \secref{sec:mistakes}\\
+\file{torch\_distro\_cycles.csv} & calls from Python in Ubuntu's PyTorch & \figref{fig:pytorch}\\
+\file{instructions.csv}, \file{numpy\_distro\_counts.csv} & executed instructions &
+  Sections~\ref{sec:method} and~\ref{sec:ubuntu}\\
+\file{architectures.csv} & the same on x86-64, ARM and RISC-V & \figref{fig:architectures}\\
+\file{numpy\_distro\_builds.csv}, \file{code\_size.csv} & size of modules, and time to compile them
+  & \secref{sec:size}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\section{Files of the engine}\label{sec:files}
+
+\begin{table}[H]\centering\small
+\caption{The engine, in the order in which a program reads its files. All but the first are in
+\file{pocketfft\_rvv/}. The texts are the first lines of the files themselves.}\label{tab:files}
+\tabin{files}
+\end{table}

@@ -1,750 +1,953 @@
 #!/usr/bin/env python3
-"""gen_tables.py - regenerate the Markdown tables of docs/performance-report.md from the raw measurement files.
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+"""Write the tables of the documents from results/, and check the numbers in their text.
 
-    python3 docs/gen_tables.py            # rewrite the <!-- gen:NAME --> ... <!-- /gen --> blocks in place
-    python3 docs/gen_tables.py --print    # print every table to stdout
-    python3 docs/gen_tables.py --print --only final-summary,kernel
-    python3 docs/gen_tables.py --check    # exit 1 if the report is out of date
-
-Primary input (written by scripts/measure_all.sh, the final measurement matrix):
-
-  results/final_insns.csv   variant,compiler,cache,kind,type,n,vlen,insns_per_transform
-                            variant  = scalar-rv64gc (vlen "-") | rvv
-                            compiler = clang | gcc
-                            cache    = 0 (POCKETFFT_CACHE_SIZE=0, NumPy/PyTorch default) | 16 (plan reused)
-                            kind     = c2c | r2c | c2r (public API)  | x2c (kernel only: cached plan, in-place exec)
-                            type     = double | float;  n = transform length;  vlen = 128 | 256 | 512
-
-Older per-step files (kept for the optimisation history; used as fall-back when the CSV lacks a table):
-
-  results/kernel_insns.txt            variant n vlen128 vlen256 vlen512          kernel (x2c), double c2c fwd
-  results/api_nocache_insns_v3.txt    n scalar-gc rvv128 rvv256 rvv512           pocketfft::c2c, no plan cache (clang 23)
-  results/api_cache16_insns.txt       n scalar-gc rvv128 rvv256 rvv512           pocketfft::c2c, POCKETFFT_CACHE_SIZE=16 (clang 23)
-  results/api_nocache_insns.txt       n=.. rv64gc-scalar .. rvv64gcv-scalar .. rvv ..   VLEN 256, before twiddle vectorisation
-  results/api_nocache_insns_v2.txt    n=.. rv64gc-scalar .. rvv ..                       VLEN 256, after twiddle vectorisation
-  results/c2c_insns.txt               type n scalar rvv128 rvv256 rvv512 x128 x256 x512  first RVV version, GCC 15, no cache
-  results/c2c_insns_cache16.txt       variant n vlen128 vlen256 vlen512          early GCC-vs-clang / LMUL experiment (API, cache 16)
-  results/c2c_insns_v2.txt            variant kind n vlen128 vlen256 vlen512     split-store experiment (API c2c and kernel x2c)
-  results/xisa_insns.txt              ISA build n=1024 n=4096 n=65536            x86-64 / aarch64 counts (kernel measure)
-  results/real_*.txt, work-real/build/bench*_final_*.txt
-                                      build dir vlen insns_1 insns_11 per_transform   r2c / c2r before the final matrix
-  docs/data/*.txt                     bin kind type n vlen128 vlen256 vlen512    independent re-measurement at a fixed commit
-
-Every number is a dynamic instruction count per transform under qemu-riscv64 with the libinsn TCG plugin:
-(insns(11 reps) - insns(1 rep)) / 10; see docs/performance-report.md section 1.
+A table stands between <!-- gen:NAME --> and <!-- /gen -->; TABLES says which function makes it.
+A number in running text is a claim: CLAIMS calculates the words around it from results/, and the
+document has to contain them. After new measurements the tables follow by themselves; the claims
+that are wrong are listed and have to be corrected by hand. If a result file is missing or lacks
+something that a document needs, nothing is written.
 """
+
 import argparse
 import csv
-import glob
+import functools
 import math
-import os
 import re
+import statistics
 import sys
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from pathlib import Path
+from typing import NamedTuple
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "plugins"))
+import rvvcost  # noqa: E402
+
+CORES = {"x60": "X60", "c920v2": "C920v2", "x100": "X100", "p870": "P870"}
+TWO_CORES = ("x60", "c920v2")  # for the programs that are measured on two cores only
+CHECKS = ("numpy", "rows", "fftw", "arrays")  # those that compare results
+NUMBERS = ("double", "float")
+
+# ---- results/: only this part knows the columns of the files ---------------------------------
+
+# The programs in the column "code" of cycles.csv, gem5.csv and code_size.csv. WITH_V is upstream's
+# header compiled by clang with V, KEPT_PLANS the engine with the plans of the last 16 lengths.
+SCALAR, ENGINE, WITH_V, KEPT_PLANS = "scalar", "engine", "compiler", "engine, 16 plans"
+GCC_ENGINE = "GCC, engine"
+
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-RESULTS = os.path.join(ROOT, "results")
-DATA = os.path.join(ROOT, "docs", "data")
-REPORT = os.path.join(ROOT, "docs", "performance-report.md")
-FINAL = os.path.join(RESULTS, "final_insns.csv")
-VLENS = (128, 256, 512)
-COMP = {"clang": "clang 23", "gcc": "GCC 15.3"}
-KINDLABEL = {"c2c": "`pocketfft::c2c`", "r2c": "`pocketfft::r2c`", "c2r": "`pocketfft::c2r`",
-             "x2c": "kernel (`pocketfft_c<T>::exec`, cached plan, in place)"}
-CACHELABEL = {"0": "no plan cache (`POCKETFFT_CACHE_SIZE=0`, NumPy/PyTorch default)", "16": "plan reused (`POCKETFFT_CACHE_SIZE=16`)"}
-
-
-# ----------------------------------------------------------------------------------------- helpers
-def rel(path):
-    return os.path.relpath(path, ROOT)
-
-
-def read_rows(path):
-    rows = []
-    if not os.path.exists(path):
-        return rows
-    with open(path) as f:
-        for line in f:
-            line = line.split("#", 1)[0].strip()
-            if line:
-                rows.append(line.split())
-    return rows
-
-
-def num(tok):
-    try:
-        return int(str(tok).replace(",", ""))
-    except ValueError:
-        try:
-            return float(tok)
-        except ValueError:
-            return None
-
-
-def fi(v):
-    return "-" if v is None else f"{int(round(v)):,}"
-
-
-def fx(s, v):
-    return "-" if not s or not v else f"{s / v:.2f}x"
-
-
-def gmean(vals):
-    vals = [v for v in vals if v and v > 0]
-    return math.exp(sum(math.log(v) for v in vals) / len(vals)) if vals else None
-
-
-def table(headers, rows, align=None):
-    align = align or (["l"] + ["r"] * (len(headers) - 1))
-    out = ["| " + " | ".join(headers) + " |",
-           "|" + "|".join(":---" if a == "l" else "---:" for a in align) + "|"]
-    for r in rows:
-        out.append("| " + " | ".join(str(c) for c in r) + " |")
-    return "\n".join(out)
-
-
-def placeholder(what, path=None):
-    return f"[to be added: {what}" + (f" - expected in `{rel(path)}`]" if path else "]")
-
-
-def source(path):
-    return f"\nSource: `{rel(path)}`."
-
-
-# ------------------------------------------------------------------------------------ final CSV
-class Final:
-    """results/final_insns.csv -> scalar(compiler,cache,kind,type,n) and rvv(...) -> {vlen: insns}"""
-
-    def __init__(self, path=FINAL):
-        self.path = path
-        self.sc, self.rv, self.ok = {}, {}, False
-        if not os.path.exists(path):
-            return
-        with open(path, newline="") as f:
-            for r in csv.DictReader(f):
-                try:
-                    key = (r["compiler"].strip(), r["cache"].strip(), r["kind"].strip(), r["type"].strip(), int(r["n"]))
-                    v = num(r["insns_per_transform"])
-                except (KeyError, ValueError, AttributeError):
-                    continue
-                if v is None:
-                    continue
-                if "scalar" in r["variant"].strip():   # scalar-rv64gc / kernel-scalar-rv64gc
-                    self.sc[key] = v
-                else:
-                    vl = num(r["vlen"])
-                    if vl:
-                        self.rv.setdefault(key, {})[int(vl)] = v
-        self.ok = bool(self.rv)
-
-    def complete(self):
-        """True when scripts/measure_all.sh has finished (results/final_measure.log ends with DONE)"""
-        for log in glob.glob(os.path.join(RESULTS, "final_measure*.log")):
-            tail = open(log).read().strip().splitlines()
-            if tail and tail[-1].strip().upper().startswith("DONE"):
-                return True
-        return False
-
-    def keys(self, kind=None, cache=None, compiler=None, typ=None):
-        ks = set(self.sc) | set(self.rv)
-        return sorted(k for k in ks if (kind is None or k[2] == kind) and (cache is None or k[1] == cache)
-                      and (compiler is None or k[0] == compiler) and (typ is None or k[3] == typ))
-
-    def row(self, key):
-        sc = self.sc.get(key)
-        rv = self.rv.get(key, {})
-        return [fi(sc)] + [fi(rv.get(v)) for v in VLENS] + [fx(sc, rv.get(v)) for v in VLENS]
-
-    def status_note(self):
-        n = len(self.rv)
-        state = "complete" if self.complete() else "**measurement still running, table partial**"
-        return f"\nSource: `{rel(self.path)}` ({n} RVV rows, {state}; method: `scripts/measure_all.sh`)."
-
-
-def kind_cache_table(kind, cache, compilers=("clang", "gcc"), types=("double", "float")):
-    F = Final()
-    if not F.ok:
-        return placeholder(f"{kind} ({CACHELABEL.get(cache, cache)}) counts", FINAL)
-    out = []
-    for comp in compilers:
-        keys = [k for k in F.keys(kind=kind, compiler=comp) if (kind == "x2c" or k[1] == cache) and k[3] in types]
-        keys.sort(key=lambda k: (k[3] != "double", k[4]))
-        if not keys:
-            out.append(f"{COMP[comp]}: [to be added: {kind} cache={cache} rows not yet in `{rel(FINAL)}`]")
-            continue
-        rows = [[k[3], f"{k[4]:,}"] + F.row(k) for k in keys]
-        out.append(f"{COMP[comp]}" + (" (recommended toolchain)" if comp == "clang" else "") + "\n\n" +
-                   table(["type", "n", "scalar (rv64gc)", "RVV @128", "@256", "@512", "speed-up @128", "@256", "@512"], rows,
-                         ["l", "r"] + ["r"] * 7))
-    return "\n\n".join(out) + F.status_note()
-
-
-def t_final_summary():
-    F = Final()
-    if not F.ok:
-        return placeholder("summary of the final matrix", FINAL)
-    rows = []
-    combos = sorted({(k[2], k[1], k[3]) for k in F.keys()}, key=lambda c: (["x2c", "c2c", "r2c", "c2r"].index(c[0]) if c[0] in ("x2c", "c2c", "r2c", "c2r") else 9, c[1], c[2] != "double"))
-    for kind, cache, typ in combos:
-        row = [KINDLABEL.get(kind, kind).split(" (")[0], "-" if kind == "x2c" else ("no" if cache == "0" else "yes"), typ]
-        for comp in ("clang", "gcc"):
-            keys = F.keys(kind=kind, cache=cache, compiler=comp, typ=typ)
-            ns = [k[4] for k in keys]
-            row.append("n=" + ",".join(f"{n // 1024}k" if n >= 1024 and n % 1024 == 0 else str(n) for n in ns) if ns else "-")
-            for v in VLENS:
-                sp = [F.sc[k] / F.rv[k][v] for k in keys if k in F.sc and v in F.rv.get(k, {})]
-                row.append(f"{gmean(sp):.2f}x ({min(sp):.1f}-{max(sp):.1f})" if sp else "-")
-        rows.append(row)
-    hdr = ["kind", "plan cached", "type", "clang: sizes", "clang @128", "@256", "@512", "GCC: sizes", "GCC @128", "@256", "@512"]
-    return table(hdr, rows, ["l", "l", "l"] + ["r"] * 8) + F.status_note()
-
-
-def t_gcc_vs_clang():
-    F = Final()
-    if not F.ok:
-        return placeholder("GCC vs clang comparison", FINAL)
-    rows = []
-    for k in F.keys(compiler="clang"):
-        g = ("gcc",) + k[1:]
-        if g not in F.rv and g not in F.sc:
-            continue
-        rc, rg = F.rv.get(k, {}).get(256), F.rv.get(g, {}).get(256)
-        rows.append([KINDLABEL.get(k[2], k[2]).split(" (")[0], "-" if k[2] == "x2c" else k[1], k[3], f"{k[4]:,}",
-                     fi(F.sc.get(k)), fi(F.sc.get(g)), fi(rc), fi(rg), fx(rg, rc) if rg and rc else "-"])
-    if not rows:
-        return placeholder("GCC rows of the final matrix", FINAL)
-    hdr = ["kind", "cache", "type", "n", "scalar clang", "scalar GCC", "RVV@256 clang", "RVV@256 GCC", "GCC / clang"]
-    return table(hdr, rows, ["l", "l", "l", "r", "r", "r", "r", "r", "r"]) + F.status_note()
-
-
-# ------------------------------------------------------------------------------------ txt parsers
-def parse_variant_table(path, with_kind=False):
-    d = {}
-    for r in read_rows(path):
-        if r[0] == "variant":
-            continue
-        if with_kind:
-            if len(r) < 6:
-                continue
-            key = (r[0], r[1], int(r[2])); vals = r[3:6]
-        else:
-            if len(r) < 5:
-                continue
-            key = (r[0], int(r[1])); vals = r[2:5]
-        d[key] = {v: num(x) for v, x in zip(VLENS, vals)}
-    return d
-
-
-def parse_api_v3(path):
-    d = {}
-    for r in read_rows(path):
-        if r[0] == "n" or len(r) < 5:
-            continue
-        d[int(r[0])] = (num(r[1]), {v: num(x) for v, x in zip(VLENS, r[2:5])})
-    return d
-
-
-def parse_kv(path):
-    d = {}
-    for r in read_rows(path):
-        if not r[0].startswith("n="):
-            continue
-        d[int(r[0][2:])] = {r[i]: num(r[i + 1]) for i in range(1, len(r) - 1, 2)}
-    return d
-
-
-def parse_first(path):
-    d = {}
-    for r in read_rows(path):
-        if r[0] == "type" or len(r) < 6:
-            continue
-        d[(r[0], int(r[1]))] = (num(r[2]), {v: num(x) for v, x in zip(VLENS, r[3:6])})
-    return d
-
-
-def parse_xisa(path):
-    ns, d = [], {}
-    for r in read_rows(path):
-        if r[0] == "ISA":
-            ns = [int(x[2:]) for x in r[2:]]
-            continue
-        if len(r) >= 3:
-            d[(r[0], r[1])] = [num(x) for x in r[2:]]
-    return ns, d
-
-
-def parse_real(path):
-    d = {}
-    for r in read_rows(path):
-        if r[0] == "build" or len(r) < 6:
-            continue
-        d[(r[0], r[1], r[2])] = num(r[5])
-    return d
-
-
-def parse_data(path):
-    d = {}
-    for r in read_rows(path):
-        if r[0] == "bin" or len(r) < 7:
-            continue
-        d[(r[0], r[1], r[2], int(r[3]))] = {v: num(x) for v, x in zip(VLENS, r[4:7])}
-    return d
-
-
-# ------------------------------------------------------------------------------------ txt tables
-def t_kernel():
-    path = os.path.join(RESULTS, "kernel_insns.txt")
-    d = parse_variant_table(path)
-    if not d:
-        return placeholder("kernel instruction counts", path)
-    rows = []
-    for n in sorted({k[1] for k in d}):
-        sc = d.get(("c16_scalar_clang_rv64gc", n), {}).get(256)
-        sg = d.get(("c16_scalar_gcc", n), {}).get(256)
-        rc = d.get(("c16_rvv_clang", n), {}); rg = d.get(("c16_rvv_gcc", n), {})
-        rows.append([f"{n:,}", fi(sc), fi(sg)] + [fi(rc.get(v)) for v in VLENS] + [fx(sc, rc.get(v)) for v in VLENS] + [fi(rg.get(v)) for v in VLENS])
-    hdr = ["n", "scalar clang (rv64gc)", "scalar GCC (rv64gcv, auto-vec)", "RVV clang @128", "@256", "@512",
-           "speed-up @128", "@256", "@512", "RVV GCC @128 (pre no-schedule fix)", "@256", "@512"]
-    return table(hdr, rows) + source(path)
-
-
-def t_api(fname, what):
-    path = os.path.join(RESULTS, fname)
-    d = parse_api_v3(path)
-    if not d:
-        return placeholder(what, path)
-    rows = [[f"{n:,}", fi(sc)] + [fi(rv.get(v)) for v in VLENS] + [fx(sc, rv.get(v)) for v in VLENS] for n, (sc, rv) in sorted(d.items())]
-    return table(["n", "scalar (rv64gc)", "RVV @128", "@256", "@512", "speed-up @128", "@256", "@512"], rows) + source(path)
-
-
-def t_trend():
-    p1, p2, p3 = (os.path.join(RESULTS, f) for f in ("api_nocache_insns.txt", "api_nocache_insns_v2.txt", "api_nocache_insns_v3.txt"))
-    a, b, c = parse_kv(p1), parse_kv(p2), parse_api_v3(p3)
-    if not (a or b or c):
-        return placeholder("API optimisation trend", p1)
-    rows = []
-    for n in sorted(set(a) | set(b) | set(c)):
-        sc = (c.get(n, (None,))[0]) or a.get(n, {}).get("rv64gc-scalar") or b.get(n, {}).get("rv64gc-scalar")
-        v1 = a.get(n, {}).get("rvv"); v2 = b.get(n, {}).get("rvv"); v3 = c.get(n, (None, {}))[1].get(256)
-        rows.append([f"{n:,}", fi(sc), fi(a.get(n, {}).get("rvv64gcv-scalar")), fi(v1), fx(sc, v1), fi(v2), fx(sc, v2), fi(v3), fx(sc, v3)])
-    hdr = ["n", "scalar rv64gc", "scalar rv64gcv (clang auto-vec)", "RVV passes (inlined)", "x", "+ vector twiddle fill", "x",
-           "+ RVV copy_input/output", "x"]
-    return table(hdr, rows) + f"\nSources: `{rel(p1)}`, `{rel(p2)}`, `{rel(p3)}` (VLEN 256, clang 23, double c2c forward, no plan cache)."
-
-
-def t_first():
-    path = os.path.join(RESULTS, "c2c_insns.txt")
-    d = parse_first(path)
-    if not d:
-        return placeholder("first-version counts", path)
-    rows = [[t, f"{n:,}", fi(sc)] + [fi(rv.get(v)) for v in VLENS] + [fx(sc, rv.get(v)) for v in VLENS]
-            for (t, n), (sc, rv) in sorted(d.items(), key=lambda kv: (kv[0][0] != "double", kv[0][1]))]
-    hdr = ["type", "n", "scalar (GCC 15 rv64gcv, auto-vec)", "RVV v0 @128", "@256", "@512", "ratio @128", "@256", "@512"]
-    return table(hdr, rows, ["l", "r"] + ["r"] * 7) + source(path)
-
-
-def t_early():
-    path = os.path.join(RESULTS, "c2c_insns_cache16.txt")
-    d = parse_variant_table(path)
-    if not d:
-        return placeholder("early GCC/clang/LMUL experiment", path)
-    rows = [[var, f"{n:,}"] + [fi(d[(var, n)].get(v)) for v in VLENS]
-            for n in sorted({k[1] for k in d})
-            for var in ("c16_scalar_gcc", "c16_rvv_gcc", "c16_rvv_gcc_low", "c16_scalar_clang", "c16_rvv_clang", "c16_rvv_clang_low") if (var, n) in d]
-    return table(["build", "n", "VLEN 128", "VLEN 256", "VLEN 512"], rows, ["l", "r", "r", "r", "r"]) + source(path)
-
-
-def t_split():
-    path = os.path.join(RESULTS, "c2c_insns_v2.txt")
-    d = parse_variant_table(path, with_kind=True)
-    if not d:
-        return placeholder("split-store experiment", path)
-    rows = [[var, {"c2c": "API (cache 16)", "x2c": "kernel"}.get(kind, kind), f"{n:,}"] + [fi(d[(var, kind, n)].get(v)) for v in VLENS]
-            for (var, kind, n) in sorted(d, key=lambda k: (k[1], k[2], k[0]))]
-    return table(["build", "measure", "n", "VLEN 128", "VLEN 256", "VLEN 512"], rows, ["l", "l", "r", "r", "r", "r"]) + source(path)
-
-
-def t_xisa():
-    path = os.path.join(RESULTS, "xisa_insns.txt")
-    ns, d = parse_xisa(path)
-    kpath = os.path.join(RESULTS, "kernel_insns.txt")
-    k = parse_variant_table(kpath)
-    if not d:
-        return placeholder("cross-ISA counts", path)
-    labels = {("x86-64", "gcc13-v3"): "x86-64, GCC 13 `-O3 -march=x86-64-v3` (AVX2 build)",
-              ("x86-64", "clang23-v3"): "x86-64, clang 23 `-O3 -march=x86-64-v3`",
-              ("aarch64", "gcc13-armv8.2"): "aarch64, GCC 13 `-O3 -march=armv8.2-a` (NEON build)"}
-    rows = [[labels.get(key, " ".join(key))] + [fi(v) for v in vals] for key, vals in d.items()]
-    rows.append(["riscv64, clang 23 `-march=rv64gc` scalar (this header, `POCKETFFT_NO_RVV`)"] + [fi(k.get(("c16_scalar_clang_rv64gc", n), {}).get(256)) for n in ns])
-    for vl in VLENS:
-        rows.append([f"riscv64, clang 23 RVV, VLEN {vl}"] + [fi(k.get(("c16_rvv_clang", n), {}).get(vl)) for n in ns])
-    x = d.get(("x86-64", "gcc13-v3"))
-    if x:
-        for vl in VLENS:
-            rows.append([f"ratio x86-64 (GCC) / riscv64 RVV @{vl}"] + [fx(xv, k.get(("c16_rvv_clang", n), {}).get(vl)) for xv, n in zip(x, ns)])
-    return table(["ISA / build (kernel measure: cached plan, in-place exec, double)"] + [f"n={n:,}" for n in ns], rows) + \
-        f"\nSources: `{rel(path)}` (x86-64 under qemu-x86_64 `-cpu max`, aarch64 under qemu-aarch64), `{rel(kpath)}` (riscv64)."
-
-
-def t_real():
-    files = sorted(glob.glob(os.path.join(RESULTS, "real_*.txt"))) + sorted(glob.glob(os.path.join(ROOT, "work-real", "build", "bench*_final_*.txt")))
-    if not files:
-        return placeholder("r2c/c2r results", os.path.join(RESULTS, "real_insns.txt"))
-    out = []
-    for path in files:
-        d = parse_real(path)
-        if not d:
-            continue
-        m = re.search(r"_(\d+)\.txt$", path)
-        n = int(m.group(1)) if m else 0
-        cache = "plan reused (`POCKETFFT_CACHE_SIZE=16`)" if "cache" in os.path.basename(path) else "no plan cache (NumPy/PyTorch default)"
-        rows = []
-        for dir_ in ("r2c", "c2r"):
-            for comp in ("gcc", "clang"):
-                sc = next((v for (b, dd, vl), v in d.items() if dd == dir_ and comp in b and "sca" in b), None)
-                rv = {int(vl): v for (b, dd, vl), v in d.items() if dd == dir_ and comp in b and "rvv" in b and vl != "-"}
-                rows.append([dir_, COMP[comp], fi(sc)] + [fi(rv.get(v)) for v in VLENS] + [fx(sc, rv.get(v)) for v in VLENS])
-        out.append(f"**n = {n:,}, double, {cache}** (real-FFT agent's measurement before the final framework fixes)\n\n" +
-                   table(["kind", "compiler", "scalar (rv64gc)", "RVV @128", "@256", "@512", "speed-up @128", "@256", "@512"], rows, ["l", "l"] + ["r"] * 7) + source(path))
-    return "\n\n".join(out) if out else placeholder("r2c/c2r results")
-
-
-def t_remeasured(kinds, label, bins_scalar, bins_rvv, types, fname):
-    path = os.path.join(DATA, fname)
-    d = parse_data(path)
-    if not d:
-        return placeholder(f"{label} re-measurement", path)
-    rows = []
-    for kind, typ, n in sorted({(k[1], k[2], k[3]) for k in d if k[1] in kinds and k[2] in types}, key=lambda k: (kinds.index(k[0]), k[1] != "double", k[2])):
-        sc = next((d[(b, kind, typ, n)].get(256) for b in bins_scalar if (b, kind, typ, n) in d), None)
-        row = [kind, typ, f"{n:,}", fi(sc)]
-        for b in bins_rvv:
-            rv = d.get((b, kind, typ, n), {})
-            row += [fi(rv.get(v)) for v in VLENS] + [fx(sc, rv.get(v)) for v in VLENS]
-        rows.append(row)
-    hdr = ["kind", "type", "n", "scalar clang rv64gc"]
-    for b in bins_rvv:
-        hdr += [f"RVV {'clang 23' if 'clang' in b else 'GCC 15.3'} @128", "@256", "@512", "x @128", "@256", "@512"]
-    return table(hdr, rows, ["l", "l", "r"] + ["r"] * (len(hdr) - 3)) + source(path)
-
-
-def t_lmul():
-    path = os.path.join(RESULTS, "lmul_experiment.txt")
-    rows_in = [r for r in read_rows(path) if r[0] != "lmul-config" and len(r) >= 5]
-    if not rows_in:
-        return placeholder("LMUL experiment", path)
-    labels = {"default_4_2_2_1_1": "default (radix 2/3/4/5/8 at LMUL 4/2/2/1/1)", "all1": "LMUL 1 for every radix",
-              "all2": "LMUL 2 for every radix", "p8m2_p5m2": "radix 8 and 5 at LMUL 2 (others default)", "p4m4": "radix 4 at LMUL 4 (others default)"}
-    base = {int(r[1]): {v: num(x) for v, x in zip(VLENS, r[2:5])} for r in rows_in if r[0].startswith("default")}
-    rows = []
-    for r in sorted(rows_in, key=lambda r: (list(labels).index(r[0]) if r[0] in labels else 9, int(r[1]))):
-        n = int(r[1]); vals = {v: num(x) for v, x in zip(VLENS, r[2:5])}
-        rows.append([labels.get(r[0], r[0]), f"{n:,}"] + [fi(vals[v]) for v in VLENS] +
-                    [("-" if r[0].startswith("default") or not base.get(n, {}).get(v) else f"{100 * (vals[v] / base[n][v] - 1):+.0f} %") for v in VLENS])
-    return table(["LMUL configuration", "n", "VLEN 128", "VLEN 256", "VLEN 512", "vs default @128", "@256", "@512"], rows, ["l", "r"] + ["r"] * 6) + \
-        source(path) + " Kernel measure (plan cached), double c2c forward, clang 23."
-
-
-def t_xisa_api():
-    path = os.path.join(RESULTS, "xisa_api_insns.txt")
-    rows_in = read_rows(path)
-    if not rows_in:
-        return placeholder("API-level cross-ISA counts", path)
-    ns = [int(x[2:]) for x in rows_in[0][2:]] if rows_in[0][0] == "ISA" else []
-    d = {(r[0], r[1]): [num(x) for x in r[2:]] for r in rows_in if r[0] != "ISA"}
-    F = Final()
-    out = []
-    for kind in ("c2c", "r2c"):
-        rows = []
-        for isa, label in (("x86-64", "x86-64, GCC 13 `-march=x86-64-v3` (AVX2 build)"), ("aarch64", "aarch64, GCC 13 armv8.2 (NEON build)")):
-            if (isa, kind) in d:
-                rows.append([label] + [fi(v) for v in d[(isa, kind)]])
-        sc = [F.sc.get(("clang", "0", kind, "double", n)) for n in ns]
-        rows.append(["riscv64, clang 23 `rv64gc` scalar (this header, `POCKETFFT_NO_RVV`)"] + [fi(v) for v in sc])
-        for vl in VLENS:
-            rows.append([f"riscv64, clang 23 RVV, VLEN {vl}"] + [fi(F.rv.get(("clang", "0", kind, "double", n), {}).get(vl)) for n in ns])
-        x = d.get(("x86-64", kind))
-        if x:
-            for vl in VLENS:
-                rows.append([f"ratio x86-64 / riscv64 RVV @{vl}"] + [fx(xv, F.rv.get(("clang", "0", kind, "double", n), {}).get(vl)) for xv, n in zip(x, ns)])
-        out.append(f"`pocketfft::{kind}`, double, no plan cache\n\n" + table(["ISA / build"] + [f"n={n:,}" for n in ns], rows))
-    return "\n\n".join(out) + f"\nSources: `{rel(path)}` (x86-64 under qemu-x86_64 `-cpu max`, aarch64 under qemu-aarch64, same `fftdump` API measure), `{rel(FINAL)}` (riscv64)."
-
-
-def t_x86_native():
-    path = os.path.join(RESULTS, "bench_xisa.csv")
-    if not os.path.exists(path):
-        return placeholder("native x86 timing", path)
-    rows = []
-    with open(path, newline="") as f:
-        rs = [r for r in csv.DictReader(f) if r["isa"] == "x86-64" and r.get("ns_per_transform")]
-    for r in sorted(rs, key=lambda r: (r["type"] != "double", r["kind"], int(r["n"]))):
-        ns, n = float(r["ns_per_transform"]), int(r["n"])
-        flops = (5.0 if r["kind"].startswith("c2c") else 2.5) * n * math.log2(n)
-        rows.append([r["type"], r["kind"], f"{n:,}", f"{ns / 1000:,.1f}", f"{flops / ns:,.2f}", fi(float(r["insns_per_transform"]))])
-    return table(["type", "kind", "n", "us per transform", "GFLOP/s (5 n log2 n / 2.5 n log2 n)", "instructions per transform (qemu-x86_64)"], rows, ["l", "l", "r", "r", "r", "r"]) + \
-        source(path) + " `bench/fft_bench` on the x86-64 build host (Xeon 2.1 GHz, 4 shared cores, `taskset -c 1`, minimum over 7 trials, `pocketfft::c2c/r2c` with plan cache 16)."
-
-
-def t_x86_fftw():
-    path = os.path.join(RESULTS, "x86_native_fftw_vs_pocketfft.txt")
-    rows_in = [r for r in read_rows(path) if r[0] in ("c2c", "r2c")]
-    if not rows_in:
-        return placeholder("x86 FFTW comparison", path)
-    rows = [[r[0], f"{int(r[1]):,}", f"{num(r[2]) / 1000:,.1f}", f"{num(r[3]) / 1000:,.1f}", f"{num(r[4]):.2f}x", r[5].strip("()").replace("max|diff|=", "") if len(r) > 5 else "-"] for r in rows_in]
-    return table(["kind", "n", "pocketfft (scalar 1-D path, plan cached) us", "FFTW 3.3.11 AVX2, `FFTW_MEASURE` us", "pocketfft / FFTW", "max abs difference"], rows, ["l", "r", "r", "r", "r", "r"]) + \
-        source(path) + " `bench/fftw_vs_pocketfft_x86.cpp`, same host, double precision."
-
-
-# ---- tables from results/lengths_insns.csv (scripts/count_lengths.py: clang 19.1 / GCC 14.2, dispatch build) ----
-LENGTHS = os.path.join(ROOT, "results", "lengths_insns.csv")
-
-
-def _lengths():
-    if not os.path.exists(LENGTHS):
-        return None
-    with open(LENGTHS, newline="") as fh:
-        return list(csv.DictReader(fh))
-
-
-def _lg(rows, build, kind, typ, n, cpu):
-    for r in rows:
-        if (r["build"], r["kind"], r["type"], r["n"], r["cpu"]) == (build, kind, typ, str(n), cpu):
-            return int(r["insns_per_transform"])
-    return None
-
-
-def t_lengths(kind, typ="double"):
-    rows = _lengths()
-    if rows is None:
-        return placeholder("length sweep", LENGTHS)
-    out = []
-    ns = sorted({int(r["n"]) for r in rows if r["kind"] == kind and r["type"] == typ})
-    fac = {int(r["n"]): r["factors"] for r in rows}
-    for n in ns:
-        s = _lg(rows, "clang-scalar", kind, typ, n, "no-V")
-        v = [_lg(rows, "clang-dispatch", kind, typ, n, f"vlen={L}") for L in (128, 256, 512)]
-        gs = _lg(rows, "gcc-scalar", kind, typ, n, "no-V")
-        gv = _lg(rows, "gcc-dispatch", kind, typ, n, "vlen=256")
-        out.append([fi(n), fac[n], fi(s), *[fi(x) for x in v], *[fx(s, x) for x in v], fi(gs), fi(gv), fx(gs, gv)])
-    return table(["n", "factors", "scalar clang", "RVV clang @128", "@256", "@512", "fewer @128", "@256", "@512",
-                  "scalar GCC", "RVV GCC @256", "fewer"], out, ["r", "l"] + ["r"] * 10) + source(LENGTHS)
-
-
-def t_lengths_api():
-    rows = _lengths()
-    if rows is None:
-        return placeholder("length sweep", LENGTHS)
-    out = []
-    for n in sorted({int(r["n"]) for r in rows}):
-        line = [fi(n), next(r["factors"] for r in rows if r["n"] == str(n))]
-        for kind in ("c2c", "r2c", "c2r"):
-            s = _lg(rows, "clang-scalar", kind, "double", n, "no-V")
-            v = _lg(rows, "clang-dispatch", kind, "double", n, "vlen=256")
-            line += [fi(s), fi(v), fx(s, v)]
-        out.append(line)
-    return table(["n", "factors", "c2c scalar", "c2c RVV", "fewer", "r2c scalar", "r2c RVV", "fewer", "c2r scalar", "c2r RVV", "fewer"],
-                 out, ["r", "l"] + ["r"] * 9) + source(LENGTHS)
-
-
-def t_dispatch_cost():
-    rows = _lengths()
-    if rows is None:
-        return placeholder("length sweep", LENGTHS)
-    out = []
-    for comp in ("clang", "gcc"):
-        for kind in ("x2c", "c2c", "r2c", "c2r"):
-            d = []
-            for n in sorted({int(r["n"]) for r in rows}):
-                s = _lg(rows, f"{comp}-scalar", kind, "double", n, "no-V")
-                v = _lg(rows, f"{comp}-dispatch", kind, "double", n, "no-V")
-                if s and v:
-                    d.append((v - s) / s * 100)
-            out.append([comp, kind, str(len(d)), f"{min(d):+.3f} %", f"{max(d):+.3f} %"])
-    return table(["compiler", "kind", "lengths", "smallest difference", "largest difference"], out, ["l", "l", "r", "r", "r"]) + source(LENGTHS)
-
-
-BEFORE = os.path.join(ROOT, "results", "lengths_insns_before.csv")
-
-
-def t_before_after():
-    """same lengths, same compilers: headers of commit a583b75 (whole-program V build) against the current ones"""
-    rows = _lengths()
-    if rows is None or not os.path.exists(BEFORE):
-        return placeholder("before/after sweep", BEFORE)
-    with open(BEFORE, newline="") as fh:
-        old = list(csv.DictReader(fh))
-    out = []
-    for n in sorted({int(r["n"]) for r in old}):
-        line = [fi(n), next(r["factors"] for r in old if r["n"] == str(n))]
-        for comp in ("clang", "gcc"):
-            for kind in ("x2c", "r2c"):
-                b = _lg(old, f"{comp}-whole", kind, "double", n, "vlen=256")
-                a = _lg(rows, f"{comp}-dispatch", kind, "double", n, "vlen=256")
-                line += [fi(b), fi(a), fx(b, a)]
-        out.append(line)
-    return table(["n", "factors", "clang kernel before", "after", "", "clang r2c before", "after", "", "GCC kernel before", "after", "",
-                  "GCC r2c before", "after", ""], out, ["r", "l"] + ["r"] * 12) + \
-        f"\nSources: `{rel(BEFORE)}` (headers of commit `a583b75`), `{rel(LENGTHS)}`."
-
-
-CHECK = os.path.join(ROOT, "results", "check_numpy.csv")
-
-
-def t_check_numpy():
-    """scripts/check_numpy.py: one row per build / CPU configuration"""
-    if not os.path.exists(CHECK):
-        return placeholder("NumPy-oracle sweep", CHECK)
-    with open(CHECK, newline="") as fh:
-        rows = list(csv.DictReader(fh))
-    label = {"gcc-dispatch": "GCC, dispatch (rv64gc unit)", "clang-dispatch": "clang, dispatch (rv64gc unit)",
-             "gcc-whole": "GCC, whole-program V", "clang-whole": "clang, whole-program V", "gcc-scalar": "GCC, RVV compiled out",
-             "gcc-guard": "GCC, dispatch, guard pages", "clang-guard": "clang, dispatch, guard pages"}
-    out, seen = [], []
-    for r in rows:
-        k = (r["build"], r["cpu"])
-        if k not in seen:
-            seen.append(k)
-    for b, c in seen:
-        rs = [r for r in rows if (r["build"], r["cpu"]) == (b, c)]
-        ok = [r for r in rs if r["result"] == "PASS"]
-        md = max(float(r["rel_to_scale"]) for r in ok if r["type"] == "double")
-        mf = max(float(r["rel_to_scale"]) for r in ok if r["type"] == "float")
-        out.append([label.get(b, b), c.replace("vlen=", "VLEN ").replace("no-V", "no V").replace("+guard-end", ", block at end of mapping").replace("+guard-start", ", block at start of mapping").replace("+", ", "), fi(len(rs)), fi(len(ok)),
-                    f"{md:.1e}", f"{mf:.1e}"])
-    out.append(["**all**", "", fi(len(rows)), fi(sum(r["result"] == "PASS" for r in rows)),
-                f"{max(float(r['rel_to_scale']) for r in rows if r['type'] == 'double' and r['rel_to_scale']):.1e}",
-                f"{max(float(r['rel_to_scale']) for r in rows if r['type'] == 'float' and r['rel_to_scale']):.1e}"])
-    n_len = len({r["n"] for r in rows})
-    ident = []
-    for b in ("gcc-dispatch", "clang-dispatch"):
-        by = {}
-        for r in rows:
-            if r["build"] == b and r["cpu"].startswith("vlen=") and "+" not in r["cpu"] and r.get("out_sha1"):
-                by.setdefault((r["kind"], r["type"], r["n"], r["fwd"]), set()).add(r["out_sha1"])
-        if by:
-            ident.append(f"{label[b].split(',')[0]}: {fi(sum(len(v) == 1 for v in by.values()))} of {fi(len(by))}")
-    note = f"\n{n_len} lengths x (c2c forward, c2c backward, r2c, c2r) x (double, float) per configuration."
-    if ident:
-        note += " Output files bit-identical across VLEN 128, 256, 512 and 1024 (dispatch builds): " + "; ".join(ident) + " cases."
-    return table(["build", "CPU", "cases", "pass", "max rel. error, double", "float"], out, ["l", "l", "r", "r", "r", "r"]) + note + source(CHECK)
-
-
-BATCH = os.path.join(ROOT, "results", "batch_insns.csv")
-
-
-def t_batch():
-    """scripts/check_batch.py: (rows, n) transforms over the last axis, VLEN 256"""
-    if not os.path.exists(BATCH):
-        return placeholder("batched transforms", BATCH)
-    with open(BATCH, newline="") as fh:
-        rows = list(csv.DictReader(fh))
-
-    def g(build, kind, r, n, cpu):
-        return next(int(x["insns_per_call"]) for x in rows
-                    if (x["build"], x["kind"], x["rows"], x["n"], x["cpu"]) == (build, kind, str(r), str(n), cpu))
-    out = []
-    shapes = []
-    for x in rows:
-        k = (x["kind"], int(x["rows"]), int(x["n"]))
-        if k not in shapes:
-            shapes.append(k)
-    for kind, r, n in shapes:
-        line = [kind, f"{r} x {fi(n)}"]
-        for comp in ("clang", "gcc"):
-            sc = g(f"{comp}-scalar", kind, r, n, "no-V")
-            ge = g(f"{comp}-whole-generic", kind, r, n, "vlen=256")
-            pr = g(f"{comp}-whole", kind, r, n, "vlen=256")
-            line += [fi(sc), fi(ge), fi(pr), fx(sc, ge), fx(sc, pr)]
-        out.append(line)
-    return table(["kind", "rows x n", "clang scalar", "generic vectors", "per-row RVV", "fewer (generic)", "fewer (per-row)",
-                  "GCC scalar", "generic vectors", "per-row RVV", "fewer (generic)", "fewer (per-row)"], out,
-                 ["l", "l"] + ["r"] * 10) + source(BATCH)
-
-
-TABLES = {
-    "final-summary": t_final_summary,
-    "final-kernel": lambda: kind_cache_table("x2c", "16"),
-    "final-c2c-0": lambda: kind_cache_table("c2c", "0"),
-    "final-c2c-16": lambda: kind_cache_table("c2c", "16"),
-    "final-r2c-0": lambda: kind_cache_table("r2c", "0"),
-    "final-r2c-16": lambda: kind_cache_table("r2c", "16"),
-    "final-c2r-0": lambda: kind_cache_table("c2r", "0"),
-    "final-c2r-16": lambda: kind_cache_table("c2r", "16"),
-    "final-gcc-vs-clang": t_gcc_vs_clang,
-    "kernel": t_kernel,
-    "api-nocache": lambda: t_api("api_nocache_insns_v3.txt", "API (no cache) counts"),
-    "api-cache16": lambda: t_api("api_cache16_insns.txt", "API (cache 16) counts"),
-    "trend": t_trend,
-    "first": t_first,
-    "early": t_early,
-    "split": t_split,
-    "xisa": t_xisa,
-    "xisa-api": t_xisa_api,
-    "x86-native": t_x86_native,
-    "x86-fftw": t_x86_fftw,
-    "lmul": t_lmul,
-    "real": t_real,
-    "re-kernel": lambda: t_remeasured(["x2c"], "kernel", ["c16_scalar_clang_rv64gc"], ["c16_rvv_clang", "c16_rvv_gcc"], ("double", "float"), "kernel_insns_remeasured.txt"),
-    "lengths-kernel": lambda: t_lengths("x2c"),
-    "lengths-r2c": lambda: t_lengths("r2c"),
-    "lengths-kernel-float": lambda: t_lengths("x2c", "float"),
-    "lengths-api": t_lengths_api,
-    "dispatch-cost": t_dispatch_cost,
-    "before-after": t_before_after,
-    "check-numpy": t_check_numpy,
-    "batch": t_batch,
-    "re-api": lambda: t_remeasured(["c2c", "r2c", "c2r"], "API", ["c0_scalar_clang_rv64gc"], ["c0_rvv_clang", "c0_rvv_gcc"], ("double",), "api_insns_remeasured.txt"),
+class Incomplete(Exception):
+    """A result file is missing, is empty or lacks a row."""
+
+
+@functools.cache
+def rows(name: str) -> list[dict[str, str]]:
+    """The rows of a file in results/."""
+    path = REPO / "results" / f"{name}.csv"
+    if not path.exists():
+        raise Incomplete(f"results/{name}.csv does not exist")
+    with path.open(newline="") as file:
+        found = list(csv.DictReader(file))
+    if not found:
+        raise Incomplete(f"results/{name}.csv has no rows")
+    return found
+
+
+def row(name: str, **wanted: str) -> dict[str, str]:
+    """The only row of a file with these properties."""
+    found = [r for r in rows(name) if wanted.items() <= r.items()]
+    if len(found) != 1:
+        raise Incomplete(f"results/{name}.csv has {len(found)} rows with {wanted}")
+    return found[0]
+
+
+@functools.cache
+def estimates() -> dict[tuple[str, str, str], dict[str, str]]:
+    """The rows of cycles.csv by call, program and core.
+
+    A call is named by its arguments for bench/calls.cpp: kind, type, shape and axes.
+    """
+    return {
+        (" ".join(r[c] for c in ("call", "type", "shape", "axes")), r["code"], r["core"]): r
+        for r in rows("cycles")
+    }
+
+
+def cycles(call: str, core: str, code: str = ENGINE, column: str = "cycles") -> float:
+    """Estimated cycles of a call, or another column of cycles.csv."""
+    if (call, code, core) not in estimates():
+        raise Incomplete(f"results/cycles.csv lacks {call!r} for {code!r} on {core}")
+    return float(estimates()[call, code, core][column])
+
+
+def gain(
+    call: str, core: str, old: str = SCALAR, new: str = ENGINE, column: str = "cycles"
+) -> float:
+    """How many times as fast the new program is by its cycles, or another column of the file."""
+    return cycles(call, core, old, column) / cycles(call, core, new, column)
+
+
+def scalar_share(call: str, core: str) -> float:
+    """The part of the engine's cycles that rests on the assumed costs of scalar instructions."""
+    parts = ("scalar_memory", "scalar_other")
+    return sum(cycles(call, core, column=part) for part in parts) / cycles(call, core)
+
+
+def all_calls() -> list[str]:
+    return list(dict.fromkeys(call for call, _, _ in estimates()))
+
+
+def groups() -> dict[str, list[str]]:
+    """The calls of the three projects; those with a plan that exists belong to none of them."""
+    numpy = [call for call in all_calls() if call.startswith("numpy")]
+    one_line = [call for call in numpy if shape_of(call)[0] == 1]
+    return {
+        "`numpy.fft`, one line": one_line,
+        "`numpy.fft`, arrays": [call for call in numpy if call not in one_line],
+        "`torch.fft`": [call for call in all_calls() if call.startswith("torch")],
+        "`scipy.fft`, `scipy.fftpack`": [
+            call for call in all_calls() if call.startswith(("d", "fftpack"))
+        ],
+    }
+
+
+def means(
+    old: str = SCALAR,
+    new: str = ENGINE,
+    column: str = "cycles",
+    cores: Iterable[str] = tuple(CORES),
+) -> dict[tuple[str, str], float]:
+    """The geometric mean of the gains for every group and core."""
+    return {
+        (group, core): geometric_mean(gain(call, core, old, new, column) for call in calls)
+        for group, calls in groups().items()
+        for core in cores
+    }
+
+
+def simulated(machine: str, call: str, code: str = ENGINE) -> tuple[float, float]:
+    """gem5.csv: cycles and DRAM bytes per point. A call is a shape and an axis."""
+    shape, axis = call.split()
+    r = row("gem5", machine=machine, shape=shape, axis=axis, code=code)
+    return float(r["cycles_per_point"]), float(r["dram_bytes_per_point"])
+
+
+def simulated_gain(machine: str, call: str) -> float:
+    return simulated(machine, call, SCALAR)[0] / simulated(machine, call)[0]
+
+
+def wide_strips(prefetching: bool) -> list[float]:
+    """gem5_matrix.csv: cycles of long lines with strips of 256 bytes over those with 512."""
+
+    def simulated_cycles(machine: str, shape: str, strip: str) -> float:
+        r = row("gem5_matrix", machine=machine, shape=shape, strip_bytes=strip)
+        return float(r["cycles_per_point"])
+
+    lines = {(r["machine"], r["shape"]) for r in rows("gem5_matrix")}
+    return [
+        simulated_cycles(*line, "256") / simulated_cycles(*line, "512")
+        for line in lines
+        if ("prefetching" in line[0]) == prefetching
+    ]
+
+
+def wide_groups(rows_of_the_array: Callable[[int], bool]) -> dict[str, list[float]]:
+    """gem5_width.csv: cycles of columns in groups of 256 bytes over those with 512, by machine."""
+    ratios: dict[str, list[float]] = {}
+    for narrow in rows("gem5_width"):
+        if narrow["group_bytes"] == "256" and rows_of_the_array(int(narrow["shape"].split(",")[0])):
+            same = {key: narrow[key] for key in ("call", "machine", "shape", "axis")}
+            wide = row("gem5_width", **same, group_bytes="512")
+            ratio = float(narrow["cycles_per_point"]) / float(wide["cycles_per_point"])
+            ratios.setdefault(narrow["machine"], []).append(ratio)
+    return ratios
+
+
+class Check(NamedTuple):
+    """How many cases a check has, and its largest errors in double and in float."""
+
+    cases: int
+    double: float | None
+    single: float | None
+
+
+def check(name: str, code: str = ENGINE, **wanted: str) -> Check:
+    """check_NAME.csv: all cases with these properties, and the errors of one program."""
+    found = [r for r in rows(f"check_{name}") if wanted.items() <= r.items()]
+    if not found:
+        raise Incomplete(f"results/check_{name}.csv has no rows with {wanted}")
+    double, single = (
+        max((float(r[column]) for r in found if r["code"] == code and r[column]), default=None)
+        for column in ("worst_double", "worst_float")
+    )
+    return Check(sum(int(r["cases"]) for r in found), double, single)
+
+
+def everything_passes() -> bool:
+    return all(r["failed"] == "0" for name in CHECKS for r in rows(f"check_{name}"))
+
+
+def situations(column: str, *names: str) -> Iterator[set[str]]:
+    """The different values of a column in these checks: builds, processors, special situations."""
+    for name in names:
+        yield {r[column] for r in rows(f"check_{name}")}
+
+
+def rounding_errors(code: str, number: str) -> dict[str, float]:
+    """check_rounding.csv: input -> largest error in units of epsilon."""
+    errors: dict[str, float] = {}
+    for r in rows("check_rounding"):
+        if (r["code"], r["type"]) == (code, number):
+            errors[r["input"]] = max(errors.get(r["input"], 0), float(r["worst_eps"]))
+    return errors
+
+
+def float_cosines(module: str, column: str = "mean_error_1e-7") -> dict[str, float]:
+    """scipy_distro_float.csv: the mean or largest error of each cosine and sine transform."""
+    errors = {}
+    for transform in ("dct", "dst"):
+        for number in "1234":
+            r = row("scipy_distro_float", module=module, transform=transform, type=number, note="")
+            errors[f"{transform} {number}"] = float(r[column])
+    return errors
+
+
+def strict_sine_test(module: str) -> tuple[str, str, str]:
+    """SciPy's strictest test: the own error, FFTW's error, and the difference of the results."""
+    r = row("scipy_distro_float", module=module, transform="dst", type="3", lengths="1")
+    own, fftw, difference = re.findall(r"\d+\.\d+", r["note"])
+    return own, fftw, difference
+
+
+def project_tests(name: str, column: str, *modules: str) -> tuple[int, int]:
+    """The tests of a project that pass, and all: the worst run on a processor with vectors."""
+    runs: dict[str, list[int]] = {}
+    for r in rows(name):
+        if r[column] in modules and r["cpu"] != "novec":
+            run = runs.setdefault(f"{r['cpu']} {r[column]}", [0, 0])
+            run[0] += int(r["passed"])
+            run[1] += int(r["passed"]) + int(r["failed"]) + int(r["errors"])
+    if not runs:
+        raise Incomplete(f"results/{name}.csv has no run with vectors for {modules}")
+    passed, tests = min(runs.values())
+    return passed, tests
+
+
+def project_processors(name: str, column: str, module: str) -> set[str]:
+    """The processors on which the tests of a project ran."""
+    return {r["cpu"] for r in rows(name) if r[column] == module}
+
+
+def skipped_tests(name: str) -> set[int]:
+    """How many tests the runs of PyTorch's tests skip: one number if it is the same for all."""
+    runs: dict[tuple[str, str], int] = {}
+    for r in rows(name):
+        run = r["kernels"], r["cpu"]
+        runs[run] = runs.get(run, 0) + int(r["skipped"])
+    return set(runs.values())
+
+
+def torch_cycles(call: str, core: str, kernels: str) -> float:
+    """torch_distro_cycles.csv: a call from Python with the "distro"'s kernels or the "engine"."""
+    return float(row("torch_distro_cycles", call=call, core=core, kernels=kernels)["cycles"])
+
+
+def executed(code: str, call: str) -> int:
+    """Instructions of a call; code: architecture and column code, such as "x86-64, SSE2"."""
+    architecture, _, name = code.partition(", ")
+    kind, number, shape, axes = call.split()
+    wanted = {"architecture": architecture, "code": name, "call": kind, "type": number}
+    return int(row("architectures", **wanted, shape=shape, axes=axes)["instructions"])
+
+
+def published_cost(core: str, instruction: str) -> float:
+    """plugins/costs/: cycles for one full register of double."""
+    lines = (REPO / "plugins/costs" / f"{core}.tsv").read_text().splitlines()
+    header, *body = [line.split("\t") for line in lines if not line.startswith("#")]
+    costs = next(r for r in body if r[0] == instruction)
+    return float(costs[header.index("e64m1")].split("/")[0])
+
+
+def constant(name: str) -> int:
+    """A number of the engine, from tuning.h or constants.h."""
+    text = "".join((REPO / f"pocketfft_rvv/{f}.h").read_text() for f in ("tuning", "constants"))
+    found = re.search(rf"\b{name}(?:\(\) {{ return)? (size_t\(1\) << )?(\d+)", text)
+    if not found:
+        raise Incomplete(f"tuning.h and constants.h in pocketfft_rvv/ do not define {name}")
+    return 1 << int(found[2]) if found[1] else int(found[2])
+
+
+# ---- words -----------------------------------------------------------------------------------
+
+
+def geometric_mean(values: Iterable[float]) -> float:
+    logarithms = [math.log(v) for v in values]
+    return math.exp(sum(logarithms) / len(logarithms))
+
+
+def span(values: Iterable[float], form: str = ".1f") -> str:
+    """The smallest and the largest value: "1.3 to 2.1"."""
+    values = list(values)
+    return f"{min(values):{form}} to {max(values):{form}}"
+
+
+def percent(value: float) -> str:
+    return f"{100 * value:.0f} %"
+
+
+def power(value: float | None) -> str:
+    """1.1e-15, or nothing."""
+    return "" if value is None else f"{value:.1e}".replace("e-0", "e-")
+
+
+def table(header: Sequence[str], body: Iterable[Iterable[object]], text_columns: int = 1) -> str:
+    align = [":---"] * text_columns + ["---:"] * (len(header) - text_columns)
+    return "\n".join("| " + " | ".join(map(str, line)) + " |" for line in [header, align, *body])
+
+
+def shape_of(call: str) -> list[int]:
+    return [int(n) for n in call.split()[2].split(",")]
+
+
+def function_of(kind: str, axes: int) -> str:
+    """The function of a project that makes a call of bench/calls.cpp."""
+    several = axes > 1
+    match kind.split("-"):
+        case ["plan", transform]:
+            return f"one {'complex' if transform == 'c2c' else 'real'} line, its plan exists"
+        case ["numpy", function]:
+            return f"`numpy.fft.{function}`"
+        case ["torch", "istft"]:
+            return "`torch.istft`"
+        case ["torch", transform]:
+            function = {"r2c": "rfft", "c2r": "irfft", "c2c": "fft"}[transform]
+            return f"`torch.fft.{function}{'2' if several else ''}`"
+        case ["fftpack"]:
+            return "`scipy.fftpack.rfft`"
+    return f"`scipy.fft.{kind[:3]}{'n' if several else ''}`, type {kind[3]}"
+
+
+def describe(call: str) -> str:
+    """Words for a call: `numpy.fft.fft`, 1,024 x 64, axis 0, for numpy-fft double 1024,64 0."""
+    kind, number, _, axes = call.split()
+    shape, axes = shape_of(call), axes.split(",")
+    words = [function_of(kind, len(axes))]
+    if len(shape) == 1 or shape[0] == 1:
+        words.append(f"{shape[-1]:,} point{'s' if shape[-1] > 1 else ''}")
+    else:
+        words.append(" x ".join(f"{n:,}" for n in shape))
+        if int(axes[-1]) != len(shape) - 1:
+            words.append(f"ax{'e' if len(axes) > 1 else 'i'}s {' and '.join(axes)}")
+    if number != ("float" if kind.startswith("torch") else "double"):
+        words.append("`float32`" if number == "float" else "`float64`")
+    return ", ".join(words)
+
+
+# ---- tables: speed ---------------------------------------------------------------------------
+
+TYPICAL_CALLS = [
+    "numpy-fft double 1,1024 1",
+    "numpy-fft double 1024,64 0",
+    "numpy-rfft double 32,2048 1",
+    "torch-r2c float 128,400 1",
+    "torch-r2c float 4,32,64,64 2,3",
+    "dct2 double 256,256 0,1",
+]
+NUMPY_CALLS = [
+    "numpy-fft double 1,16 1",
+    "numpy-fft double 1,256 1",
+    "numpy-fft double 1,1024 1",
+    "numpy-fft double 1,65536 1",
+    "numpy-fft double 1,251 1",
+    "numpy-fft double 1000,16 1",
+    "numpy-fft double 64,1024 1",
+    "numpy-fft double 1024,64 0",
+    "numpy-rfft double 1,1024 1",
+    "numpy-rfft double 1000,16 1",
+    "numpy-rfft double 32,2048 1",
+    "numpy-irfft double 32,2048 1",
+]
+TORCH_AND_SCIPY_CALLS = [
+    "torch-r2c float 64,1024 1",
+    "torch-r2c float 128,400 1",
+    "torch-istft float 256,400 1",
+    "torch-r2c float 4,32,64,64 2,3",
+    "torch-r2c float 4,14,14,384 1,2",
+    "torch-c2c float 256,256 0,1",
+    "dct2 double 256,256 0,1",
+    "dct4 double 64,256 1",
+    "dct2 float 100,40 1",
+    "dst1 double 127,127 0,1",
+]
+IN_ORDER, PREFETCHING = "in order", "in order, prefetching"
+OUT_OF_ORDER, SLOW_MEMORY = "out of order, prefetching", "in order, prefetching, half the bandwidth"
+ONE_LINE, LONG_LINE, LONGER_LINE, COLUMNS = "1,1024 1", "1,65536 1", "1,262144 1", "1024,256 0"
+SIMULATED_CALLS = {
+    IN_ORDER: (ONE_LINE, LONG_LINE, LONGER_LINE, COLUMNS),
+    PREFETCHING: (LONG_LINE, LONGER_LINE, COLUMNS),
+    OUT_OF_ORDER: (ONE_LINE, LONG_LINE, LONGER_LINE),
 }
 
 
-def update(report, check=False):
-    if not os.path.exists(report):
-        print(f"{report} does not exist; use --print", file=sys.stderr)
-        return 2
-    text = open(report).read()
-    pat = re.compile(r"(<!-- gen:([a-z0-9-]+) -->\n)(.*?)(<!-- /gen -->)", re.S)
-    unknown = []
-
-    def sub(m):
-        name = m.group(2)
-        if name not in TABLES:
-            unknown.append(name)
-            return m.group(0)
-        new_block = TABLES[name]()
-        # a table whose raw file is not in the repository (development artefacts under work*/) keeps its text
-        if new_block.startswith("[to be added:") and not m.group(3).startswith("[to be added:"):
-            return m.group(0)
-        return m.group(1) + new_block + "\n" + m.group(4)
-
-    new = pat.sub(sub, text)
-    for n in unknown:
-        print(f"warning: unknown table '{n}' left untouched", file=sys.stderr)
-    if check:
-        print("report is up to date" if new == text else "report is out of date (run docs/gen_tables.py)")
-        return 0 if new == text else 1
-    if new != text:
-        open(report, "w").write(new)
-        print(f"updated {rel(report)}")
-    else:
-        print("no changes")
-    return 0
+def gain_table(calls: list[str], form: str = ".1f") -> str:
+    body = [[describe(c), *(f"{gain(c, core):{form}}" for core in CORES)] for c in calls]
+    return table(["call", *CORES.values()], body)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--print", action="store_true", help="print tables to stdout")
-    ap.add_argument("--check", action="store_true", help="exit 1 if docs/performance-report.md is out of date")
-    ap.add_argument("--only", help="comma-separated table names for --print")
-    ap.add_argument("--report", default=REPORT)
-    a = ap.parse_args()
-    if a.print:
-        for n in (a.only.split(",") if a.only else list(TABLES)):
-            print(f"### {n}\n\n{TABLES[n]()}\n")
-        return 0
-    rc = update(a.report, a.check)
-    if a.report == REPORT:   # the correctness report carries generated blocks as well
-        rc = max(rc, update(os.path.join(ROOT, "docs", "correctness-report.md"), a.check))
-    return rc
+def mean_gains() -> str:
+    mean = means()
+    body = [[group, *(f"{mean[group, core]:.1f}" for core in CORES)] for group in groups()]
+    return table(["calls", *CORES.values()], body)
+
+
+def slower_calls() -> list[str]:
+    """The calls that need more cycles than scalar code on a core."""
+    return [c for c in all_calls() if min(gain(c, core) for core in CORES) < 0.995]
+
+
+def cores() -> str:
+    """The processors of the estimates, as the cost model describes them."""
+    body = []
+    for key, (name, vlen, l1, l2, scalar) in rvvcost.CORES.items():
+        order = "in order" if key == "x60" else "out of order"
+        caches = ["{} KiB, {} ways".format(*cache.split(":")) for cache in (l1, l2)]
+        body.append([name, order, f"{vlen} bits", *caches, scalar.replace(":", ", ")])
+    scalar = "scalar integer, memory, floating point, branch: cycles"
+    header = ["core", "execution", "vector register", "L1 data cache", "L2 cache", scalar]
+    return table(header, body, 2)
+
+
+def simulation() -> str:
+    body = []
+    for machine, calls in SIMULATED_CALLS.items():
+        for call in calls:
+            (old, old_bytes), (new, new_bytes) = (
+                simulated(machine, call, code) for code in (SCALAR, ENGINE)
+            )
+            what = describe(f"numpy-fft double {call}").removeprefix("`numpy.fft.fft`, ")
+            speed = [f"{old:.0f}", f"{new:.0f}", f"{old / new:.1f}"]
+            body.append([machine, what, *speed, f"{old_bytes:.0f}", f"{new_bytes:.0f}"])
+    header = ["machine", "`numpy.fft.fft`", "scalar: cycles", "engine: cycles", "ratio"]
+    return table([*header, "scalar: DRAM bytes", "engine: DRAM bytes"], body, 2)
+
+
+def architectures() -> str:
+    """Thousands of instructions of the typical calls on three architectures."""
+    codes = dict.fromkeys(f"{r['architecture']}, {r['code']}" for r in rows("architectures"))
+    body = [[code, *(f"{executed(code, c) / 1000:,.0f}" for c in TYPICAL_CALLS)] for code in codes]
+    return table(["code", *map(describe, TYPICAL_CALLS)], body)
+
+
+def releases() -> str:
+    """CHANGELOG.md: version 1.1 against this one."""
+    keys = ("numpy, one line", "numpy, arrays", "torch", "scipy")
+    body = []
+    for group, key in zip(groups(), keys, strict=True):
+        ratios = [row("previous_version", calls=key, core=core) for core in CORES]
+        body.append([group, *(f"{float(r['cycles_1.1_over_2.0']):.1f}" for r in ratios)])
+    return table(["calls", *CORES.values()], body)
+
+
+# ---- tables: correctness ---------------------------------------------------------------------
+
+
+def longest_line() -> int:
+    return max(int(r["longest"]) for r in rows("check_fftw"))
+
+
+def checks() -> str:
+    """One line for each check, or for each program of one."""
+    body = []
+    for name, program, what, reference in (
+        ("numpy", "", "one line, lengths for every butterfly", "NumPy"),
+        ("rows", "", "many lines in one call", "NumPy"),
+        ("fftw", "", f"lines up to {longest_line():,} points, rows", "FFTW 3.3.10"),
+        ("arrays", "nd_check", "random shapes and layouts", "scalar code"),
+        ("arrays", "long_check", "single long lines", "scalar code"),
+        ("arrays", "uses_check", "unusual uses of the header", "usual calls"),
+        ("arrays", "lifetime_check", "allocations that fail", "calls with enough memory"),
+    ):
+        found = check(name, program=program) if program else check(name)
+        errors = power(found.double), power(found.single)
+        body.append([f"`{name}`", what, reference, f"{found.cases:,}", *errors])
+    header = ["check", "what it calculates", "compared with", "cases"]
+    return table([*header, "error, `double`", "error, `float`"], body, 3)
+
+
+def rounding() -> str:
+    inputs = {
+        "random": "random numbers",
+        "similar": "similar numbers",
+        "constant": "equal numbers",
+        "impulse": "one number, the others zero",
+    }
+    columns = [rounding_errors(code, t) for t in NUMBERS for code in (ENGINE, SCALAR)]
+    body = [[text, *(f"{c[key]:.1f}" for c in columns)] for key, text in inputs.items()]
+    header = [f"`{t}`, {code}" for t in NUMBERS for code in ("engine", "scalar code")]
+    return table(["input", *header], body)
+
+
+# ---- claims ----------------------------------------------------------------------------------
+
+Claim = str | tuple[str, bool]  # words that a document contains; with a condition for their truth
+
+# Calls that were measured in Python with Ubuntu's PyTorch, and the same ones in bench/calls.cpp
+STFT = "`torch.stft(x, 400, 160)`, 80,000 samples"
+CALLS_IN_PYTHON = {
+    "`torch.fft.rfft(x)`, 128 x 400, `float32`": "torch-r2c float 128,400 1",
+    "`torch.fft.fft2(x)`, 256 x 256, `complex64`": "torch-c2c float 256,256 0,1",
+    "`torch.fft.rfft2(x, dim=(1, 2))`, 4 x 14 x 14 x 384": "torch-r2c float 4,14,14,384 1,2",
+    "`torch.fft.irfft2(x)`, 4 x 32 x 64 x 64": "torch-c2r float 4,32,64,64 2,3",
+    "`torch.fft.fft(x)`, 1,024 points, `complex64`": None,
+    STFT: None,
+}
+
+
+def readme() -> Iterator[Claim]:
+    bits = {key: core[1] for key, core in rvvcost.CORES.items()}
+    wide = "SpacemiT X60 and X100 have vector registers of 256 bits"
+    yield wide, bits["x60"] == bits["x100"] == 256
+    yield "XuanTie C920v2 and SiFive P870 of 128 bits", bits["c920v2"] == bits["p870"] == 128
+    yield from short_lines()
+    yield from growth()
+
+
+def short_lines() -> Iterator[Claim]:
+    short = [c for c in all_calls() if c.startswith("plan") and shape_of(c)[0] <= 15]
+    most = 1 / min(gain(c, core) for c in short for core in CORES) - 1
+    slower = [shape_of(c)[0] for c in slower_calls() if c.startswith("plan")]
+    yield f"Lines of {min(slower)} to {max(slower)} points for which a plan exists"
+    yield f"take up to {percent(most)} more cycles than with scalar code"
+
+
+def growth() -> Iterator[Claim]:
+    """How much larger a module becomes with the engine, and how much longer it compiles."""
+    old, new = (
+        int(row("numpy_distro_builds", variant=module)["module_bytes"])
+        for module in ("distro", "rvv")
+    )
+    yield f"from {old / 1000:.0f} KB to {new / 1000:.0f} KB, {new / old:.1f} times"
+    old, new = (
+        float(row("code_size", compiler="GCC", level="-O2", code=code)["cpu_seconds"])
+        for code in (SCALAR, ENGINE)
+    )
+    yield f"takes {new:.0f} s instead of {old:.0f} s"
+
+
+def share_of_plan() -> str:
+    """How much of a call of NumPy for a short line is its plan."""
+    lines = [c for c in groups()["`numpy.fft`, one line"] if 1 < shape_of(c)[1] <= 64]
+    shares = [1 - 1 / gain(c, core, ENGINE, KEPT_PLANS) for c in lines for core in TWO_CORES]
+    return f"{percent(min(shares))} to {percent(max(shares))} of a call"
+
+
+def design() -> Iterator[Claim]:
+    files = {path.name for path in (REPO / "pocketfft_rvv").glob("*.h")}
+    yield from sorted(f"`{name}`" for name in files)
+    named = set(re.findall(r"`(\w+\.h)`", (REPO / "docs/design.md").read_text()))
+    for name in sorted(named - files - {"pocketfft_hdronly.h", "pocketfft_rvv.h"}):
+        yield f"`{name}`", False  # there is no such file any more
+    loads = [published_cost(c, "vlseg2e64.v") / published_cost(c, "vle64.v") / 2 for c in CORES]
+    yield f"costs up to {max(loads):.1f} times as much as two plain loads"
+    yield "One core executes a segment load as fast as two plain loads", 0.9 < min(loads) < 1.1
+    yield "another one takes three times as long", 2.8 < max(loads) < 3.5
+    yield f"From {constant('long_line_bytes') >> 10} KiB on"
+    yield f"A strip is {constant('POCKETFFT_RVV_STRIP_BYTES')} bytes wide"
+    narrow, wide = constant("narrow_bytes"), constant("POCKETFFT_RVV_GROUP_BYTES")
+    limit = constant("max_rows_of_narrow_group")
+    yield f"fills {narrow} bytes of a row, and {wide} bytes if there are more than {limit} rows"
+    exactly = wide_groups(lambda n: n == limit)
+    in_order = [r for machine in exactly if "in order" in machine for r in exactly[machine]]
+    out_of_order = [r for machine in exactly if "out of order" in machine for r in exactly[machine]]
+    yield "with 512 bytes on one that works in order", max(out_of_order) < 1 < min(in_order)
+    fewer = [r for ratios in wide_groups(lambda n: n < limit).values() for r in ratios]
+    yield f"fewer rows are up to {percent(max(fewer) - 1)} faster with", min(fewer) > 1
+    memory = constant("max_group_bytes_columns")
+    yield f"Above {memory // wide:,} rows a group is narrower"
+    yield f"its scratch memory is limited to {memory >> 20} MiB"
+    yield f"a prime factor above {constant('max_lock_step_factor')} are done line by line"
+    limits = constant("max_prime_complex"), constant("max_prime_real")
+    yield "A prime length up to {} (real numbers: {})".format(*limits)
+    yield f"with a prime factor above {constant('max_own_radix')}"
+    yield f"partial sums of {constant('pairs_per_partial_sum')} pairs"
+
+
+def performance() -> Iterator[Claim]:
+    yield from performance_summary()
+    yield from performance_model()
+    yield from performance_numpy()
+    yield from performance_torch()
+    yield from performance_price()
+    yield from performance_memory()
+    yield from performance_architectures()
+
+
+def performance_summary() -> Iterator[Claim]:
+    mean = means()
+    yield "on all four cores of this estimate", min(mean.values()) > 1
+    yield f"over the {sum(map(len, groups().values()))} calls of the benchmark"
+    longer = all(
+        mean[group, wide] > mean[group, narrow]
+        for group in groups()
+        for wide, narrow in (("x60", "c920v2"), ("x100", "p870"))
+    )
+    rows_of_1024 = ("numpy-fft float 64,1024 1", "numpy-fft double 64,1024 1")
+    more = all(gain(rows_of_1024[0], core) > gain(rows_of_1024[1], core) for core in CORES)
+    yield "The gain grows with the number of elements in a vector register", longer and more
+    yield from short_lines()
+
+
+def performance_model() -> Iterator[Claim]:
+    """Section 1: how far to trust the estimate."""
+    benchmark = [call for calls in groups().values() for call in calls]
+    shares = [statistics.median(scalar_share(c, core) for c in benchmark) for core in CORES]
+    yield f"only {percent(min(shares))} to {percent(max(shares))} of the engine's"
+    # The scalar code has no other instructions: its cycles shrink to 0.8 times.
+    smaller = [
+        1 - geometric_mean(0.8 / (1 - 0.2 * scalar_share(c, core)) for c in calls)
+        for calls in groups().values()
+        for core in CORES
+    ]
+    yield "If they take 20 % fewer cycles than assumed"
+    yield f"the means above shrink by {percent(min(smaller))} to {percent(max(smaller))}"
+    serial, overlapped = means(), means(column="cycles_overlapped")
+    yield f"the means above would be {span(overlapped.values())} instead of {span(serial.values())}"
+    parallel = "cycles_overlapped"
+    changes = [gain(c, k, column=parallel) / gain(c, k) for c in benchmark for k in CORES]
+    largest = max(*changes, *(1 / c for c in changes))
+    yield f"the ratio of a single call changes by up to {largest:.1f} times"
+    machines = [simulated_gain(machine, ONE_LINE) for machine in (IN_ORDER, OUT_OF_ORDER)]
+    yield "a gain of {:.1f} on an in-order core and of {:.1f} on an out-of-order".format(*machines)
+    estimated = [gain(f"numpy-fft double {ONE_LINE}", core) for core in TWO_CORES]
+    yield "are {:.1f} and {:.1f}.".format(*estimated)
+    overhead = [
+        torch_cycles(call, core, "engine") / cycles(same, core) - 1
+        for call, same in CALLS_IN_PYTHON.items()
+        if same
+        for core in CORES
+    ]
+    yield f"take {percent(min(overhead))} to {percent(max(overhead))} more cycles than the same"
+
+
+def performance_numpy() -> Iterator[Claim]:
+    """Section 2."""
+    yield share_of_plan()
+
+    def as_good(call: str, other: str) -> bool:
+        return all(gain(call, core) >= gain(other, core) for core in CORES)
+
+    columns = as_good("numpy-fft double 1024,64 0", "numpy-fft double 64,1024 1")
+    yield "gain more than rows of the same length", columns
+    prime, power = "numpy-fft double 1,251 1", "numpy-fft double 1,256 1"
+    about = all(gain(prime, core) >= 0.98 * gain(power, core) for core in CORES)
+    yield "such as 251 gain about as much as powers of two, or more", about
+    single = [gain("numpy-fft float 64,1024 1", core) for core in CORES]
+    yield f"gains more: {span(single)} for 64 x 1,024"
+
+
+def performance_torch() -> Iterator[Claim]:
+    """Section 3."""
+    gains = {
+        (call, core): torch_cycles(call, core, "distro") / torch_cycles(call, core, "engine")
+        for call in CALLS_IN_PYTHON
+        for core in CORES
+    }
+    yield "Six typical calls from Python", len(CALLS_IN_PYTHON) == 6
+    yield f"are {span(gains.values())} times as fast with the extension"
+    least = all(gains[STFT, core] <= gains[call, core] for call, core in gains)
+    yield "`torch.stft` gains least", least
+    frames = 80000 // 160 + 1  # of 400 samples
+    transform = {core: frames / 128 * cycles("torch-r2c float 128,400 1", core) for core in CORES}
+    around = all(2 * transform[core] < torch_cycles(STFT, core, "engine") for core in CORES)
+    yield "most of the remaining time is PyTorch's own work", around
+
+
+def performance_price() -> Iterator[Claim]:
+    """Section 4: what is not faster, and the size of the code."""
+    yield f"Of all {len(all_calls())} measured calls, {len(slower_calls())} need more cycles"
+    short = [c for c in all_calls() if c.startswith("plan") and shape_of(c)[0] <= 15]
+    more = max(cycles(c, core) - cycles(c, core, SCALAR) for c in short for core in CORES)
+    yield f"at most {more:.0f} cycles more than the scalar code"
+    faster = all(gain("numpy-fft double 1,8 1", core) > 1 for core in CORES)
+    yield "lines of 8 points are faster on all four cores", faster
+    with_vectors = means(WITH_V, ENGINE, cores=TWO_CORES).values()
+    yield f"In the mean of each group, this code takes {span(with_vectors)} times as many cycles"
+    ahead = 1 / gain("torch-r2c float 128,400 1", "c920v2", WITH_V, ENGINE) - 1
+    yield f"`float` numbers on the C920v2, by {percent(ahead)}"
+    yield from growth()
+    old, new = (
+        int(row("code_size", compiler="clang", level="-O2", code=code)["bytes"])
+        for code in (SCALAR, ENGINE)
+    )
+    yield f"from {old / 1000:.0f} KB to {new / 1000:.0f} KB"
+
+
+def performance_memory() -> Iterator[Claim]:
+    """Section 5: long lines and columns, compilers."""
+    slow_memory = [simulated_gain(SLOW_MEMORY, c) for c in (LONG_LINE, LONGER_LINE, COLUMNS)]
+    yield f"With half the memory bandwidth the gains are {span(slow_memory)}"
+    traffic = [
+        simulated(machine, call)[1]
+        for machine in (IN_ORDER, PREFETCHING, OUT_OF_ORDER)
+        for call in (LONG_LINE, LONGER_LINE)
+    ]
+    yield f"The simulation counts {min(traffic):.0f} to {max(traffic):.0f} bytes"
+    yield f"up to {max(wide_strips(prefetching=True)):.1f} times as fast as with 256 bytes"
+    yield f"they take up to {percent(1 / min(wide_strips(prefetching=False)) - 1)} longer"
+    compilers = means(GCC_ENGINE, ENGINE, cores=TWO_CORES).values()
+    yield f"needs {span(compilers, '.2f')} times the cycles of clang's"
+
+
+def performance_architectures() -> Iterator[Claim]:
+    """Section 6: executed instructions."""
+
+    def ratios(code: str, other: str) -> list[float]:
+        return [executed(code, call) / executed(other, call) for call in TYPICAL_CALLS]
+
+    def fewer(code: str, other: str) -> str:
+        saved = [100 * (1 - ratio) for ratio in ratios(code, other)]
+        return f"{min(saved):.0f} to {max(saved):.0f} %"
+
+    short, middle, long = (f"riscv64, engine, {bits} bits" for bits in (128, 256, 512))
+    yield f"With 128 bits the engine needs {fewer(short, 'AArch64, NEON')} fewer instructions"
+    yield f"with NEON and {fewer(short, 'x86-64, SSE2')} fewer than with SSE2"
+    yield f"it needs {fewer(middle, 'x86-64, AVX2')} fewer than upstream's code with AVX2"
+    yield f"divides its instructions by {span(ratios(short, middle) + ratios(middle, long))}"
+    one_line = [
+        ratios(f"{architecture}, {vectors}", f"{architecture}, scalar")[0]
+        for architecture, vectors in (("x86-64", "SSE2"), ("AArch64", "NEON"))
+    ]
+    same = all(abs(ratio - 1) < 0.005 for ratio in one_line)
+    yield "SSE2 and NEON change nothing in the first column", same
+
+
+def correctness() -> Iterator[Claim]:
+    yield "All of them pass.", everything_passes()
+    yield from correctness_situations()
+    largest = check("fftw")
+    yield f"the largest error is {power(largest.double)} of the largest number of the result"
+    yield f"in `double`, and {power(largest.single)} in `float`"
+    scalar = check("fftw", SCALAR)
+    yield f"Upstream's scalar code reaches {power(scalar.double)} and {power(scalar.single)}"
+    yield "lines of up to a million points", 10**6 < longest_line() < 1.1e6
+    yield f"Lines of more than {longest_line():,} points"
+    small = all(max(rounding_errors(ENGINE, number).values()) <= 4 for number in NUMBERS)
+    yield "4 epsilon for inputs that are hard on sums", small
+    yield from correctness_cosines()
+    yield from correctness_projects()
+    mistakes = rows("mistakes")
+    yield f"plants {len(mistakes)} mistakes in copies of the engine"
+    noticed = not any(r["found by"] in ("MISSED", "ERROR") for r in mistakes)
+    yield "The checks notice all of them.", noticed
+
+
+def correctness_situations() -> Iterator[Claim]:
+    """Section 3: compilers, processors and special situations."""
+    large = ("numpy", "fftw", "arrays")
+    both = {"gcc-dispatch", "gcc-whole", "clang-dispatch", "clang-whole"}
+    every_build = all(both <= builds for builds in situations("build", *large))
+    yield "GCC 14 and clang 19 compile the programs", every_build
+    wanted = {"VLEN 128", "VLEN 256", "VLEN 512", "VLEN 1024", "no V"}
+    every_cpu = all(wanted <= cpus for cpus in situations("cpu", *large))
+    yield "with vector registers of 128 to 1,024 bits, and on processors without vectors", every_cpu
+    yield "registers of 128, 256, 512 and 1,024 bits", every_cpu
+    special = set().union(*situations("special", *large))
+    yield "elements that they may overwrite with ones", "all-ones" in special
+    yield "returns half of the remaining length", "half-vl" in special
+    yield "`POCKETFFT_DISABLE_RVV` is set", "switched-off" in special
+    yield "between two inaccessible pages", {"guard-before", "guard-after"} <= special
+    draft = check("arrays", program="v071_check").cases > 0
+    yield "a simulated processor with the draft V 0.7.1", draft
+
+
+def correctness_cosines() -> Iterator[Claim]:
+    """Sections 4 and 6: SciPy's transforms of float32, and its strictest test."""
+    old, new = float_cosines("scalar code"), float_cosines("engine")
+    ratios = [new[transform] / old[transform] for transform in new]
+    lengths = int(row("scipy_distro_float", module="engine", transform="dct", type="1")["lengths"])
+    yield f"Over {lengths:,} lengths, the mean error of the engine is between"
+    yield f"{percent(1 - min(ratios))} smaller and {percent(max(ratios) - 1)} larger"
+    accurate = new["dst 3"] < old["dst 3"]
+    yield "Over all lengths, the engine is more accurate than the scalar code for this", accurate
+    old, new = (float_cosines(c, "largest_error_1e-7") for c in ("scalar code", "engine"))
+    growth = sorted(new, key=lambda transform: new[transform] / old[transform])
+    yield "The other six types are between these two", (growth[0], growth[-1]) == ("dst 3", "dct 4")
+    yield f"grows from {old['dct 4']:.1f}e-7 to {new['dct 4']:.1f}e-7 of the largest result"
+    yield f"shrinks from {old['dst 3']:.1f}e-7 to {new['dst 3']:.1f}e-7"
+    own, fftw, difference = strict_sine_test("engine")
+    yield f"The engine differs by {float(difference):.1f}e-7"
+    yield f"FFTW's own error is {fftw}e-7, the engine's is {own}e-7"
+    yield "the scalar code errs like FFTW", float(strict_sine_test("scalar code")[2]) < 0.5
+
+
+def correctness_projects() -> Iterator[Claim]:
+    """Section 6: the tests of NumPy, SciPy and PyTorch."""
+    numpy = "numpy_distro_tests", "variant", "rvv"
+    scipy = "scipy_distro_tests", "module", "rvv"
+    torch = "torch_distro_tests", "kernels", "engine"
+    operators = "torch_distro_ops", "kernels", "threads"
+    text = "{:,} of {:,} tests of "
+    yield text.format(*project_tests(*numpy)) + "`numpy.fft`"
+    yield text.format(*project_tests(*scipy)) + "`scipy.fft`"
+    yield text.format(*project_tests(*torch, "threads")) + "`torch.fft`"
+    yield text.format(*project_tests(*operators)) + "the operators"
+
+    lengths = {"vlen128", "vlen256", "vlen512", "vlen1024"}
+    all_lengths = all(lengths <= project_processors(*p) for p in (numpy, scipy, torch))
+    yield "packages for riscv64, with registers of 128 to 1,024 bits", all_lengths
+    yield "With registers of 256 bits, so do", project_processors(*operators) == {"vlen256"}
+    skipped = skipped_tests("torch_distro_tests"), skipped_tests("torch_distro_ops")
+    numbers = " and ".join(str(max(s)) for s in skipped)
+    same = all(len(s) == 1 for s in skipped)
+    yield f"PyTorch skips {numbers} more, with and without the extension", same
+    failed = {name for r in rows("scipy_distro_tests") for name in r["failed_tests"].split()}
+    for name in sorted(failed):
+        yield name.split("::")[-1]
+
+
+def integration() -> Iterator[Claim]:
+    yield share_of_plan()
+
+    def real_over_complex(shape_and_axis: str, core: str) -> float:
+        real, complex_ = (f"numpy-{f} double {shape_and_axis}" for f in ("rfft", "fft"))
+        return cycles(real, core) / cycles(complex_, core)
+
+    long = [
+        real_over_complex(shape, core)
+        for shape in ("1,1024 1", "1,4096 1", "1000,16 1", "1024,64 0")
+        for core in CORES
+    ]
+    yield f"`rfft` takes an estimated {span(long)} times the cycles of `fft`"
+    short = min(real_over_complex(f"1,{n} 1", core) for n in (16, 64) for core in CORES)
+    yield "For one line of 16 or 64 points it is not faster", short > 0.98
+
+
+def guide() -> Iterator[Claim]:
+    measured = {call.rsplit(" ", 1)[0] for call in all_calls()}
+    first = ("numpy-fft double 1,1024", "numpy-fft double 1,65536", "plan-c2c double 262144")
+    for call in (*first, "numpy-fft double 1024,64", "numpy-fft double 8,8"):
+        yield f"`{call}`", call in measured
+    for shape in ("1024,256", "16,16", "1000,8", "1,8", "4,8"):
+        yield f"`{shape}`", f"numpy-fft double {shape}" in measured
+    # Above 1, the time that the estimate leaves out makes the measured gain larger
+    long_lines = ("numpy-fft double 1,65536 1", "plan-c2c double 262144 0")
+    traffic = {
+        core: [gain(call, core, column="dram_bytes") / gain(call, core) for call in long_lines]
+        for core in CORES
+    }
+    on_x60 = traffic.pop("x60")
+    same = "On the X60 this ratio is about the same as that of the cycles"
+    yield same, min(on_x60) > 0.85 and max(on_x60) < 1.15
+    more = "On the other cores the bytes differ more than the cycles"
+    yield more, min(min(ratios) for ratios in traffic.values()) > 1.15
+    columns = min(simulated_gain(machine, COLUMNS) for machine in (IN_ORDER, PREFETCHING))
+    larger = "the ratio of `1024,256` is larger than the one estimated for the X60"
+    yield larger, columns > gain("numpy-fft double 1024,256 0", "x60")
+    largest = max(
+        (gain(call, core), call.rsplit(" ", 1)[0]) for call in all_calls() for core in CORES
+    )
+    by_core = [max(all_calls(), key=lambda call, core=core: gain(call, core)) for core in CORES]
+    three = sum(call.rsplit(" ", 1)[0] == largest[1] for call in by_core) == 3
+    yield f"**`{largest[1]}`** has the largest gain in the estimates on three of the four", three
+    narrow, wide = constant("narrow_bytes"), constant("POCKETFFT_RVV_GROUP_BYTES")
+    limit = constant("max_rows_of_narrow_group")
+    yield f"{wide} bytes for more than {limit} rows and {narrow} bytes for fewer"
+    yield f"up to {max(wide_strips(prefetching=True)):.1f} times as fast as {narrow}"
+    fewer = [r for ratios in wide_groups(lambda n: n < limit).values() for r in ratios]
+    yield "512 bytes are at least as fast for fewer rows, too", min(fewer) >= 1
+    exactly = wide_groups(lambda n: n == limit)
+    both = exactly[PREFETCHING][0] > 1 > exactly[OUT_OF_ORDER][0]
+    yield f"Only for exactly {limit} rows do the cores disagree", both
+    tuning = (REPO / "pocketfft_rvv/tuning.h").read_text()
+    for name in ("long_line_bytes", "max_real_length", "max_dct_length"):
+        yield f"`{name}`", f" {name}()" in tuning
+
+
+CLAIMS: dict[str, Callable[[], Iterator[Claim]]] = {
+    "README.md": readme,
+    "docs/correctness-report.md": correctness,
+    "docs/design.md": design,
+    "docs/hardware-run-guide.md": guide,
+    "docs/integration.md": integration,
+    "docs/performance-report.md": performance,
+}
+
+TABLES: dict[str, Callable[[], str]] = {
+    "architectures": architectures,
+    "checks": checks,
+    "cores": cores,
+    "mean-gains": mean_gains,
+    "numpy-calls": lambda: gain_table(NUMPY_CALLS),
+    "releases": releases,
+    "rounding": rounding,
+    "simulation": simulation,
+    "slower-calls": lambda: gain_table(slower_calls(), ".2f"),
+    "speed": lambda: gain_table(TYPICAL_CALLS),
+    "torch-and-scipy-calls": lambda: gain_table(TORCH_AND_SCIPY_CALLS),
+}
+
+# ---- documents -------------------------------------------------------------------------------
+
+BLOCK = re.compile(r"(<!-- gen:([\w-]+) -->\n).*?(<!-- /gen -->)", re.DOTALL)
+
+
+def documents() -> list[Path]:
+    return [*sorted(REPO.glob("*.md")), *sorted((REPO / "docs").glob("*.md"))]
+
+
+def wrong_claims(document: str, claims: list[Claim]) -> Iterator[str]:
+    words = " ".join((REPO / document).read_text().split())
+    for claim in claims:
+        sentence, holds = claim if isinstance(claim, tuple) else (claim, True)
+        if sentence not in words:
+            yield f"{document} should say: {sentence}"
+        elif not holds:
+            yield f"{document} says what results/ does not support: {sentence}"
+
+
+def wrong_list_of_results() -> Iterator[str]:
+    """Files that results/README.md names and that do not exist, and files that it does not name."""
+    directory = REPO / "results"
+    named = set(re.findall(r"\w+\.(?:csv|txt)\b", (directory / "README.md").read_text()))
+    present = {path.name for path in directory.iterdir()} - {"README.md"}
+    yield from (f"results/README.md names {name}, which does not exist" for name in named - present)
+    yield from (f"results/README.md does not name {name}" for name in present - named)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="write nothing; status 1 if a document is out of date"
+    )
+    write = not parser.parse_args().check
+    try:
+        tables = {name: make() for name, make in TABLES.items()}
+        claims = {document: list(make()) for document, make in CLAIMS.items()}
+    except Incomplete as e:
+        sys.exit(f"gen_tables.py: {e}")
+
+    problems, used = [], set()
+    for path in documents():
+        document, old = str(path.relative_to(REPO)), path.read_text()
+        names = {block[2] for block in BLOCK.finditer(old)}
+        used |= names
+        unknown = sorted(names - tables.keys())
+        problems += [f"{document}: no function makes the table {name}" for name in unknown]
+        new = BLOCK.sub(lambda b: f"{b[1]}{tables[b[2]]}\n{b[3]}" if b[2] in tables else b[0], old)
+        if new != old and write:
+            path.write_text(new)
+            print(f"wrote {document}")
+        elif new != old:
+            problems.append(f"{document}: tables are out of date, run docs/gen_tables.py")
+        problems += wrong_claims(document, claims.get(document, []))
+    problems += [f"no document has the table {name}" for name in sorted(tables.keys() - used)]
+    problems += sorted(wrong_list_of_results())
+    print("\n".join(problems) or "all tables and numbers agree with results/")
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

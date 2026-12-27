@@ -1,0 +1,11 @@
+% Written by tools/make_tables.py from results/. Do not edit.
+\begin{tabular}{@{}llrlll@{}}
+\toprule
+core & execution & \vlen & L1 data cache & L2 cache & scalar costs\\
+\midrule
+SpacemiT X60 (K1) & in order & 256 bits & 32~KiB, 4 ways & 512~KiB, 16 ways & 0.5, 1, 1, 1\\
+XuanTie C920v2 (SG2044) & out of order & 128 bits & 64~KiB, 2 ways & 2~MiB, 16 ways & 0.33, 0.5, 0.5, 1\\
+SpacemiT X100 (K3) & out of order & 256 bits & 64~KiB, 4 ways & 4~MiB, 16 ways & 0.25, 0.5, 0.5, 1\\
+SiFive P870 & out of order & 128 bits & 64~KiB, 8 ways & 2~MiB, 16 ways & 0.17, 0.33, 0.5, 0.5\\
+\bottomrule
+\end{tabular}

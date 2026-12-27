@@ -1,6 +1,8 @@
-# Correctness of the RVV backend under QEMU user mode, on every push.
-# Everything comes from Ubuntu 24.04 packages; no RISC-V hardware and no QEMU plugins are needed
-# (instruction counts are a separate run: scripts/count_lengths.py).
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# `make check` in two parts, `make extension` and `make lint` on every push. Compilers and emulator
+# are packages of Ubuntu 24.04; no RISC-V hardware is needed.
 name: ci
 on:
   push:
@@ -9,37 +11,74 @@ on:
 
 jobs:
   riscv64:
-    name: riscv64 RVV against NumPy (QEMU, VLEN 128-1024, no V, GCC 14 and clang 19)
+    name: riscv64 (QEMU, VLEN 128 to 1024 and no V, GCC 14 and clang 17 to 20)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install compilers, emulator and NumPy
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-14-riscv64-linux-gnu clang-19 qemu-user python3-numpy
-      - name: NumPy-oracle sweep (dispatch and whole-program builds; a CPU without V must run the scalar code)
-        run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 python3 scripts/check_numpy.py --quick
-      - name: Batched transforms (rows x n) against NumPy, per-row RVV path and upstream's generic-vector path
-        run: RV_CLANGXX=clang++-19 QEMU_RV=qemu-riscv64 PLUGIN_INSN= python3 scripts/check_batch.py
+          sudo apt-get install -y --no-install-recommends \
+            g++-14-riscv64-linux-gnu clang-17 clang-18 clang-19 clang-20 \
+            qemu-user python3-numpy
+      - run: make check-riscv64
+      - name: A sample of the mistakes that the checks have to notice
+        run: tests/mistakes.py --sample
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-riscv64
+          path: build/logs
 
   other-architectures:
-    name: x86-64 and AArch64 unaffected
+    name: x86-64 and AArch64
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Install compiler, emulator and NumPy
+      - name: Install compilers, emulator and NumPy
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-14-aarch64-linux-gnu qemu-user python3-numpy
-      - name: Same test program, native and under qemu-aarch64, against NumPy
-        run: QEMU_A64=qemu-aarch64 scripts/check_other_isa.sh
+          sudo apt-get install -y --no-install-recommends \
+            g++ g++-14-aarch64-linux-gnu g++-14-riscv64-linux-gnu clang-19 qemu-user python3-numpy
+      - run: make check-other-architectures
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-other-architectures
+          path: build/logs
 
-  single-header:
-    name: dist/ is the current single-file form
+  extension:
+    name: the extension for PyTorch, on x86-64
+    runs-on: ubuntu-24.04
+    container: debian:trixie # Ubuntu 24.04 has no package of PyTorch
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PyTorch and its headers
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends make g++-14 libtorch-dev python3-torch
+      - run: make extension
+
+  files:
+    name: driver of the checks, dist/, tables in the documents
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/make_single_header.py && git diff --exit-code -- dist/
+      - run: make check-files
+
+  lint:
+    name: style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install linters (ruff is not a package of Ubuntu 24.04)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format-18 shellcheck
+          pipx install ruff==0.16.9
+      - run: make lint

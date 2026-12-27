@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# The source of Ubuntu's NumPy 2.2.3
+#
+# path in the mirror, SHA256
+
+pool/main/n/numpy/numpy_2.2.3+ds.orig.tar.xz 7e8b7f36d9540f9d62dde84201e2f0a430bbb09419dcd69a7a285d7015ba6505

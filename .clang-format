@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 the pocketfft-rvv authors
+#
+# The brace style is upstream's (Whitesmiths). `make format` applies this to the C++ files of this
+# project; pocketfft_hdronly.h keeps the format of upstream. clang-format 18.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++11
+ColumnLimit: 100
+IndentWidth: 2
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+AccessModifierOffset: 0
+IndentAccessModifiers: false
+BreakBeforeBraces: Whitesmiths
+AlignAfterOpenBracket: DontAlign
+AlignEscapedNewlines: Left
+AlignOperands: DontAlign
+AllowAllArgumentsOnNextLine: true
+AllowAllParametersOfDeclarationOnNextLine: true
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: false
+AlwaysBreakTemplateDeclarations: Yes
+AttributeMacros: [POCKETFFT_RVV_TARGET, POCKETFFT_RVV_INLINE, POCKETFFT_NOINLINE]
+BreakConstructorInitializers: BeforeColon
+FixNamespaceComments: true
+IndentPPDirectives: AfterHash
+PackConstructorInitializers: NextLine
+PointerAlignment: Right
+ReflowComments: true
+SeparateDefinitionBlocks: Leave
+SortIncludes: Never
+SpaceAfterTemplateKeyword: false
+SpacesBeforeTrailingComments: 2
